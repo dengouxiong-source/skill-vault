@@ -1,6 +1,6 @@
 {
   "name": "skill-vault",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "统一 Skill 仓库与跨平台 AI 技能管理器（支持 Antigravity / DeepSeek / 豆包 / Cursor / Claude Code）",
   "type": "module",
   "scripts": {

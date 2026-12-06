@@ -570,6 +570,51 @@
     .sub-name { font-weight: 600; font-size: 15px; }
     .sub-desc { font-size: 14px; color: var(--fg-2); margin-top: 3px; word-break: break-word; }
 
+    /* 折叠分组头（系统扩展与主题 / 用户安装 / 官方插件） */
+    .fold-section-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      color: var(--fg);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+    }
+    .fold-section-head:hover .fold-toggle-txt { color: var(--accent); }
+    .fold-groups-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .fold-group {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--bg) 55%, var(--bg-2));
+      overflow: hidden;
+    }
+    .fold-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 15px;
+      background: var(--bg-2);
+      border: none;
+      color: var(--fg);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: background 0.15s;
+    }
+    .fold-head:hover { background: var(--bg-3); }
+    .fold-head-left { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .fold-caret { font-size: 16px; color: var(--fg-2); width: 14px; text-align: center; }
+    .fold-title { font-size: 16px; font-weight: 650; }
+    .fold-toggle-txt { font-size: 13.5px; color: var(--fg-2); font-weight: 500; flex-shrink: 0; }
+    .fold-body { padding: 12px; border-top: 1px solid var(--border-2); }
+
     /* 系统扩展 */
     .ext-list { display: flex; flex-direction: column; gap: 10px; }
     .ext-card {

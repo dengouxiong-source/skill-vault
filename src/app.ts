@@ -188,7 +188,11 @@ let editPackDesc = "";
 let showAddWorkspace = false;
 let showEditVaultDir = false;
 let showSavePreset = false;
-let showArchivedExtensions = false;
+let foldSystemExts = false;
+let foldGlobalOfficial = false;
+let foldGlobalUser = false;
+let foldWsOfficial = false;
+let foldWsUser = false;
 let busyMessage = "";
 let toastText = "";
 let toastKind: "ok" | "err" | "info" = "info";
@@ -635,12 +639,75 @@ function renderExtensionCard(ext: ExtensionItem): string {
     </div>`;
 }
 
+function renderGroupedPacks(
+  packs: PackItem[],
+  scope: "workspace" | "global"
+): string {
+  if (packs.length === 0) {
+    return `<div class="empty-box">没有匹配的套装或技能</div>`;
+  }
+  const officialPacks = packs.filter((p) => p.isOfficial);
+  const userPacks = packs.filter((p) => !p.isOfficial);
+  const isWs = scope === "workspace";
+
+  const renderGroup = (
+    title: string,
+    list: PackItem[],
+    folded: boolean,
+    foldAction: string,
+    isOfficialGroup: boolean
+  ) => {
+    if (list.length === 0) return "";
+    const activePacksCount = list.filter((p) =>
+      isWs ? p.wsEnabledCount > 0 : p.globalEnabledCount > 0
+    ).length;
+    return `
+      <div class="fold-group">
+        <button class="fold-head" data-action="${foldAction}">
+          <div class="fold-head-left">
+            <span class="fold-caret">${folded ? "▸" : "▾"}</span>
+            <span class="fold-title">${escapeHtml(title)}</span>
+            ${isOfficialGroup ? `<span class="badge official">官方</span>` : ""}
+            <span class="badge">${list.length} 套装</span>
+            <span class="badge ${activePacksCount > 0 ? "ok" : ""}">已开 ${activePacksCount}</span>
+          </div>
+          <span class="fold-toggle-txt">${folded ? "展开" : "收起"}</span>
+        </button>
+        ${
+          folded
+            ? ""
+            : `<div class="pack-list fold-body">${list.map((p) => renderPackCard(p, scope)).join("")}</div>`
+        }
+      </div>
+    `;
+  };
+
+  return `
+    <div class="fold-groups-wrap">
+      ${renderGroup(
+        "用户安装",
+        userPacks,
+        isWs ? foldWsUser : foldGlobalUser,
+        isWs ? "toggle-fold-ws-user" : "toggle-fold-global-user",
+        false
+      )}
+      ${renderGroup(
+        "官方插件",
+        officialPacks,
+        isWs ? foldWsOfficial : foldGlobalOfficial,
+        isWs ? "toggle-fold-ws-official" : "toggle-fold-global-official",
+        true
+      )}
+    </div>
+  `;
+}
+
 function renderGlobalTab(): string {
   if (!state) return "";
 
   const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
   const systemExts = allExts.filter((e) => !e.isPureSkillRedundant);
-  const archivedExts = allExts.filter((e) => e.isPureSkillRedundant);
+  const enabledSysCount = systemExts.filter((e) => e.enabled).length;
 
   return `
     <div class="page-head">
@@ -649,35 +716,21 @@ function renderGlobalTab(): string {
     </div>
 
     <section class="card-block">
-      <div class="section-head">
-        <div>
+      <button class="fold-section-head" data-action="toggle-fold-sys-exts">
+        <div class="fold-head-left">
+          <span class="fold-caret">${foldSystemExts ? "▸" : "▾"}</span>
           <h3>系统扩展与主题（一键全局开关）</h3>
-          <p class="muted desc-p">管理界面主题、Token 分析面板、AGY-Fast 加速及带 MCP 工具的扩展；支持一键开关与整插件卸载。</p>
+          <span class="badge ${enabledSysCount > 0 ? "ok" : ""}">已开 ${enabledSysCount} / ${systemExts.length}</span>
         </div>
-      </div>
-      <div class="ext-list">
-        ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到系统级扩展或主题插件</div>`}
-      </div>
+        <span class="fold-toggle-txt">${foldSystemExts ? "展开" : "收起"}</span>
+      </button>
       ${
-        archivedExts.length > 0
-          ? `<div class="archived-wrap">
-              <button class="btn btn-sm" data-action="toggle-archived-exts">
-                ${
-                  showArchivedExtensions
-                    ? `收起已入库的原技能插件 (${archivedExts.length}) ▴`
-                    : `已收编进仓库的原技能插件 (${archivedExts.length}，已自动去重折叠) ▾`
-                }
-              </button>
-              ${
-                showArchivedExtensions
-                  ? `<div class="ext-list archived-list">
-                      <div class="muted small-note">以下原插件的 Skill 已全部复制到统一仓库（见下方或「工作区套装」），平时保持关闭即可避免重复占用：</div>
-                      ${archivedExts.map(renderExtensionCard).join("")}
-                    </div>`
-                  : ""
-              }
-            </div>`
-          : ""
+        foldSystemExts
+          ? ""
+          : `<p class="muted desc-p">管理界面主题、Token 分析面板、AGY-Fast 加速及带 MCP 工具的扩展；支持一键开关与整插件卸载。</p>
+             <div class="ext-list">
+               ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到系统级扩展或主题插件</div>`}
+             </div>`
       }
     </section>
 
@@ -689,9 +742,7 @@ function renderGlobalTab(): string {
         </div>
         <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
       </div>
-      <div class="pack-list">
-        ${state.packs.map((p) => renderPackCard(p, "global")).join("")}
-      </div>
+      ${renderGroupedPacks(state.packs, "global")}
     </section>
   `;
 }
@@ -716,9 +767,7 @@ function renderWorkspaceTab(): string {
 
   const listHtml =
     viewMode === "packs"
-      ? filteredPacks.length === 0
-        ? `<div class="empty-box">没有匹配的套装或技能</div>`
-        : filteredPacks.map((p) => renderPackCard(p, "workspace")).join("")
+      ? renderGroupedPacks(filteredPacks, "workspace")
       : (() => {
           const q = searchQuery.trim().toLowerCase();
           const flat = state!.skills.filter((s) => {
@@ -1579,8 +1628,24 @@ function bindEvents() {
           }
           break;
         }
-        case "toggle-archived-exts":
-          showArchivedExtensions = !showArchivedExtensions;
+        case "toggle-fold-sys-exts":
+          foldSystemExts = !foldSystemExts;
+          render();
+          break;
+        case "toggle-fold-global-official":
+          foldGlobalOfficial = !foldGlobalOfficial;
+          render();
+          break;
+        case "toggle-fold-global-user":
+          foldGlobalUser = !foldGlobalUser;
+          render();
+          break;
+        case "toggle-fold-ws-official":
+          foldWsOfficial = !foldWsOfficial;
+          render();
+          break;
+        case "toggle-fold-ws-user":
+          foldWsUser = !foldWsUser;
           render();
           break;
         case "sync-ext-pack": {
