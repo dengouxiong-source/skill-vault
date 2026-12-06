@@ -123,6 +123,7 @@ interface VaultState {
   importables: ImportableItem[];
   installedExtensions: ExtensionItem[];
   syncInfo?: SyncInfo;
+  syncSnapshot?: { savedDir: string; pluginsCount: number; globalSkillsCount: number; updatedAt: string } | null;
   syncReport?: SyncReport | null;
   installed?: string[];
   packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
@@ -189,10 +190,11 @@ let showAddWorkspace = false;
 let showEditVaultDir = false;
 let showSavePreset = false;
 let foldSystemExts = false;
-let foldGlobalOfficial = false;
-let foldGlobalUser = false;
-let foldWsOfficial = false;
-let foldWsUser = false;
+let foldGlobalPacks = false;
+let foldGlobalOfficial = true;
+let foldGlobalUser = true;
+let foldWsOfficial = true;
+let foldWsUser = true;
 let busyMessage = "";
 let toastText = "";
 let toastKind: "ok" | "err" | "info" = "info";
@@ -223,8 +225,11 @@ let lastExportZip: ExportZipResult | null = null;
 
 // 换机同步表单与报告状态
 let syncRemoteUrl = "";
-let syncTargetDir = "";
 let syncLocalFolderInput = "";
+let showSnapshotPicker = false;
+let snapshotSaveMode: "current" | "custom" = "current";
+let snapshotCustomDir = "";
+let lastSnapshotSavedDir = "";
 let lastSyncReport: SyncReport | null = null;
 
 function escapeHtml(s: string): string {
@@ -355,8 +360,8 @@ function applyState(next: VaultState | null) {
   state = next;
   editVaultInput = next.vaultDir;
   if (!syncRemoteUrl && next.syncInfo?.gitRemote) syncRemoteUrl = next.syncInfo.gitRemote;
-  if (!syncTargetDir) syncTargetDir = next.vaultDir;
   if (!syncLocalFolderInput) syncLocalFolderInput = next.vaultDir;
+  if (next.syncSnapshot?.savedDir) lastSnapshotSavedDir = next.syncSnapshot.savedDir;
   if (next.syncReport) lastSyncReport = next.syncReport;
   const exportablePackIds = new Set(next.packs.filter((p) => p.exportable).map((p) => p.id));
   exportSelectedPackIds = new Set(
@@ -705,21 +710,24 @@ function renderGroupedPacks(
 function renderGlobalTab(): string {
   if (!state) return "";
 
+  // 扩展与主题：仅识别纯工具/界面/主题/监测面板类扩展（skillCount === 0），绝不与下方 Skill 套装重复
   const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
-  const systemExts = allExts.filter((e) => !e.isPureSkillRedundant);
+  const systemExts = allExts.filter(
+    (e) => e.skillCount === 0 || e.dirName.includes("theme") || e.hasSidecars
+  );
   const enabledSysCount = systemExts.filter((e) => e.enabled).length;
 
   return `
     <div class="page-head">
       <h2>全局常驻</h2>
-      <p class="page-sub">集中管理 Antigravity 主题、统计面板、MCP 扩展，以及所有工作区启动时自动开启的全局 Skill 套装。</p>
+      <p class="page-sub">集中管理 Antigravity 主题、监测面板、工具扩展，以及所有工作区启动时自动开启的全局 Skill 套装。</p>
     </div>
 
     <section class="card-block">
       <button class="fold-section-head" data-action="toggle-fold-sys-exts">
         <div class="fold-head-left">
           <span class="fold-caret">${foldSystemExts ? "▸" : "▾"}</span>
-          <h3>系统扩展与主题（一键全局开关）</h3>
+          <h3>扩展与主题</h3>
           <span class="badge ${enabledSysCount > 0 ? "ok" : ""}">已开 ${enabledSysCount} / ${systemExts.length}</span>
         </div>
         <span class="fold-toggle-txt">${foldSystemExts ? "展开" : "收起"}</span>
@@ -727,22 +735,33 @@ function renderGlobalTab(): string {
       ${
         foldSystemExts
           ? ""
-          : `<p class="muted desc-p">管理界面主题、Token 分析面板、AGY-Fast 加速及带 MCP 工具的扩展；支持一键开关与整插件卸载。</p>
+          : `<p class="muted desc-p">自动识别本机安装的主题皮肤、Token 监测面板、工具加速等系统扩展；支持一键开关与卸载。</p>
              <div class="ext-list">
-               ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到系统级扩展或主题插件</div>`}
+               ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到主题或工具类扩展插件</div>`}
              </div>`
       }
     </section>
 
     <section class="card-block">
       <div class="section-head">
-        <div>
-          <h3>全局常驻 Skill 套装（所有工作区自动带上）</h3>
-          <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。当前已设 <b>${state.globalSkills.length}</b> 项。</p>
-        </div>
-        <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
+        <button class="fold-section-head" style="flex:1;" data-action="toggle-fold-global-packs">
+          <div class="fold-head-left">
+            <span class="fold-caret">${foldGlobalPacks ? "▸" : "▾"}</span>
+            <h3>全局常驻 Skill 套装（所有工作区自动带上）</h3>
+            <span class="badge ${state.globalSkills.length > 0 ? "ok" : ""}">已设 ${state.globalSkills.length} 项</span>
+          </div>
+          <span class="fold-toggle-txt">${foldGlobalPacks ? "展开" : "收起"}</span>
+        </button>
       </div>
-      ${renderGroupedPacks(state.packs, "global")}
+      ${
+        foldGlobalPacks
+          ? ""
+          : `<div class="section-head">
+               <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。</p>
+               <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
+             </div>
+             ${renderGroupedPacks(state.packs, "global")}`
+      }
     </section>
   `;
 }
@@ -1128,12 +1147,41 @@ function renderSyncTab(): string {
 
     <section class="card-block">
       <h3>① 旧电脑：备份与推送同步</h3>
-      <p class="muted desc-p">生成同步快照会把当前本机全部扩展插件（官方市场 ID + 第三方扩展完整镜像）、启停状态、全局常驻配置和删除记录一并存入 <code>${escapeHtml(state.vaultDir)}</code>。</p>
+      <p class="muted desc-p">生成同步快照会把当前本机全部扩展插件（官方市场 ID + 第三方扩展完整镜像）、启停状态、全局常驻配置和删除记录一并存入本地 Skill 文件夹，拷到新电脑即可直接同步恢复。</p>
       <div class="form-col">
         <div class="export-actions">
-          <button class="btn btn-primary btn-md" data-action="sync-create-snapshot">一键生成换机同步快照</button>
+          <button class="btn btn-primary btn-md" data-action="toggle-snapshot-picker">一键生成换机同步快照</button>
+          ${
+            lastSnapshotSavedDir
+              ? `<button class="btn btn-sm" data-action="reveal-snapshot-dir">打开备份文件夹</button>`
+              : ""
+          }
         </div>
-        <div class="ws-hint">如果你直接用 U 盘 / 移动硬盘 / 坚果云同步整个 <code>${escapeHtml(state.vaultDir)}</code> 文件夹，点上面按钮即可完成备份。</div>
+
+        ${
+          showSnapshotPicker
+            ? `<div class="origin-meta-box" style="gap:10px; padding:13px 15px;">
+                <div class="strong-label">选择同步快照的保存位置：</div>
+                <label class="check-row">
+                  <input type="radio" name="snap-mode" data-action="set-snap-mode" value="current" ${snapshotSaveMode === "current" ? "checked" : ""} />
+                  <span>保存在当前仓库文件夹（<code>${escapeHtml(state.vaultDir)}</code>）</span>
+                </label>
+                <label class="check-row">
+                  <input type="radio" name="snap-mode" data-action="set-snap-mode" value="custom" ${snapshotSaveMode === "custom" ? "checked" : ""} />
+                  <span>更换保存位置（另存一份完整 Skill + 快照备份到其他文件夹）</span>
+                </label>
+                ${
+                  snapshotSaveMode === "custom"
+                    ? `<input id="snapshot-custom-dir" class="input" placeholder="输入目标备份文件夹路径，例如 E:\\U盘备份\\skill 或 D:\\坚果云\\skill" value="${escapeHtml(snapshotCustomDir)}" />`
+                    : ""
+                }
+                <div class="export-actions">
+                  <button class="btn btn-primary btn-sm" data-action="confirm-create-snapshot">开始生成快照</button>
+                  <button class="btn btn-sm" data-action="toggle-snapshot-picker">取消</button>
+                </div>
+              </div>`
+            : ""
+        }
 
         <label class="field-label" style="margin-top:6px;">或推送到你自己的私有 Git 仓库（如 <code>用户名/my-skills-backup</code>）</label>
         <div class="ws-select-row">
@@ -1154,10 +1202,9 @@ function renderSyncTab(): string {
           <button class="btn btn-primary btn-md" data-action="sync-restore-local">一键同步恢复到本机</button>
         </div>
 
-        <label class="field-label strong-label" style="margin-top:8px;">方式 B：从私有 Git 备份库直接拉取并自动恢复</label>
-        <input id="sync-pull-remote" class="input" placeholder="你的私有 Git 备份库地址，例如：dengouxiong-source/my-skills-backup" value="${escapeHtml(syncRemoteUrl)}" />
+        <label class="field-label strong-label" style="margin-top:8px;">方式 B：从私有 Git 备份库拉取并一键恢复（自动同步到当前仓库 <code>${escapeHtml(state.vaultDir)}</code>）</label>
         <div class="ws-select-row">
-          <input id="sync-pull-dir" class="input" placeholder="拉取到本机哪个文件夹，例如 D:\\skill" value="${escapeHtml(syncTargetDir)}" />
+          <input id="sync-pull-remote" class="input" placeholder="你的私有 Git 备份库地址，例如：dengouxiong-source/my-skills-backup" value="${escapeHtml(syncRemoteUrl)}" />
           <button class="btn btn-primary btn-md" data-action="sync-git-pull">从 Git 拉取并一键恢复</button>
         </div>
       </div>
@@ -1357,8 +1404,15 @@ function bindEvents() {
   bindInput("local-pack-name", (v) => (localPackName = v));
   bindInput("sync-remote-input", (v) => (syncRemoteUrl = v));
   bindInput("sync-pull-remote", (v) => (syncRemoteUrl = v));
-  bindInput("sync-pull-dir", (v) => (syncTargetDir = v));
   bindInput("sync-local-folder", (v) => (syncLocalFolderInput = v));
+  bindInput("snapshot-custom-dir", (v) => (snapshotCustomDir = v));
+
+  root.querySelectorAll<HTMLInputElement>('input[type="radio"][data-action="set-snap-mode"]').forEach((el) => {
+    el.onchange = () => {
+      snapshotSaveMode = el.value === "custom" ? "custom" : "current";
+      render();
+    };
+  });
 
   const bindCheck = (id: string, setter: (v: boolean) => void) => {
     const el = document.getElementById(id) as HTMLInputElement | null;
@@ -1632,20 +1686,42 @@ function bindEvents() {
           foldSystemExts = !foldSystemExts;
           render();
           break;
+        case "toggle-fold-global-packs":
+          foldGlobalPacks = !foldGlobalPacks;
+          if (foldGlobalPacks) {
+            // 折叠大区块时，把下面所有子标题和子技能一并收起
+            foldGlobalOfficial = true;
+            foldGlobalUser = true;
+            expandedGlobalPacks.clear();
+          }
+          render();
+          break;
         case "toggle-fold-global-official":
           foldGlobalOfficial = !foldGlobalOfficial;
+          if (foldGlobalOfficial && state) {
+            for (const p of state.packs) if (p.isOfficial) expandedGlobalPacks.delete(p.id);
+          }
           render();
           break;
         case "toggle-fold-global-user":
           foldGlobalUser = !foldGlobalUser;
+          if (foldGlobalUser && state) {
+            for (const p of state.packs) if (!p.isOfficial) expandedGlobalPacks.delete(p.id);
+          }
           render();
           break;
         case "toggle-fold-ws-official":
           foldWsOfficial = !foldWsOfficial;
+          if (foldWsOfficial && state) {
+            for (const p of state.packs) if (p.isOfficial) expandedPacks.delete(p.id);
+          }
           render();
           break;
         case "toggle-fold-ws-user":
           foldWsUser = !foldWsUser;
+          if (foldWsUser && state) {
+            for (const p of state.packs) if (!p.isOfficial) expandedPacks.delete(p.id);
+          }
           render();
           break;
         case "sync-ext-pack": {
@@ -1701,16 +1777,33 @@ function bindEvents() {
           await callServer("app_reveal_path", { targetPath: lastExportZip.zipPath });
           break;
         }
-        case "sync-create-snapshot": {
-          setBusy("正在扫描扩展插件并生成换机同步快照与镜像...");
+        case "toggle-snapshot-picker":
+          showSnapshotPicker = !showSnapshotPicker;
+          render();
+          break;
+        case "confirm-create-snapshot": {
+          if (snapshotSaveMode === "custom" && !snapshotCustomDir.trim()) {
+            showToast("请填写要另存的目标文件夹路径", "err");
+            return;
+          }
+          const customOut = snapshotSaveMode === "custom" ? snapshotCustomDir.trim() : "";
+          setBusy(customOut ? `正在生成快照并完整备份到 ${customOut}...` : "正在生成换机同步快照与插件镜像...");
           const next = await callServer<VaultState>("app_sync_snapshot", {
+            outputDir: customOut || undefined,
             workspacePath: state!.activeWorkspace || undefined,
           });
           setBusy("");
           if (next) {
+            showSnapshotPicker = false;
             applyState(next);
-            showToast("换机同步快照与插件镜像已生成并保存到统一仓库！", "ok");
+            const saved = next.syncSnapshot?.savedDir || state!.vaultDir;
+            showToast(`换机同步快照已保存至：${saved}`, "ok");
           }
+          break;
+        }
+        case "reveal-snapshot-dir": {
+          const target = lastSnapshotSavedDir || state!.vaultDir;
+          if (target) await callServer("app_reveal_path", { targetPath: target });
           break;
         }
         case "sync-restore-local": {
@@ -1741,21 +1834,21 @@ function bindEvents() {
           break;
         }
         case "sync-git-pull": {
-          if (!syncRemoteUrl.trim() || !syncTargetDir.trim()) {
-            showToast("请填写 Git 备份库地址和本机目标文件夹路径", "err");
+          if (!syncRemoteUrl.trim()) {
+            showToast("请填写你的私有 Git 备份库地址", "err");
             return;
           }
-          setBusy("正在从 Git 拉取完整仓库并同步恢复到本机 Antigravity...");
+          setBusy(`正在从 Git 拉取到 ${state!.vaultDir} 并一键恢复到本机 Antigravity...`);
           const next = await callServer<VaultState>("app_sync_git_pull", {
             remoteUrl: syncRemoteUrl.trim(),
-            targetDir: syncTargetDir.trim(),
+            targetDir: state!.vaultDir,
             autoRestore: true,
             workspacePath: state!.activeWorkspace || undefined,
           });
           setBusy("");
           if (next) {
             applyState(next);
-            showToast("已拉取完成并一键同步恢复到本机 Antigravity！", "ok");
+            showToast("已从 Git 拉取完成并一键同步恢复到本机 Antigravity！", "ok");
           }
           break;
         }

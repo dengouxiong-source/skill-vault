@@ -1223,7 +1223,7 @@ function getSyncInfo(vaultDir) {
     gitRemote
   };
 }
-function createVaultSyncSnapshot(vaultDir) {
+function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   const targetVault = normalizeFsPath(vaultDir);
   fs.mkdirSync(targetVault, { recursive: true });
   const backupRoot = path.join(targetVault, "_plugins_backup");
@@ -1283,7 +1283,28 @@ function createVaultSyncSnapshot(vaultDir) {
   if (!fs.existsSync(giPath)) {
     fs.writeFileSync(giPath, "_exports/\nnode_modules/\n*.log\n.DS_Store\nThumbs.db\n", "utf8");
   }
+  let savedDir = targetVault;
+  const trimmedCustom = String(customOutputDir || "").trim();
+  if (trimmedCustom) {
+    const dest = normalizeFsPath(trimmedCustom);
+    if (!samePath(dest, targetVault)) {
+      fs.mkdirSync(dest, { recursive: true });
+      for (const e of fs.readdirSync(targetVault, { withFileTypes: true })) {
+        if (e.name === "_exports" || SKIP_DIRS.has(e.name)) continue;
+        const srcPath = path.join(targetVault, e.name);
+        const dstPath = path.join(dest, e.name);
+        if (e.isDirectory()) {
+          if (fs.existsSync(dstPath)) fs.rmSync(dstPath, { recursive: true, force: true });
+          copyDirFiltered(srcPath, dstPath);
+        } else if (e.isFile()) {
+          fs.copyFileSync(srcPath, dstPath);
+        }
+      }
+      savedDir = dest;
+    }
+  }
   return {
+    savedDir,
     pluginsCount: pluginEntries.length,
     globalSkillsCount: manifest.globalSkills.length,
     deletedPluginsCount: manifest.deletedPlugins.length,
@@ -1428,10 +1449,30 @@ function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore = true 
       resolvedUrl = `https://github.com/${trimmedRemote}.git`;
     }
     if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
-      throw new Error(`\u76EE\u6807\u76EE\u5F55 ${dest} \u975E\u7A7A\u4E14\u4E0D\u662F Git \u4ED3\u5E93\uFF0C\u8BF7\u6362\u4E00\u4E2A\u7A7A\u76EE\u5F55\u8DEF\u5F84`);
+      const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-pull-"));
+      const cloneTmp = path.join(tmpBase, "repo");
+      try {
+        execFileSync("git", ["clone", resolvedUrl, cloneTmp], { stdio: "pipe", timeout: 12e4 });
+        for (const e of fs.readdirSync(cloneTmp, { withFileTypes: true })) {
+          const srcPath = path.join(cloneTmp, e.name);
+          const dstPath = path.join(dest, e.name);
+          if (e.isDirectory()) {
+            if (fs.existsSync(dstPath)) fs.rmSync(dstPath, { recursive: true, force: true });
+            fs.cpSync(srcPath, dstPath, { recursive: true, force: true });
+          } else if (e.isFile()) {
+            fs.copyFileSync(srcPath, dstPath);
+          }
+        }
+      } finally {
+        try {
+          fs.rmSync(tmpBase, { recursive: true, force: true });
+        } catch {
+        }
+      }
+    } else {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 12e4 });
     }
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 12e4 });
   }
   saveSettings(dataDir, { vaultDir: dest });
   const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir) : null;
@@ -1786,7 +1827,7 @@ async function dispatchAppAction(dataDir, action, args = {}) {
       return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
     }
     case "app_sync_snapshot": {
-      const snap = createVaultSyncSnapshot(settings.vaultDir);
+      const snap = createVaultSyncSnapshot(settings.vaultDir, args.outputDir || "");
       return { ...buildFullState(dataDir, args.workspacePath), syncSnapshot: snap };
     }
     case "app_sync_restore": {

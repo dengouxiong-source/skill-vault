@@ -175,7 +175,7 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
     }
 
     case "app_sync_snapshot": {
-      const snap = createVaultSyncSnapshot(settings.vaultDir);
+      const snap = createVaultSyncSnapshot(settings.vaultDir, args.outputDir || "");
       return { ...buildFullState(dataDir, args.workspacePath), syncSnapshot: snap };
     }
 

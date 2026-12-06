@@ -161,8 +161,8 @@ regAppOnly(
 );
 regAppOnly(
   "app_sync_snapshot",
-  "生成换机同步快照与插件镜像",
-  z.object({ workspacePath: z.string().optional() })
+  "生成换机同步快照与插件镜像（支持保存当前仓库或另存到指定目录）",
+  z.object({ outputDir: z.string().optional(), workspacePath: z.string().optional() })
 );
 regAppOnly(
   "app_sync_restore",

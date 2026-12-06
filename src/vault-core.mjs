@@ -1449,7 +1449,7 @@ export function getSyncInfo(vaultDir) {
   };
 }
 
-export function createVaultSyncSnapshot(vaultDir) {
+export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   const targetVault = normalizeFsPath(vaultDir);
   fs.mkdirSync(targetVault, { recursive: true });
   const backupRoot = path.join(targetVault, "_plugins_backup");
@@ -1468,7 +1468,6 @@ export function createVaultSyncSnapshot(vaultDir) {
 
   for (const ext of exts) {
     activeDirNames.add(ext.dirName);
-    // 如果用户重新装回了之前删过的插件，从墓碑中移除
     prevDeleted.delete(ext.dirName);
     prevDeleted.delete(ext.cliName);
     prevDeleted.delete(ext.name);
@@ -1493,7 +1492,6 @@ export function createVaultSyncSnapshot(vaultDir) {
     });
   }
 
-  // 清理 _plugins_backup 里已经不存在于本机的旧镜像
   if (fs.existsSync(backupRoot)) {
     for (const d of fs.readdirSync(backupRoot, { withFileTypes: true })) {
       if (d.isDirectory() && !activeDirNames.has(d.name)) {
@@ -1517,13 +1515,35 @@ export function createVaultSyncSnapshot(vaultDir) {
     "utf8"
   );
 
-  // 确保仓库目录里有一个干净的 .gitignore（忽略临时导出 zip）
   const giPath = path.join(targetVault, ".gitignore");
   if (!fs.existsSync(giPath)) {
     fs.writeFileSync(giPath, "_exports/\nnode_modules/\n*.log\n.DS_Store\nThumbs.db\n", "utf8");
   }
 
+  // 如果用户指定了更换保存的文件夹位置，把整套 Skill + 快照 + 插件镜像完整备份过去
+  let savedDir = targetVault;
+  const trimmedCustom = String(customOutputDir || "").trim();
+  if (trimmedCustom) {
+    const dest = normalizeFsPath(trimmedCustom);
+    if (!samePath(dest, targetVault)) {
+      fs.mkdirSync(dest, { recursive: true });
+      for (const e of fs.readdirSync(targetVault, { withFileTypes: true })) {
+        if (e.name === "_exports" || SKIP_DIRS.has(e.name)) continue;
+        const srcPath = path.join(targetVault, e.name);
+        const dstPath = path.join(dest, e.name);
+        if (e.isDirectory()) {
+          if (fs.existsSync(dstPath)) fs.rmSync(dstPath, { recursive: true, force: true });
+          copyDirFiltered(srcPath, dstPath);
+        } else if (e.isFile()) {
+          fs.copyFileSync(srcPath, dstPath);
+        }
+      }
+      savedDir = dest;
+    }
+  }
+
   return {
+    savedDir,
     pluginsCount: pluginEntries.length,
     globalSkillsCount: manifest.globalSkills.length,
     deletedPluginsCount: manifest.deletedPlugins.length,
@@ -1691,10 +1711,32 @@ export function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore 
       resolvedUrl = `https://github.com/${trimmedRemote}.git`;
     }
     if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
-      throw new Error(`目标目录 ${dest} 非空且不是 Git 仓库，请换一个空目录路径`);
+      // 若当前统一仓库已有本地文件但尚未绑定 Git，先拉到临时目录再合并同步到目标目录
+      const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-pull-"));
+      const cloneTmp = path.join(tmpBase, "repo");
+      try {
+        execFileSync("git", ["clone", resolvedUrl, cloneTmp], { stdio: "pipe", timeout: 120000 });
+        for (const e of fs.readdirSync(cloneTmp, { withFileTypes: true })) {
+          const srcPath = path.join(cloneTmp, e.name);
+          const dstPath = path.join(dest, e.name);
+          if (e.isDirectory()) {
+            if (fs.existsSync(dstPath)) fs.rmSync(dstPath, { recursive: true, force: true });
+            fs.cpSync(srcPath, dstPath, { recursive: true, force: true });
+          } else if (e.isFile()) {
+            fs.copyFileSync(srcPath, dstPath);
+          }
+        }
+      } finally {
+        try {
+          fs.rmSync(tmpBase, { recursive: true, force: true });
+        } catch {
+          // ignore
+        }
+      }
+    } else {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 120000 });
     }
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 120000 });
   }
 
   saveSettings(dataDir, { vaultDir: dest });
