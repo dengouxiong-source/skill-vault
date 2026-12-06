@@ -875,7 +875,8 @@ function renderWorkspaceTab(): string {
       ${
         showAddWorkspace
           ? `<div class="inline-form">
-              <input id="new-ws-input" class="input" placeholder="输入项目绝对路径，例如 F:\\AIGC\\other" value="${escapeHtml(newWsPath)}" />
+              <input id="new-ws-input" class="input" style="flex:1;" placeholder="输入项目绝对路径，例如 F:\\AIGC\\other" value="${escapeHtml(newWsPath)}" />
+              <button class="btn btn-md" data-action="browse-new-ws">浏览文件夹</button>
               <button class="btn btn-primary btn-md" data-action="submit-add-ws">添加并切换</button>
               <button class="btn btn-md" data-action="toggle-add-ws">取消</button>
             </div>`
@@ -1194,7 +1195,10 @@ function renderSyncTab(): string {
                 </label>
                 ${
                   snapshotSaveMode === "custom"
-                    ? `<input id="snapshot-custom-dir" class="input" placeholder="输入目标备份文件夹路径，例如 E:\\U盘备份\\skill 或 D:\\坚果云\\skill" value="${escapeHtml(snapshotCustomDir)}" />`
+                    ? `<div class="ws-select-row">
+                        <input id="snapshot-custom-dir" class="input" placeholder="输入或选择目标备份文件夹，例如 E:\\U盘备份\\skill" value="${escapeHtml(snapshotCustomDir)}" />
+                        <button class="btn btn-md" data-action="browse-snapshot-dir">浏览文件夹</button>
+                      </div>`
                     : ""
                 }
                 <div class="export-actions">
@@ -1220,7 +1224,8 @@ function renderSyncTab(): string {
       <div class="form-col">
         <label class="field-label strong-label">方式 A：从已拷贝 / 网盘同步过来的本地文件夹一键恢复</label>
         <div class="ws-select-row">
-          <input id="sync-local-folder" class="input" placeholder="输入新电脑上的 Skill 仓库路径，例如 D:\\skill 或 H:\\skill" value="${escapeHtml(syncLocalFolderInput)}" />
+          <input id="sync-local-folder" class="input" placeholder="输入或选择新电脑上的 Skill 仓库路径，例如 D:\\skill" value="${escapeHtml(syncLocalFolderInput)}" />
+          <button class="btn btn-md" data-action="browse-sync-local">浏览</button>
           <button class="btn btn-primary btn-md" data-action="sync-restore-local">一键同步恢复到本机</button>
         </div>
 
@@ -1335,7 +1340,7 @@ function render() {
         </nav>
 
         <div class="sb-footer">
-          <button class="vault-card" data-action="toggle-edit-vault" title="点击修改统一仓库目录">
+          <button class="vault-card" data-action="pick-vault-folder" title="点击弹出系统文件夹选择框，切换本机 Skill 统一仓库路径">
             <div class="vault-card-top">
               <span class="vault-ico">${ICONS.folder}</span>
               <span class="vault-card-title">统一仓库路径</span>
@@ -1631,6 +1636,60 @@ function bindEvents() {
             showAddWorkspace = false;
             applyState(next);
             showToast("已切换到工作区", "ok");
+          }
+          break;
+        }
+        case "pick-vault-folder": {
+          setBusy("请在弹出的系统窗口中选择 Skill 统一仓库文件夹...");
+          const picked = await callServer<{ cancelled: boolean; path: string }>("app_pick_folder", {
+            title: "请选择本机 Skill 统一仓库文件夹",
+            initialDir: state!.vaultDir,
+          });
+          setBusy("");
+          if (picked && !picked.cancelled && picked.path) {
+            setBusy(`正在切换统一仓库至 ${picked.path} 并更新联接...`);
+            const next = await callServer<VaultState>("app_update_settings", {
+              vaultDir: picked.path,
+              workspacePath: state!.activeWorkspace || undefined,
+            });
+            setBusy("");
+            if (next) {
+              applyState(next);
+              showToast(`统一仓库路径已切换为：${next.vaultDir}`, "ok");
+            }
+          }
+          break;
+        }
+        case "browse-new-ws": {
+          const picked = await callServer<{ cancelled: boolean; path: string }>("app_pick_folder", {
+            title: "请选择工作区项目文件夹",
+            initialDir: state!.activeWorkspace || state!.vaultDir,
+          });
+          if (picked && !picked.cancelled && picked.path) {
+            newWsPath = picked.path;
+            render();
+          }
+          break;
+        }
+        case "browse-snapshot-dir": {
+          const picked = await callServer<{ cancelled: boolean; path: string }>("app_pick_folder", {
+            title: "请选择换机同步快照的保存文件夹",
+            initialDir: snapshotCustomDir || state!.vaultDir,
+          });
+          if (picked && !picked.cancelled && picked.path) {
+            snapshotCustomDir = picked.path;
+            render();
+          }
+          break;
+        }
+        case "browse-sync-local": {
+          const picked = await callServer<{ cancelled: boolean; path: string }>("app_pick_folder", {
+            title: "请选择备份的 Skill 仓库文件夹",
+            initialDir: syncLocalFolderInput || state!.vaultDir,
+          });
+          if (picked && !picked.cancelled && picked.path) {
+            syncLocalFolderInput = picked.path;
+            render();
           }
           break;
         }

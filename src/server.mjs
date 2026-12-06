@@ -195,6 +195,14 @@ regAppOnly(
   })
 );
 regAppOnly(
+  "app_pick_folder",
+  "弹出系统原生文件夹选择对话框",
+  z.object({
+    title: z.string().optional(),
+    initialDir: z.string().optional(),
+  })
+);
+regAppOnly(
   "app_reveal_path",
   "在系统文件资源管理器中打开并定位导出文件",
   z.object({ targetPath: z.string() })

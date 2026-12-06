@@ -190,8 +190,9 @@
     .sb-footer {
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      padding-top: 12px;
+      gap: 10px;
+      padding-top: 14px;
+      margin-bottom: 44px;
       border-top: 1px solid var(--border-2);
     }
 
@@ -200,31 +201,34 @@
       text-align: left;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 11px 12px;
+      border-radius: 12px;
+      padding: 13px 14px;
       color: var(--fg);
       cursor: pointer;
       font-family: inherit;
-      transition: border-color 0.16s;
+      transition: border-color 0.16s, background 0.16s;
     }
-    .vault-card:hover { border-color: var(--accent); }
+    .vault-card:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+    }
     .vault-card-top {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       color: var(--fg-2);
-      font-size: 13px;
-      font-weight: 500;
+      font-size: 14.5px;
+      font-weight: 600;
     }
     .vault-ico { display: inline-flex; color: var(--accent); }
     .vault-card-path {
-      margin-top: 5px;
-      font-size: 14px;
-      font-weight: 650;
+      margin-top: 6px;
+      font-size: 16px;
+      font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       word-break: break-all;
     }
-    .vault-card-stat { margin-top: 3px; font-size: 13px; color: var(--fg-2); }
+    .vault-card-stat { margin-top: 4px; font-size: 14px; color: var(--fg-2); }
 
     .sb-refresh {
       width: 100%;
@@ -232,7 +236,8 @@
       align-items: center;
       justify-content: center;
       gap: 7px;
-      padding: 9px 12px !important;
+      padding: 10px 12px !important;
+      font-size: 14.5px !important;
     }
 
     /* 右侧主内容区 */

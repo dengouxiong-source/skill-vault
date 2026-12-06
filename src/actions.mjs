@@ -26,6 +26,7 @@ import {
   gitPushVaultBackup,
   gitPullVaultBackup,
   exportSkillPackageZip,
+  pickFolderDialog,
   revealPathInExplorer,
   scanImportableSources,
   loadVaultRegistry,
@@ -210,6 +211,10 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
         outputDir: args.outputDir,
         vaultDir: settings.vaultDir,
       });
+    }
+
+    case "app_pick_folder": {
+      return pickFolderDialog(args.title || "请选择文件夹", args.initialDir || settings.vaultDir);
     }
 
     case "app_reveal_path": {

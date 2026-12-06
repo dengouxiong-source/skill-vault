@@ -1619,6 +1619,58 @@ function exportSkillPackageZip({ packIds, skillNames, targetPlatform, outputDir,
     }
   }
 }
+function pickFolderDialog(title = "\u8BF7\u9009\u62E9 Skill \u7EDF\u4E00\u4ED3\u5E93\u6587\u4EF6\u5939", initialDir = "") {
+  if (process.platform === "win32") {
+    const safeTitle = String(title || "\u8BF7\u9009\u62E9\u6587\u4EF6\u5939").replace(/'/g, "''");
+    const safeInit = initialDir && fs.existsSync(initialDir) ? initialDir.replace(/'/g, "''") : "";
+    const psScript = [
+      "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+      "Add-Type -AssemblyName System.Windows.Forms",
+      "$owner = New-Object System.Windows.Forms.Form",
+      "$owner.TopMost = $true",
+      "$owner.StartPosition = 'CenterScreen'",
+      "$owner.Width = 0; $owner.Height = 0",
+      "$owner.ShowInTaskbar = $false",
+      "$dlg = New-Object System.Windows.Forms.FolderBrowserDialog",
+      `$dlg.Description = '${safeTitle}'`,
+      "$dlg.UseDescriptionForTitle = $true",
+      "$dlg.ShowNewFolderButton = $true",
+      safeInit ? `$dlg.SelectedPath = '${safeInit}'` : "",
+      "$res = $dlg.ShowDialog($owner)",
+      "$owner.Dispose()",
+      "if ($res -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }"
+    ].filter(Boolean).join("; ");
+    const out = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-STA", "-Command", psScript],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 12e4 }
+    ).trim();
+    return { cancelled: !out, path: out };
+  }
+  if (process.platform === "darwin") {
+    try {
+      const safeTitle = String(title || "\u8BF7\u9009\u62E9\u6587\u4EF6\u5939").replace(/"/g, '\\"');
+      const out = execFileSync(
+        "osascript",
+        ["-e", `POSIX path of (choose folder with prompt "${safeTitle}")`],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 12e4 }
+      ).trim();
+      return { cancelled: !out, path: out };
+    } catch {
+      return { cancelled: true, path: "" };
+    }
+  }
+  try {
+    const out = execFileSync("zenity", ["--file-selection", "--directory", `--title=${title}`], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 12e4
+    }).trim();
+    return { cancelled: !out, path: out };
+  } catch {
+    return { cancelled: true, path: "" };
+  }
+}
 function revealPathInExplorer(targetPath) {
   const norm = normalizeFsPath(targetPath);
   if (!fs.existsSync(norm)) throw new Error(`\u8DEF\u5F84\u4E0D\u5B58\u5728: ${norm}`);
@@ -1895,6 +1947,9 @@ async function dispatchAppAction(dataDir, action, args = {}) {
         outputDir: args.outputDir,
         vaultDir: settings.vaultDir
       });
+    }
+    case "app_pick_folder": {
+      return pickFolderDialog(args.title || "\u8BF7\u9009\u62E9\u6587\u4EF6\u5939", args.initialDir || settings.vaultDir);
     }
     case "app_reveal_path": {
       return revealPathInExplorer(args.targetPath);

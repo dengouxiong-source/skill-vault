@@ -1915,6 +1915,64 @@ export function exportSkillPackageZip({ packIds, skillNames, targetPlatform, out
   }
 }
 
+export function pickFolderDialog(title = "请选择 Skill 统一仓库文件夹", initialDir = "") {
+  if (process.platform === "win32") {
+    const safeTitle = String(title || "请选择文件夹").replace(/'/g, "''");
+    const safeInit = initialDir && fs.existsSync(initialDir) ? initialDir.replace(/'/g, "''") : "";
+    const psScript = [
+      "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+      "Add-Type -AssemblyName System.Windows.Forms",
+      "$owner = New-Object System.Windows.Forms.Form",
+      "$owner.TopMost = $true",
+      "$owner.StartPosition = 'CenterScreen'",
+      "$owner.Width = 0; $owner.Height = 0",
+      "$owner.ShowInTaskbar = $false",
+      "$dlg = New-Object System.Windows.Forms.FolderBrowserDialog",
+      `$dlg.Description = '${safeTitle}'`,
+      "$dlg.UseDescriptionForTitle = $true",
+      "$dlg.ShowNewFolderButton = $true",
+      safeInit ? `$dlg.SelectedPath = '${safeInit}'` : "",
+      "$res = $dlg.ShowDialog($owner)",
+      "$owner.Dispose()",
+      "if ($res -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }",
+    ]
+      .filter(Boolean)
+      .join("; ");
+
+    const out = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-STA", "-Command", psScript],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120000 }
+    ).trim();
+    return { cancelled: !out, path: out };
+  }
+
+  if (process.platform === "darwin") {
+    try {
+      const safeTitle = String(title || "请选择文件夹").replace(/"/g, '\\"');
+      const out = execFileSync(
+        "osascript",
+        ["-e", `POSIX path of (choose folder with prompt "${safeTitle}")`],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 120000 }
+      ).trim();
+      return { cancelled: !out, path: out };
+    } catch {
+      return { cancelled: true, path: "" };
+    }
+  }
+
+  try {
+    const out = execFileSync("zenity", ["--file-selection", "--directory", `--title=${title}`], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 120000,
+    }).trim();
+    return { cancelled: !out, path: out };
+  } catch {
+    return { cancelled: true, path: "" };
+  }
+}
+
 export function revealPathInExplorer(targetPath) {
   const norm = normalizeFsPath(targetPath);
   if (!fs.existsSync(norm)) throw new Error(`路径不存在: ${norm}`);
