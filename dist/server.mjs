@@ -37039,6 +37039,38 @@ function toggleInstalledExtension(pluginName, enabled) {
   execFileSync(agyBin, ["plugin", subCmd, safe], { stdio: "pipe", timeout: 15e3 });
   return { name: safe, enabled: Boolean(enabled) };
 }
+function normalizeGithubUrl(raw) {
+  if (!raw) return "";
+  let val = typeof raw === "object" && raw !== null ? raw.url || "" : String(raw);
+  val = val.trim();
+  if (!val) return "";
+  const ssh = val.match(/^git@github\.com:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/i);
+  if (ssh) return `https://github.com/${ssh[1]}`;
+  const short = val.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/);
+  if (short) return `https://github.com/${short[1]}/${short[2]}`;
+  val = val.replace(/^git\+/i, "");
+  if (/^https?:\/\/github\.com\//i.test(val)) {
+    return val.replace(/\.git$/i, "").replace(/#.*$/, "");
+  }
+  return "";
+}
+function extractPluginGithubUrl(pluginDir, manifest) {
+  const fromManifest = normalizeGithubUrl(manifest?.repository) || normalizeGithubUrl(manifest?.homepage);
+  if (fromManifest) return fromManifest;
+  const pkg = readJsonSafe(path.join(pluginDir, "package.json"), null);
+  const fromPkg = normalizeGithubUrl(pkg?.repository) || normalizeGithubUrl(pkg?.homepage);
+  if (fromPkg) return fromPkg;
+  const gitCfg = path.join(pluginDir, ".git", "config");
+  if (fs.existsSync(gitCfg)) {
+    try {
+      const m = fs.readFileSync(gitCfg, "utf8").match(/url\s*=\s*(.+)/);
+      const fromGit = normalizeGithubUrl(m?.[1]);
+      if (fromGit) return fromGit;
+    } catch {
+    }
+  }
+  return "";
+}
 function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
   const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
   const agyBin = findAgyCliPath();
@@ -37100,6 +37132,7 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
     const isPureSkillRedundant = allSkillsInVault && !hasMcp && !hasSidecars && !dirName.includes("theme") && dirName !== "skill-vault";
     const marketplaceSource = String(cliInfo?.source || "");
     const isOfficial = marketplaceSource.startsWith("antigravity-plugins-") || dirName === "chrome-devtools-plugin" || dirName === "cloudflare";
+    const githubUrl = extractPluginGithubUrl(fullDir, manifest);
     extensions.push({
       dirName,
       name: manifest.name || dirName,
@@ -37107,6 +37140,7 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
       title: builtin.title || manifest.displayName || manifest.name || dirName,
       description: builtin.description || manifest.description || "",
       rawDescription: manifest.description || "",
+      githubUrl,
       marketplaceSource,
       isOfficial,
       kind,
@@ -37234,6 +37268,8 @@ function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDi
     const isOfficial = Boolean(
       ext?.isOfficial || /^google(-gemini|-deepmind|-antigravity)?\//i.test(sourceId)
     );
+    const skillOriginGithub = packSkills.map((s) => normalizeGithubUrl(s.originUrl)).find(Boolean) || "";
+    const githubUrl = ext?.githubUrl || skillOriginGithub || normalizeGithubUrl(sourceId) || "";
     packs.push({
       id: sourceId,
       title,
@@ -37241,6 +37277,7 @@ function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDi
       originalTitle,
       originalDisplayTitle,
       originalDescription,
+      githubUrl,
       isRenamed,
       isOfficial,
       hasInstalledPlugin: Boolean(ext && ext.dirName !== "skill-vault"),

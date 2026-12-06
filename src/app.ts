@@ -28,6 +28,7 @@ interface PackItem {
   originalTitle: string;
   originalDisplayTitle: string;
   originalDescription: string;
+  githubUrl?: string;
   isRenamed: boolean;
   isOfficial: boolean;
   hasInstalledPlugin: boolean;
@@ -71,6 +72,7 @@ interface ExtensionItem {
   title: string;
   description: string;
   rawDescription?: string;
+  githubUrl?: string;
   marketplaceSource?: string;
   isOfficial?: boolean;
   kind: string;
@@ -507,6 +509,16 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
           ${pack.isRenamed ? `<span class="badge info">已自定义改名</span>` : ""}
         </div>
         ${
+          pack.githubUrl
+            ? `<div class="origin-row">
+                <span class="origin-label">GitHub 地址：</span>
+                <code class="origin-url">${escapeHtml(pack.githubUrl)}</code>
+                <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="open-external-url" data-url="${escapeHtml(pack.githubUrl)}">打开</button>
+                <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="copy-url" data-url="${escapeHtml(pack.githubUrl)}">复制</button>
+              </div>`
+            : ""
+        }
+        ${
           pack.originalDescription
             ? `<div class="origin-row origin-desc-row">
                 <span class="origin-label">原始介绍：</span>
@@ -625,6 +637,16 @@ function renderExtensionCard(ext: ExtensionItem): string {
             ${ext.allSkillsInVault ? `<span class="badge">技能已入库</span>` : ""}
           </div>
           <div class="ext-desc">${escapeHtml(ext.description || ext.dirName)}</div>
+          ${
+            ext.githubUrl
+              ? `<div class="origin-row" style="margin-top:3px;font-size:13.5px;">
+                  <span class="muted">GitHub 地址：</span>
+                  <code>${escapeHtml(ext.githubUrl)}</code>
+                  <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="open-external-url" data-url="${escapeHtml(ext.githubUrl)}">打开</button>
+                  <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="copy-url" data-url="${escapeHtml(ext.githubUrl)}">复制</button>
+                </div>`
+              : ""
+          }
           <div class="ext-actions">
             ${
               canSync
@@ -1849,6 +1871,39 @@ function bindEvents() {
           if (next) {
             applyState(next);
             showToast("已从 Git 拉取完成并一键同步恢复到本机 Antigravity！", "ok");
+          }
+          break;
+        }
+        case "open-external-url": {
+          const url = el.dataset.url || "";
+          if (!url) return;
+          if (isStandaloneWeb) {
+            window.open(url, "_blank", "noopener,noreferrer");
+          } else if (mcpApp) {
+            try {
+              await mcpApp.openLink({ url });
+            } catch {
+              showToast(`请点击“复制”后在浏览器打开：${url}`, "info");
+            }
+          }
+          break;
+        }
+        case "copy-url": {
+          const url = el.dataset.url || "";
+          if (!url) return;
+          try {
+            await navigator.clipboard.writeText(url);
+            showToast(`已复制 GitHub 地址：${url}`, "ok");
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = url;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            showToast(`已复制 GitHub 地址：${url}`, "ok");
           }
           break;
         }
