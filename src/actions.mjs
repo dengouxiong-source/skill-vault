@@ -19,7 +19,12 @@ import {
   renamePack,
   removeSkillFromVault,
   removePackFromVault,
-  uninstallInstalledExtension,
+  uninstallExtensionAndVaultSync,
+  getSyncInfo,
+  createVaultSyncSnapshot,
+  restoreVaultSyncToMachine,
+  gitPushVaultBackup,
+  gitPullVaultBackup,
   exportSkillPackageZip,
   revealPathInExplorer,
   scanImportableSources,
@@ -63,6 +68,7 @@ export function buildFullState(dataDir, requestedWorkspace) {
   );
   const registry = loadVaultRegistry(settings.vaultDir);
   const importables = scanImportableSources(settings.vaultDir);
+  const syncInfo = getSyncInfo(settings.vaultDir);
 
   return {
     vaultDir: settings.vaultDir,
@@ -79,6 +85,7 @@ export function buildFullState(dataDir, requestedWorkspace) {
     presets: registry.presets || [],
     importables,
     installedExtensions,
+    syncInfo,
   };
 }
 
@@ -160,19 +167,39 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
     }
 
     case "app_uninstall_extension": {
-      const res = uninstallInstalledExtension(args.pluginName);
-      if (args.alsoRemoveVaultPack) {
-        try {
-          removePackFromVault(args.pluginName, {
-            uninstallPlugin: false,
-            vaultDir: settings.vaultDir,
-            workspacePath: args.workspacePath,
-          });
-        } catch {
-          // ignore if no vault pack
-        }
-      }
+      const res = uninstallExtensionAndVaultSync(args.pluginName, {
+        vaultDir: settings.vaultDir,
+        workspacePath: args.workspacePath,
+      });
       return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+
+    case "app_sync_snapshot": {
+      const snap = createVaultSyncSnapshot(settings.vaultDir);
+      return { ...buildFullState(dataDir, args.workspacePath), syncSnapshot: snap };
+    }
+
+    case "app_sync_restore": {
+      const report = restoreVaultSyncToMachine(args.vaultDir || settings.vaultDir, dataDir);
+      return { ...buildFullState(dataDir, args.workspacePath), syncReport: report };
+    }
+
+    case "app_sync_git_push": {
+      const res = gitPushVaultBackup({
+        vaultDir: settings.vaultDir,
+        remoteUrl: args.remoteUrl,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), syncPush: res };
+    }
+
+    case "app_sync_git_pull": {
+      const res = gitPullVaultBackup({
+        remoteUrl: args.remoteUrl,
+        targetDir: args.targetDir || settings.vaultDir,
+        dataDir,
+        autoRestore: args.autoRestore !== false,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report };
     }
 
     case "app_export_skill_zip": {

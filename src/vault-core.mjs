@@ -1242,6 +1242,28 @@ export function scanImportableSources(vaultDir) {
   return candidates.sort((a, b) => a.source.localeCompare(b.source) || a.dirName.localeCompare(b.dirName));
 }
 
+function removeBackupAndRecordTombstone(targetVault, idsToTombstone) {
+  const cleanIds = Array.from(new Set((idsToTombstone || []).map((x) => String(x || "").trim()).filter(Boolean)));
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  for (const id of cleanIds) {
+    const bDir = path.join(backupRoot, id);
+    if (samePath(path.dirname(bDir), backupRoot) && fs.existsSync(bDir)) {
+      fs.rmSync(bDir, { recursive: true, force: true });
+    }
+  }
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (manifest) {
+    const idSet = new Set(cleanIds);
+    manifest.plugins = (manifest.plugins || []).filter(
+      (p) => !idSet.has(p.dirName) && !idSet.has(p.cliName) && !idSet.has(p.name)
+    );
+    manifest.deletedPlugins = Array.from(new Set([...(manifest.deletedPlugins || []), ...cleanIds])).sort();
+    manifest.updatedAt = new Date().toISOString();
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  }
+}
+
 export function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspacePath }) {
   const safeId = String(packId || "").trim();
   if (!safeId || safeId === "skill-vault") {
@@ -1253,6 +1275,7 @@ export function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, 
   const toRemove = allSkills.filter((s) => (s.source || "manual") === safeId).map((s) => s.dirName);
   const removeSet = new Set(toRemove);
 
+  // 1. 删除统一仓库里的全部 Skill 文件夹
   for (const dirName of toRemove) {
     const targetDir = path.join(targetVault, dirName);
     if (samePath(path.dirname(targetDir), targetVault) && fs.existsSync(targetDir)) {
@@ -1281,40 +1304,402 @@ export function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, 
     writeGlobalSkillsConfig(nextGl, targetVault);
   }
 
+  // 2. 同步删除 Antigravity 扩展插件（始终彻底卸载匹配扩展）
   let uninstalledPlugin = false;
+  const tombstoneIds = [safeId];
   if (uninstallPlugin) {
     const extList = scanInstalledExtensions();
     const matchedExt = extList.find((e) => e.dirName === safeId || e.cliName === safeId || e.name === safeId);
     if (matchedExt && matchedExt.dirName !== "skill-vault") {
-      uninstallInstalledExtension(matchedExt.cliName || matchedExt.dirName);
+      tombstoneIds.push(matchedExt.dirName, matchedExt.cliName, matchedExt.name);
+      uninstallInstalledExtension(matchedExt.cliName || matchedExt.dirName, matchedExt.dirName);
       uninstalledPlugin = true;
     }
   }
 
+  // 3. 同步删除换机备份镜像并写入墓碑清单，避免多设备同步时复活
+  removeBackupAndRecordTombstone(targetVault, tombstoneIds);
+
   return { packId: safeId, removedSkillsCount: toRemove.length, uninstalledPlugin };
 }
 
-export function uninstallInstalledExtension(pluginName) {
+export function uninstallInstalledExtension(pluginName, dirNameHint = "") {
   const safe = String(pluginName || "").trim();
   if (!safe || safe === "skill-vault" || safe.includes("/") || safe.includes("\\") || safe.includes("..")) {
     throw new Error("不允许卸载此扩展");
   }
   const agyBin = findAgyCliPath();
+  let cliOk = false;
   if (agyBin) {
     try {
       execFileSync(agyBin, ["plugin", "uninstall", safe], { stdio: "pipe", timeout: 20000 });
-      return { uninstalled: safe, method: "agy-cli" };
+      cliOk = true;
     } catch {
-      // fallback to removing local plugin directory if user-installed
+      cliOk = false;
     }
   }
+
+  // 双重保障：确认 ~/.gemini/config/plugins/ 下对应目录已被彻底清理
   const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
-  const candidate = path.join(pluginsRoot, safe);
-  if (samePath(path.dirname(candidate), pluginsRoot) && fs.existsSync(candidate)) {
-    fs.rmSync(candidate, { recursive: true, force: true });
-    return { uninstalled: safe, method: "fs-remove" };
+  const candidateNames = Array.from(new Set([safe, dirNameHint].filter(Boolean)));
+  let removedFs = false;
+  for (const name of candidateNames) {
+    if (name === "skill-vault" || name.includes("/") || name.includes("\\") || name.includes("..")) continue;
+    const candidate = path.join(pluginsRoot, name);
+    if (samePath(path.dirname(candidate), pluginsRoot) && fs.existsSync(candidate)) {
+      fs.rmSync(candidate, { recursive: true, force: true });
+      removedFs = true;
+    }
   }
-  throw new Error(`卸载扩展 ${safe} 失败`);
+
+  if (!cliOk && !removedFs) {
+    throw new Error(`未找到或无法卸载扩展 ${safe}`);
+  }
+  return { uninstalled: safe, method: cliOk ? "agy-cli" : "fs-remove" };
+}
+
+export function uninstallExtensionAndVaultSync(pluginName, { vaultDir, workspacePath }) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const extList = scanInstalledExtensions();
+  const matched = extList.find(
+    (e) => e.cliName === pluginName || e.dirName === pluginName || e.name === pluginName
+  );
+  const dirName = matched?.dirName || pluginName;
+  const cliName = matched?.cliName || pluginName;
+
+  // 1. 卸载 Antigravity 扩展插件
+  uninstallInstalledExtension(cliName, dirName);
+
+  // 2. 同步删除统一仓库中该插件对应的全部 Skill（同时兼容按 source 与按原插件 skillNames 匹配）
+  const allSkills = scanVaultSkills(targetVault);
+  const pluginSkillNameSet = new Set(matched?.skillNames || []);
+  const toRemove = allSkills
+    .filter(
+      (s) =>
+        s.source === dirName ||
+        s.source === cliName ||
+        (pluginSkillNameSet.size > 0 && pluginSkillNameSet.has(s.dirName))
+    )
+    .map((s) => s.dirName);
+  const removeSet = new Set(toRemove);
+
+  for (const sDir of toRemove) {
+    const full = path.join(targetVault, sDir);
+    if (samePath(path.dirname(full), targetVault) && fs.existsSync(full)) {
+      fs.rmSync(full, { recursive: true, force: true });
+    }
+  }
+
+  const registry = loadVaultRegistry(targetVault);
+  for (const sDir of toRemove) delete registry.skills[sDir];
+  delete registry.packAliases[dirName];
+  delete registry.packAliases[cliName];
+  saveVaultRegistry(targetVault, registry);
+
+  if (workspacePath && fs.existsSync(normalizeFsPath(workspacePath)) && removeSet.size > 0) {
+    const wsCfg = readWorkspaceSkillsConfig(workspacePath, targetVault);
+    writeWorkspaceSkillsConfig(
+      workspacePath,
+      wsCfg.enabledSkills.filter((s) => !removeSet.has(s)),
+      targetVault
+    );
+  }
+  if (removeSet.size > 0) {
+    const glCfg = readGlobalSkillsConfig(targetVault);
+    writeGlobalSkillsConfig(
+      glCfg.enabledSkills.filter((s) => !removeSet.has(s)),
+      targetVault
+    );
+  }
+
+  // 3. 同步删除换机镜像并记录墓碑
+  removeBackupAndRecordTombstone(targetVault, [dirName, cliName, matched?.name]);
+
+  return { uninstalled: cliName, removedVaultSkills: toRemove.length };
+}
+
+// === 跨电脑换机同步引擎 ===
+
+export function getSyncInfo(vaultDir) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  let gitRemote = "";
+  let isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  if (isGitRepo) {
+    try {
+      gitRemote = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4000,
+      }).trim();
+    } catch {
+      gitRemote = "";
+    }
+  }
+  return {
+    hasSnapshot: Boolean(manifest),
+    updatedAt: manifest?.updatedAt || "",
+    sourceHost: manifest?.sourceHost || "",
+    pluginsCount: Array.isArray(manifest?.plugins) ? manifest.plugins.length : 0,
+    globalSkillsCount: Array.isArray(manifest?.globalSkills) ? manifest.globalSkills.length : 0,
+    deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
+    isGitRepo,
+    gitRemote,
+  };
+}
+
+export function createVaultSyncSnapshot(vaultDir) {
+  const targetVault = normalizeFsPath(vaultDir);
+  fs.mkdirSync(targetVault, { recursive: true });
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  fs.mkdirSync(backupRoot, { recursive: true });
+
+  const prevManifest = readJsonSafe(path.join(targetVault, ".vault-sync-manifest.json"), {});
+  const prevDeleted = new Set(Array.isArray(prevManifest?.deletedPlugins) ? prevManifest.deletedPlugins : []);
+
+  const skills = scanVaultSkills(targetVault);
+  const vaultSkillSet = new Set(skills.map((s) => s.dirName));
+  const exts = scanInstalledExtensions(vaultSkillSet).filter((e) => e.dirName !== "skill-vault");
+  const glCfg = readGlobalSkillsConfig(targetVault);
+
+  const activeDirNames = new Set();
+  const pluginEntries = [];
+
+  for (const ext of exts) {
+    activeDirNames.add(ext.dirName);
+    // 如果用户重新装回了之前删过的插件，从墓碑中移除
+    prevDeleted.delete(ext.dirName);
+    prevDeleted.delete(ext.cliName);
+    prevDeleted.delete(ext.name);
+
+    const hasBackup = !ext.marketplaceSource;
+    if (hasBackup && fs.existsSync(ext.pluginPath)) {
+      const destBackup = path.join(backupRoot, ext.dirName);
+      if (fs.existsSync(destBackup)) fs.rmSync(destBackup, { recursive: true, force: true });
+      copyDirFiltered(ext.pluginPath, destBackup);
+    }
+
+    pluginEntries.push({
+      dirName: ext.dirName,
+      cliName: ext.cliName,
+      name: ext.name,
+      title: ext.title,
+      enabled: ext.enabled,
+      marketplaceSource: ext.marketplaceSource || "",
+      isOfficial: Boolean(ext.isOfficial),
+      backedUpLocally: hasBackup,
+      skillNames: ext.skillNames || [],
+    });
+  }
+
+  // 清理 _plugins_backup 里已经不存在于本机的旧镜像
+  if (fs.existsSync(backupRoot)) {
+    for (const d of fs.readdirSync(backupRoot, { withFileTypes: true })) {
+      if (d.isDirectory() && !activeDirNames.has(d.name)) {
+        fs.rmSync(path.join(backupRoot, d.name), { recursive: true, force: true });
+      }
+    }
+  }
+
+  const manifest = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    sourceHost: os.hostname(),
+    globalSkills: glCfg.enabledSkills || [],
+    plugins: pluginEntries,
+    deletedPlugins: Array.from(prevDeleted).sort(),
+  };
+
+  fs.writeFileSync(
+    path.join(targetVault, ".vault-sync-manifest.json"),
+    JSON.stringify(manifest, null, 2) + "\n",
+    "utf8"
+  );
+
+  // 确保仓库目录里有一个干净的 .gitignore（忽略临时导出 zip）
+  const giPath = path.join(targetVault, ".gitignore");
+  if (!fs.existsSync(giPath)) {
+    fs.writeFileSync(giPath, "_exports/\nnode_modules/\n*.log\n.DS_Store\nThumbs.db\n", "utf8");
+  }
+
+  return {
+    pluginsCount: pluginEntries.length,
+    globalSkillsCount: manifest.globalSkills.length,
+    deletedPluginsCount: manifest.deletedPlugins.length,
+    updatedAt: manifest.updatedAt,
+  };
+}
+
+export function restoreVaultSyncToMachine(vaultDir, dataDir) {
+  const targetVault = normalizeFsPath(vaultDir);
+  if (!fs.existsSync(targetVault)) {
+    throw new Error(`仓库目录不存在: ${targetVault}`);
+  }
+  ensureVaultLink(targetVault);
+  saveSettings(dataDir, { vaultDir: targetVault });
+
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  const report = {
+    restoredPlugins: [],
+    installedOfficial: [],
+    toggledStates: 0,
+    deletedCleaned: [],
+    globalSkillsRestored: 0,
+    warnings: [],
+  };
+
+  if (!manifest) {
+    report.warnings.push("未发现 .vault-sync-manifest.json 同步清单，仅完成了 Skill 仓库目录与系统联接绑定。");
+    return report;
+  }
+
+  const agyBin = findAgyCliPath();
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  fs.mkdirSync(pluginsRoot, { recursive: true });
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+
+  // 1. 按墓碑清单同步删除本机残留的已删插件与 Skill 文件夹
+  const localExtsBefore = scanInstalledExtensions();
+  const deletedSet = new Set(manifest.deletedPlugins || []);
+  for (const ext of localExtsBefore) {
+    if (ext.dirName === "skill-vault") continue;
+    if (deletedSet.has(ext.dirName) || deletedSet.has(ext.cliName) || deletedSet.has(ext.name)) {
+      try {
+        uninstallInstalledExtension(ext.cliName, ext.dirName);
+        report.deletedCleaned.push(ext.title || ext.dirName);
+      } catch (err) {
+        report.warnings.push(`清理已删插件 ${ext.dirName} 失败: ${err.message}`);
+      }
+    }
+  }
+
+  // 2. 恢复/安装清单中的所有扩展插件
+  const currentExtMap = new Map(scanInstalledExtensions().map((e) => [e.dirName, e]));
+  for (const p of manifest.plugins || []) {
+    if (p.dirName === "skill-vault") continue;
+    const alreadyExists = currentExtMap.has(p.dirName);
+
+    if (!alreadyExists) {
+      if (p.marketplaceSource && agyBin) {
+        try {
+          execFileSync(agyBin, ["plugin", "install", `${p.cliName}@${p.marketplaceSource}`], {
+            stdio: "pipe",
+            timeout: 60000,
+          });
+          report.installedOfficial.push(p.title || p.cliName);
+        } catch {
+          // 如果市场源安装失败，有本地备份则兜底还原
+          const fallbackBackup = path.join(backupRoot, p.dirName);
+          if (fs.existsSync(fallbackBackup)) {
+            copyDirFiltered(fallbackBackup, path.join(pluginsRoot, p.dirName));
+            report.restoredPlugins.push(p.title || p.dirName);
+          } else {
+            report.warnings.push(`官方插件 ${p.title || p.cliName} 自动安装失败，请在插件市场手动点击安装`);
+          }
+        }
+      } else {
+        const srcBackup = path.join(backupRoot, p.dirName);
+        if (fs.existsSync(srcBackup)) {
+          const destPlugin = path.join(pluginsRoot, p.dirName);
+          copyDirFiltered(srcBackup, destPlugin);
+          report.restoredPlugins.push(p.title || p.dirName);
+        } else {
+          report.warnings.push(`插件 ${p.title || p.dirName} 未找到本地镜像备份`);
+        }
+      }
+    }
+
+    // 恢复启停状态
+    if (agyBin) {
+      try {
+        execFileSync(agyBin, ["plugin", p.enabled ? "enable" : "disable", p.cliName || p.dirName], {
+          stdio: "pipe",
+          timeout: 15000,
+        });
+        report.toggledStates++;
+      } catch {
+        // non-fatal
+      }
+    }
+  }
+
+  // 3. 恢复全局常驻 Skill 配置
+  const availableSkillSet = new Set(scanVaultSkills(targetVault).map((s) => s.dirName));
+  const validGlobalSkills = (manifest.globalSkills || []).filter((s) => availableSkillSet.has(s));
+  writeGlobalSkillsConfig(validGlobalSkills, targetVault);
+  report.globalSkillsRestored = validGlobalSkills.length;
+
+  return report;
+}
+
+export function gitPushVaultBackup({ vaultDir, remoteUrl }) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const snapshot = createVaultSyncSnapshot(targetVault);
+
+  if (!fs.existsSync(path.join(targetVault, ".git"))) {
+    execFileSync("git", ["-C", targetVault, "init", "-b", "main"], { stdio: "pipe", timeout: 15000 });
+  }
+
+  const trimmedRemote = String(remoteUrl || "").trim();
+  if (trimmedRemote) {
+    let resolvedUrl = trimmedRemote;
+    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
+      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
+    }
+    try {
+      execFileSync("git", ["-C", targetVault, "remote", "set-url", "origin", resolvedUrl], { stdio: "pipe" });
+    } catch {
+      execFileSync("git", ["-C", targetVault, "remote", "add", "origin", resolvedUrl], { stdio: "pipe" });
+    }
+  }
+
+  let hasOrigin = false;
+  try {
+    const u = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], { encoding: "utf8" }).trim();
+    hasOrigin = Boolean(u);
+  } catch {
+    hasOrigin = false;
+  }
+  if (!hasOrigin) {
+    throw new Error("请先填写你的私有 Git 备份仓库地址（如 用户名/my-skill-backup）");
+  }
+
+  execFileSync("git", ["-C", targetVault, "add", "-A"], { stdio: "pipe", timeout: 30000 });
+  const status = execFileSync("git", ["-C", targetVault, "status", "--short"], { encoding: "utf8" }).trim();
+  if (status) {
+    const msg = `sync: backup skills & plugins (${new Date().toISOString().slice(0, 19)})`;
+    execFileSync("git", ["-C", targetVault, "commit", "-m", msg], { stdio: "pipe", timeout: 30000 });
+  }
+  execFileSync("git", ["-C", targetVault, "push", "-u", "origin", "main"], { stdio: "pipe", timeout: 90000 });
+  return { pushed: true, snapshot, hadChanges: Boolean(status) };
+}
+
+export function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore = true }) {
+  const dest = normalizeFsPath(targetDir);
+  const trimmedRemote = String(remoteUrl || "").trim();
+
+  if (fs.existsSync(path.join(dest, ".git"))) {
+    execFileSync("git", ["-C", dest, "pull", "--rebase", "origin", "main"], { stdio: "pipe", timeout: 90000 });
+  } else {
+    if (!trimmedRemote) {
+      throw new Error("请输入 Git 备份仓库地址");
+    }
+    let resolvedUrl = trimmedRemote;
+    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
+      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
+    }
+    if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
+      throw new Error(`目标目录 ${dest} 非空且不是 Git 仓库，请换一个空目录路径`);
+    }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 120000 });
+  }
+
+  saveSettings(dataDir, { vaultDir: dest });
+  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir) : null;
+  return { vaultDir: dest, report };
 }
 
 // 标准 Skill 打包导出（输出完整可移植的 .zip 技能包，非提示词、非 .md 文档）

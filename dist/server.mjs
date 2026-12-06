@@ -37714,6 +37714,27 @@ function scanImportableSources(vaultDir) {
   }
   return candidates.sort((a, b) => a.source.localeCompare(b.source) || a.dirName.localeCompare(b.dirName));
 }
+function removeBackupAndRecordTombstone(targetVault, idsToTombstone) {
+  const cleanIds = Array.from(new Set((idsToTombstone || []).map((x) => String(x || "").trim()).filter(Boolean)));
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  for (const id of cleanIds) {
+    const bDir = path.join(backupRoot, id);
+    if (samePath(path.dirname(bDir), backupRoot) && fs.existsSync(bDir)) {
+      fs.rmSync(bDir, { recursive: true, force: true });
+    }
+  }
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (manifest) {
+    const idSet = new Set(cleanIds);
+    manifest.plugins = (manifest.plugins || []).filter(
+      (p) => !idSet.has(p.dirName) && !idSet.has(p.cliName) && !idSet.has(p.name)
+    );
+    manifest.deletedPlugins = Array.from(/* @__PURE__ */ new Set([...manifest.deletedPlugins || [], ...cleanIds])).sort();
+    manifest.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  }
+}
 function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspacePath }) {
   const safeId = String(packId || "").trim();
   if (!safeId || safeId === "skill-vault") {
@@ -37748,36 +37769,335 @@ function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspa
     writeGlobalSkillsConfig(nextGl, targetVault);
   }
   let uninstalledPlugin = false;
+  const tombstoneIds = [safeId];
   if (uninstallPlugin) {
     const extList = scanInstalledExtensions();
     const matchedExt = extList.find((e) => e.dirName === safeId || e.cliName === safeId || e.name === safeId);
     if (matchedExt && matchedExt.dirName !== "skill-vault") {
-      uninstallInstalledExtension(matchedExt.cliName || matchedExt.dirName);
+      tombstoneIds.push(matchedExt.dirName, matchedExt.cliName, matchedExt.name);
+      uninstallInstalledExtension(matchedExt.cliName || matchedExt.dirName, matchedExt.dirName);
       uninstalledPlugin = true;
     }
   }
+  removeBackupAndRecordTombstone(targetVault, tombstoneIds);
   return { packId: safeId, removedSkillsCount: toRemove.length, uninstalledPlugin };
 }
-function uninstallInstalledExtension(pluginName) {
+function uninstallInstalledExtension(pluginName, dirNameHint = "") {
   const safe = String(pluginName || "").trim();
   if (!safe || safe === "skill-vault" || safe.includes("/") || safe.includes("\\") || safe.includes("..")) {
     throw new Error("\u4E0D\u5141\u8BB8\u5378\u8F7D\u6B64\u6269\u5C55");
   }
   const agyBin = findAgyCliPath();
+  let cliOk = false;
   if (agyBin) {
     try {
       execFileSync(agyBin, ["plugin", "uninstall", safe], { stdio: "pipe", timeout: 2e4 });
-      return { uninstalled: safe, method: "agy-cli" };
+      cliOk = true;
     } catch {
+      cliOk = false;
     }
   }
   const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
-  const candidate = path.join(pluginsRoot, safe);
-  if (samePath(path.dirname(candidate), pluginsRoot) && fs.existsSync(candidate)) {
-    fs.rmSync(candidate, { recursive: true, force: true });
-    return { uninstalled: safe, method: "fs-remove" };
+  const candidateNames = Array.from(new Set([safe, dirNameHint].filter(Boolean)));
+  let removedFs = false;
+  for (const name of candidateNames) {
+    if (name === "skill-vault" || name.includes("/") || name.includes("\\") || name.includes("..")) continue;
+    const candidate = path.join(pluginsRoot, name);
+    if (samePath(path.dirname(candidate), pluginsRoot) && fs.existsSync(candidate)) {
+      fs.rmSync(candidate, { recursive: true, force: true });
+      removedFs = true;
+    }
   }
-  throw new Error(`\u5378\u8F7D\u6269\u5C55 ${safe} \u5931\u8D25`);
+  if (!cliOk && !removedFs) {
+    throw new Error(`\u672A\u627E\u5230\u6216\u65E0\u6CD5\u5378\u8F7D\u6269\u5C55 ${safe}`);
+  }
+  return { uninstalled: safe, method: cliOk ? "agy-cli" : "fs-remove" };
+}
+function uninstallExtensionAndVaultSync(pluginName, { vaultDir, workspacePath }) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const extList = scanInstalledExtensions();
+  const matched = extList.find(
+    (e) => e.cliName === pluginName || e.dirName === pluginName || e.name === pluginName
+  );
+  const dirName = matched?.dirName || pluginName;
+  const cliName = matched?.cliName || pluginName;
+  uninstallInstalledExtension(cliName, dirName);
+  const allSkills = scanVaultSkills(targetVault);
+  const pluginSkillNameSet = new Set(matched?.skillNames || []);
+  const toRemove = allSkills.filter(
+    (s) => s.source === dirName || s.source === cliName || pluginSkillNameSet.size > 0 && pluginSkillNameSet.has(s.dirName)
+  ).map((s) => s.dirName);
+  const removeSet = new Set(toRemove);
+  for (const sDir of toRemove) {
+    const full = path.join(targetVault, sDir);
+    if (samePath(path.dirname(full), targetVault) && fs.existsSync(full)) {
+      fs.rmSync(full, { recursive: true, force: true });
+    }
+  }
+  const registry2 = loadVaultRegistry(targetVault);
+  for (const sDir of toRemove) delete registry2.skills[sDir];
+  delete registry2.packAliases[dirName];
+  delete registry2.packAliases[cliName];
+  saveVaultRegistry(targetVault, registry2);
+  if (workspacePath && fs.existsSync(normalizeFsPath(workspacePath)) && removeSet.size > 0) {
+    const wsCfg = readWorkspaceSkillsConfig(workspacePath, targetVault);
+    writeWorkspaceSkillsConfig(
+      workspacePath,
+      wsCfg.enabledSkills.filter((s) => !removeSet.has(s)),
+      targetVault
+    );
+  }
+  if (removeSet.size > 0) {
+    const glCfg = readGlobalSkillsConfig(targetVault);
+    writeGlobalSkillsConfig(
+      glCfg.enabledSkills.filter((s) => !removeSet.has(s)),
+      targetVault
+    );
+  }
+  removeBackupAndRecordTombstone(targetVault, [dirName, cliName, matched?.name]);
+  return { uninstalled: cliName, removedVaultSkills: toRemove.length };
+}
+function getSyncInfo(vaultDir) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  let gitRemote = "";
+  let isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  if (isGitRepo) {
+    try {
+      gitRemote = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4e3
+      }).trim();
+    } catch {
+      gitRemote = "";
+    }
+  }
+  return {
+    hasSnapshot: Boolean(manifest),
+    updatedAt: manifest?.updatedAt || "",
+    sourceHost: manifest?.sourceHost || "",
+    pluginsCount: Array.isArray(manifest?.plugins) ? manifest.plugins.length : 0,
+    globalSkillsCount: Array.isArray(manifest?.globalSkills) ? manifest.globalSkills.length : 0,
+    deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
+    isGitRepo,
+    gitRemote
+  };
+}
+function createVaultSyncSnapshot(vaultDir) {
+  const targetVault = normalizeFsPath(vaultDir);
+  fs.mkdirSync(targetVault, { recursive: true });
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  fs.mkdirSync(backupRoot, { recursive: true });
+  const prevManifest = readJsonSafe(path.join(targetVault, ".vault-sync-manifest.json"), {});
+  const prevDeleted = new Set(Array.isArray(prevManifest?.deletedPlugins) ? prevManifest.deletedPlugins : []);
+  const skills = scanVaultSkills(targetVault);
+  const vaultSkillSet = new Set(skills.map((s) => s.dirName));
+  const exts = scanInstalledExtensions(vaultSkillSet).filter((e) => e.dirName !== "skill-vault");
+  const glCfg = readGlobalSkillsConfig(targetVault);
+  const activeDirNames = /* @__PURE__ */ new Set();
+  const pluginEntries = [];
+  for (const ext of exts) {
+    activeDirNames.add(ext.dirName);
+    prevDeleted.delete(ext.dirName);
+    prevDeleted.delete(ext.cliName);
+    prevDeleted.delete(ext.name);
+    const hasBackup = !ext.marketplaceSource;
+    if (hasBackup && fs.existsSync(ext.pluginPath)) {
+      const destBackup = path.join(backupRoot, ext.dirName);
+      if (fs.existsSync(destBackup)) fs.rmSync(destBackup, { recursive: true, force: true });
+      copyDirFiltered(ext.pluginPath, destBackup);
+    }
+    pluginEntries.push({
+      dirName: ext.dirName,
+      cliName: ext.cliName,
+      name: ext.name,
+      title: ext.title,
+      enabled: ext.enabled,
+      marketplaceSource: ext.marketplaceSource || "",
+      isOfficial: Boolean(ext.isOfficial),
+      backedUpLocally: hasBackup,
+      skillNames: ext.skillNames || []
+    });
+  }
+  if (fs.existsSync(backupRoot)) {
+    for (const d of fs.readdirSync(backupRoot, { withFileTypes: true })) {
+      if (d.isDirectory() && !activeDirNames.has(d.name)) {
+        fs.rmSync(path.join(backupRoot, d.name), { recursive: true, force: true });
+      }
+    }
+  }
+  const manifest = {
+    version: 1,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    sourceHost: os.hostname(),
+    globalSkills: glCfg.enabledSkills || [],
+    plugins: pluginEntries,
+    deletedPlugins: Array.from(prevDeleted).sort()
+  };
+  fs.writeFileSync(
+    path.join(targetVault, ".vault-sync-manifest.json"),
+    JSON.stringify(manifest, null, 2) + "\n",
+    "utf8"
+  );
+  const giPath = path.join(targetVault, ".gitignore");
+  if (!fs.existsSync(giPath)) {
+    fs.writeFileSync(giPath, "_exports/\nnode_modules/\n*.log\n.DS_Store\nThumbs.db\n", "utf8");
+  }
+  return {
+    pluginsCount: pluginEntries.length,
+    globalSkillsCount: manifest.globalSkills.length,
+    deletedPluginsCount: manifest.deletedPlugins.length,
+    updatedAt: manifest.updatedAt
+  };
+}
+function restoreVaultSyncToMachine(vaultDir, dataDir) {
+  const targetVault = normalizeFsPath(vaultDir);
+  if (!fs.existsSync(targetVault)) {
+    throw new Error(`\u4ED3\u5E93\u76EE\u5F55\u4E0D\u5B58\u5728: ${targetVault}`);
+  }
+  ensureVaultLink(targetVault);
+  saveSettings(dataDir, { vaultDir: targetVault });
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  const report = {
+    restoredPlugins: [],
+    installedOfficial: [],
+    toggledStates: 0,
+    deletedCleaned: [],
+    globalSkillsRestored: 0,
+    warnings: []
+  };
+  if (!manifest) {
+    report.warnings.push("\u672A\u53D1\u73B0 .vault-sync-manifest.json \u540C\u6B65\u6E05\u5355\uFF0C\u4EC5\u5B8C\u6210\u4E86 Skill \u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5\u7ED1\u5B9A\u3002");
+    return report;
+  }
+  const agyBin = findAgyCliPath();
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  fs.mkdirSync(pluginsRoot, { recursive: true });
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  const localExtsBefore = scanInstalledExtensions();
+  const deletedSet = new Set(manifest.deletedPlugins || []);
+  for (const ext of localExtsBefore) {
+    if (ext.dirName === "skill-vault") continue;
+    if (deletedSet.has(ext.dirName) || deletedSet.has(ext.cliName) || deletedSet.has(ext.name)) {
+      try {
+        uninstallInstalledExtension(ext.cliName, ext.dirName);
+        report.deletedCleaned.push(ext.title || ext.dirName);
+      } catch (err) {
+        report.warnings.push(`\u6E05\u7406\u5DF2\u5220\u63D2\u4EF6 ${ext.dirName} \u5931\u8D25: ${err.message}`);
+      }
+    }
+  }
+  const currentExtMap = new Map(scanInstalledExtensions().map((e) => [e.dirName, e]));
+  for (const p of manifest.plugins || []) {
+    if (p.dirName === "skill-vault") continue;
+    const alreadyExists = currentExtMap.has(p.dirName);
+    if (!alreadyExists) {
+      if (p.marketplaceSource && agyBin) {
+        try {
+          execFileSync(agyBin, ["plugin", "install", `${p.cliName}@${p.marketplaceSource}`], {
+            stdio: "pipe",
+            timeout: 6e4
+          });
+          report.installedOfficial.push(p.title || p.cliName);
+        } catch {
+          const fallbackBackup = path.join(backupRoot, p.dirName);
+          if (fs.existsSync(fallbackBackup)) {
+            copyDirFiltered(fallbackBackup, path.join(pluginsRoot, p.dirName));
+            report.restoredPlugins.push(p.title || p.dirName);
+          } else {
+            report.warnings.push(`\u5B98\u65B9\u63D2\u4EF6 ${p.title || p.cliName} \u81EA\u52A8\u5B89\u88C5\u5931\u8D25\uFF0C\u8BF7\u5728\u63D2\u4EF6\u5E02\u573A\u624B\u52A8\u70B9\u51FB\u5B89\u88C5`);
+          }
+        }
+      } else {
+        const srcBackup = path.join(backupRoot, p.dirName);
+        if (fs.existsSync(srcBackup)) {
+          const destPlugin = path.join(pluginsRoot, p.dirName);
+          copyDirFiltered(srcBackup, destPlugin);
+          report.restoredPlugins.push(p.title || p.dirName);
+        } else {
+          report.warnings.push(`\u63D2\u4EF6 ${p.title || p.dirName} \u672A\u627E\u5230\u672C\u5730\u955C\u50CF\u5907\u4EFD`);
+        }
+      }
+    }
+    if (agyBin) {
+      try {
+        execFileSync(agyBin, ["plugin", p.enabled ? "enable" : "disable", p.cliName || p.dirName], {
+          stdio: "pipe",
+          timeout: 15e3
+        });
+        report.toggledStates++;
+      } catch {
+      }
+    }
+  }
+  const availableSkillSet = new Set(scanVaultSkills(targetVault).map((s) => s.dirName));
+  const validGlobalSkills = (manifest.globalSkills || []).filter((s) => availableSkillSet.has(s));
+  writeGlobalSkillsConfig(validGlobalSkills, targetVault);
+  report.globalSkillsRestored = validGlobalSkills.length;
+  return report;
+}
+function gitPushVaultBackup({ vaultDir, remoteUrl }) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const snapshot = createVaultSyncSnapshot(targetVault);
+  if (!fs.existsSync(path.join(targetVault, ".git"))) {
+    execFileSync("git", ["-C", targetVault, "init", "-b", "main"], { stdio: "pipe", timeout: 15e3 });
+  }
+  const trimmedRemote = String(remoteUrl || "").trim();
+  if (trimmedRemote) {
+    let resolvedUrl = trimmedRemote;
+    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
+      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
+    }
+    try {
+      execFileSync("git", ["-C", targetVault, "remote", "set-url", "origin", resolvedUrl], { stdio: "pipe" });
+    } catch {
+      execFileSync("git", ["-C", targetVault, "remote", "add", "origin", resolvedUrl], { stdio: "pipe" });
+    }
+  }
+  let hasOrigin = false;
+  try {
+    const u = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], { encoding: "utf8" }).trim();
+    hasOrigin = Boolean(u);
+  } catch {
+    hasOrigin = false;
+  }
+  if (!hasOrigin) {
+    throw new Error("\u8BF7\u5148\u586B\u5199\u4F60\u7684\u79C1\u6709 Git \u5907\u4EFD\u4ED3\u5E93\u5730\u5740\uFF08\u5982 \u7528\u6237\u540D/my-skill-backup\uFF09");
+  }
+  execFileSync("git", ["-C", targetVault, "add", "-A"], { stdio: "pipe", timeout: 3e4 });
+  const status = execFileSync("git", ["-C", targetVault, "status", "--short"], { encoding: "utf8" }).trim();
+  if (status) {
+    const msg = `sync: backup skills & plugins (${(/* @__PURE__ */ new Date()).toISOString().slice(0, 19)})`;
+    execFileSync("git", ["-C", targetVault, "commit", "-m", msg], { stdio: "pipe", timeout: 3e4 });
+  }
+  execFileSync("git", ["-C", targetVault, "push", "-u", "origin", "main"], { stdio: "pipe", timeout: 9e4 });
+  return { pushed: true, snapshot, hadChanges: Boolean(status) };
+}
+function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore = true }) {
+  const dest = normalizeFsPath(targetDir);
+  const trimmedRemote = String(remoteUrl || "").trim();
+  if (fs.existsSync(path.join(dest, ".git"))) {
+    execFileSync("git", ["-C", dest, "pull", "--rebase", "origin", "main"], { stdio: "pipe", timeout: 9e4 });
+  } else {
+    if (!trimmedRemote) {
+      throw new Error("\u8BF7\u8F93\u5165 Git \u5907\u4EFD\u4ED3\u5E93\u5730\u5740");
+    }
+    let resolvedUrl = trimmedRemote;
+    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
+      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
+    }
+    if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
+      throw new Error(`\u76EE\u6807\u76EE\u5F55 ${dest} \u975E\u7A7A\u4E14\u4E0D\u662F Git \u4ED3\u5E93\uFF0C\u8BF7\u6362\u4E00\u4E2A\u7A7A\u76EE\u5F55\u8DEF\u5F84`);
+    }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 12e4 });
+  }
+  saveSettings(dataDir, { vaultDir: dest });
+  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir) : null;
+  return { vaultDir: dest, report };
 }
 function exportSkillPackageZip({ packIds, skillNames, targetPlatform, outputDir, vaultDir }) {
   const targetVault = normalizeFsPath(vaultDir);
@@ -38036,6 +38356,7 @@ function buildFullState(dataDir, requestedWorkspace) {
   );
   const registry2 = loadVaultRegistry(settings.vaultDir);
   const importables = scanImportableSources(settings.vaultDir);
+  const syncInfo = getSyncInfo(settings.vaultDir);
   return {
     vaultDir: settings.vaultDir,
     vaultLinkPath: VAULT_LINK_TILDE_PATH,
@@ -38050,7 +38371,8 @@ function buildFullState(dataDir, requestedWorkspace) {
     otherEntriesCount: wsConfig.otherEntriesCount,
     presets: registry2.presets || [],
     importables,
-    installedExtensions
+    installedExtensions,
+    syncInfo
   };
 }
 async function dispatchAppAction(dataDir, action, args = {}) {
@@ -38119,18 +38441,35 @@ async function dispatchAppAction(dataDir, action, args = {}) {
       return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
     }
     case "app_uninstall_extension": {
-      const res = uninstallInstalledExtension(args.pluginName);
-      if (args.alsoRemoveVaultPack) {
-        try {
-          removePackFromVault(args.pluginName, {
-            uninstallPlugin: false,
-            vaultDir: settings.vaultDir,
-            workspacePath: args.workspacePath
-          });
-        } catch {
-        }
-      }
+      const res = uninstallExtensionAndVaultSync(args.pluginName, {
+        vaultDir: settings.vaultDir,
+        workspacePath: args.workspacePath
+      });
       return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+    case "app_sync_snapshot": {
+      const snap = createVaultSyncSnapshot(settings.vaultDir);
+      return { ...buildFullState(dataDir, args.workspacePath), syncSnapshot: snap };
+    }
+    case "app_sync_restore": {
+      const report = restoreVaultSyncToMachine(args.vaultDir || settings.vaultDir, dataDir);
+      return { ...buildFullState(dataDir, args.workspacePath), syncReport: report };
+    }
+    case "app_sync_git_push": {
+      const res = gitPushVaultBackup({
+        vaultDir: settings.vaultDir,
+        remoteUrl: args.remoteUrl
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), syncPush: res };
+    }
+    case "app_sync_git_pull": {
+      const res = gitPullVaultBackup({
+        remoteUrl: args.remoteUrl,
+        targetDir: args.targetDir || settings.vaultDir,
+        dataDir,
+        autoRestore: args.autoRestore !== false
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report };
     }
     case "app_export_skill_zip": {
       return exportSkillPackageZip({
@@ -38343,10 +38682,35 @@ regAppOnly(
 );
 regAppOnly(
   "app_uninstall_extension",
-  "\u5378\u8F7D\u5DF2\u5B89\u88C5\u7684 Antigravity \u7CFB\u7EDF\u6269\u5C55/\u4E3B\u9898",
+  "\u5378\u8F7D\u5DF2\u5B89\u88C5\u7684 Antigravity \u7CFB\u7EDF\u6269\u5C55/\u4E3B\u9898\u5E76\u540C\u6B65\u5220\u9664\u4ED3\u5E93 Skill \u4E0E\u5907\u4EFD",
   external_exports.object({
     pluginName: external_exports.string(),
     alsoRemoveVaultPack: external_exports.boolean().optional(),
+    workspacePath: external_exports.string().optional()
+  })
+);
+regAppOnly(
+  "app_sync_snapshot",
+  "\u751F\u6210\u6362\u673A\u540C\u6B65\u5FEB\u7167\u4E0E\u63D2\u4EF6\u955C\u50CF",
+  external_exports.object({ workspacePath: external_exports.string().optional() })
+);
+regAppOnly(
+  "app_sync_restore",
+  "\u4ECE\u7EDF\u4E00\u4ED3\u5E93\u5FEB\u7167\u4E00\u952E\u540C\u6B65\u6062\u590D\u63D2\u4EF6\u3001\u5F00\u5173\u4E0E\u5220\u9664\u8BB0\u5F55\u5230\u672C\u673A Antigravity",
+  external_exports.object({ vaultDir: external_exports.string().optional(), workspacePath: external_exports.string().optional() })
+);
+regAppOnly(
+  "app_sync_git_push",
+  "\u751F\u6210\u540C\u6B65\u5FEB\u7167\u5E76\u63A8\u9001\u6574\u4E2A Skill \u4ED3\u5E93\u5230\u79C1\u6709 Git \u5907\u4EFD\u5E93",
+  external_exports.object({ remoteUrl: external_exports.string().optional(), workspacePath: external_exports.string().optional() })
+);
+regAppOnly(
+  "app_sync_git_pull",
+  "\u4ECE\u79C1\u6709 Git \u5907\u4EFD\u5E93\u62C9\u53D6\u5B8C\u6574 Skill \u4ED3\u5E93\u5E76\u5728\u65B0\u7535\u8111\u4E00\u952E\u540C\u6B65\u6062\u590D",
+  external_exports.object({
+    remoteUrl: external_exports.string().optional(),
+    targetDir: external_exports.string().optional(),
+    autoRestore: external_exports.boolean().optional(),
     workspacePath: external_exports.string().optional()
   })
 );

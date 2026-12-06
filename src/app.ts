@@ -87,6 +87,26 @@ interface ExtensionItem {
   pluginPath: string;
 }
 
+interface SyncInfo {
+  hasSnapshot: boolean;
+  updatedAt: string;
+  sourceHost: string;
+  pluginsCount: number;
+  globalSkillsCount: number;
+  deletedPluginsCount: number;
+  isGitRepo: boolean;
+  gitRemote: string;
+}
+
+interface SyncReport {
+  restoredPlugins: string[];
+  installedOfficial: string[];
+  toggledStates: number;
+  deletedCleaned: string[];
+  globalSkillsRestored: number;
+  warnings: string[];
+}
+
 interface VaultState {
   vaultDir: string;
   vaultLinkPath: string;
@@ -102,6 +122,8 @@ interface VaultState {
   presets: PresetItem[];
   importables: ImportableItem[];
   installedExtensions: ExtensionItem[];
+  syncInfo?: SyncInfo;
+  syncReport?: SyncReport | null;
   installed?: string[];
   packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
 }
@@ -126,7 +148,7 @@ interface PendingDeleteModal {
   countdown: number;
 }
 
-type TabKey = "global" | "workspace" | "export" | "install";
+type TabKey = "global" | "workspace" | "export" | "install" | "sync";
 type FilterMode = "all" | "enabled" | "disabled";
 type ViewMode = "packs" | "flat";
 type ExportPlatform = "deepseek" | "claude" | "chatgpt" | "other";
@@ -136,6 +158,7 @@ const ICONS = {
   workspace: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M9 13l2 2 4-4"/></svg>`,
   export: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`,
   install: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`,
+  sync: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="M8 16l4-4 4 4"/><path d="M12 12v9"/></svg>`,
   refresh: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
   folder: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>`,
   shieldWarn: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8.3-8 9-4.6-.7-8-4.2-8-9V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>`,
@@ -193,6 +216,12 @@ let localAutoEnableWs = true;
 let exportPlatform: ExportPlatform = "deepseek";
 let exportSelectedPackIds = new Set<string>();
 let lastExportZip: ExportZipResult | null = null;
+
+// 换机同步表单与报告状态
+let syncRemoteUrl = "";
+let syncTargetDir = "";
+let syncLocalFolderInput = "";
+let lastSyncReport: SyncReport | null = null;
 
 function escapeHtml(s: string): string {
   return String(s ?? "")
@@ -321,6 +350,10 @@ function applyState(next: VaultState | null) {
   if (!next) return;
   state = next;
   editVaultInput = next.vaultDir;
+  if (!syncRemoteUrl && next.syncInfo?.gitRemote) syncRemoteUrl = next.syncInfo.gitRemote;
+  if (!syncTargetDir) syncTargetDir = next.vaultDir;
+  if (!syncLocalFolderInput) syncLocalFolderInput = next.vaultDir;
+  if (next.syncReport) lastSyncReport = next.syncReport;
   const exportablePackIds = new Set(next.packs.filter((p) => p.exportable).map((p) => p.id));
   exportSelectedPackIds = new Set(
     Array.from(exportSelectedPackIds).filter((id) => exportablePackIds.has(id))
@@ -1020,30 +1053,100 @@ function renderInstallTab(): string {
   `;
 }
 
+function renderSyncTab(): string {
+  if (!state) return "";
+  const info = state.syncInfo;
+  const timeText = info?.updatedAt ? new Date(info.updatedAt).toLocaleString("zh-CN") : "尚未生成";
+
+  return `
+    <div class="page-head">
+      <h2>换机同步</h2>
+      <p class="page-sub">把统一 Skill 仓库、扩展插件镜像、全局开关和「已删除记录」完整打包备份，换新电脑后一键拉取并全部复原到 Antigravity。</p>
+    </div>
+
+    <section class="card-block">
+      <h3>当前仓库同步状态</h3>
+      <div class="stats-bar">
+        <div class="stats-left">
+          <span class="stat-pill strong">同步快照：<b>${info?.hasSnapshot ? "已生成" : "未生成"}</b></span>
+          <span class="stat-pill">已记录插件 <b>${info?.pluginsCount ?? 0}</b> 个</span>
+          <span class="stat-pill">全局常驻 <b>${info?.globalSkillsCount ?? 0}</b> 项</span>
+          <span class="stat-pill">同步删除记录 <b>${info?.deletedPluginsCount ?? 0}</b> 条</span>
+        </div>
+      </div>
+      <div class="ws-hint">最近快照时间：<code>${escapeHtml(timeText)}</code>${info?.sourceHost ? ` · 来源设备：<code>${escapeHtml(info.sourceHost)}</code>` : ""}${info?.gitRemote ? ` · Git 远端：<code>${escapeHtml(info.gitRemote)}</code>` : ""}</div>
+    </section>
+
+    <section class="card-block">
+      <h3>① 旧电脑：备份与推送同步</h3>
+      <p class="muted desc-p">生成同步快照会把当前本机全部扩展插件（官方市场 ID + 第三方扩展完整镜像）、启停状态、全局常驻配置和删除记录一并存入 <code>${escapeHtml(state.vaultDir)}</code>。</p>
+      <div class="form-col">
+        <div class="export-actions">
+          <button class="btn btn-primary btn-md" data-action="sync-create-snapshot">一键生成换机同步快照</button>
+        </div>
+        <div class="ws-hint">如果你直接用 U 盘 / 移动硬盘 / 坚果云同步整个 <code>${escapeHtml(state.vaultDir)}</code> 文件夹，点上面按钮即可完成备份。</div>
+
+        <label class="field-label" style="margin-top:6px;">或推送到你自己的私有 Git 仓库（如 <code>用户名/my-skills-backup</code>）</label>
+        <div class="ws-select-row">
+          <input id="sync-remote-input" class="input" placeholder="例如：dengouxiong-source/my-skills-backup 或完整 https://github.com/..." value="${escapeHtml(syncRemoteUrl)}" />
+          <button class="btn btn-md" data-action="sync-git-push">快照并推送到 Git</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card-block">
+      <h3>② 新电脑：拉取仓库并一键同步到 Antigravity</h3>
+      <p class="muted desc-p">在新电脑安装好 <code>skill-vault</code> 插件后，选择下面任意一种方式，即可自动安装官方插件、还原第三方扩展、恢复开关状态，并同步清理已删除的旧插件。</p>
+
+      <div class="form-col">
+        <label class="field-label strong-label">方式 A：从已拷贝 / 网盘同步过来的本地文件夹一键恢复</label>
+        <div class="ws-select-row">
+          <input id="sync-local-folder" class="input" placeholder="输入新电脑上的 Skill 仓库路径，例如 D:\\skill 或 H:\\skill" value="${escapeHtml(syncLocalFolderInput)}" />
+          <button class="btn btn-primary btn-md" data-action="sync-restore-local">一键同步恢复到本机</button>
+        </div>
+
+        <label class="field-label strong-label" style="margin-top:8px;">方式 B：从私有 Git 备份库直接拉取并自动恢复</label>
+        <input id="sync-pull-remote" class="input" placeholder="你的私有 Git 备份库地址，例如：dengouxiong-source/my-skills-backup" value="${escapeHtml(syncRemoteUrl)}" />
+        <div class="ws-select-row">
+          <input id="sync-pull-dir" class="input" placeholder="拉取到本机哪个文件夹，例如 D:\\skill" value="${escapeHtml(syncTargetDir)}" />
+          <button class="btn btn-primary btn-md" data-action="sync-git-pull">从 Git 拉取并一键恢复</button>
+        </div>
+      </div>
+
+      ${
+        lastSyncReport
+          ? `<div class="export-result-box">
+              <div class="export-result-head">
+                <span class="badge ok">本机同步完成</span>
+                <span class="export-result-name">全局常驻已恢复 ${lastSyncReport.globalSkillsRestored} 项 · 已同步 ${lastSyncReport.toggledStates} 个扩展启停状态</span>
+              </div>
+              ${lastSyncReport.installedOfficial.length > 0 ? `<div class="export-result-path">已自动安装官方插件：<code>${escapeHtml(lastSyncReport.installedOfficial.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.restoredPlugins.length > 0 ? `<div class="export-result-path">已还原第三方扩展：<code>${escapeHtml(lastSyncReport.restoredPlugins.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.deletedCleaned.length > 0 ? `<div class="export-result-path">已按墓碑清单同步删除旧插件：<code>${escapeHtml(lastSyncReport.deletedCleaned.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.warnings.length > 0 ? `<div class="export-result-path" style="color:var(--warn);">提示：${escapeHtml(lastSyncReport.warnings.join("；"))}</div>` : ""}
+            </div>`
+          : ""
+      }
+    </section>
+  `;
+}
+
 function renderDeleteModal(): string {
   if (!deleteModal) return "";
   const isPack = deleteModal.kind === "pack";
   return `
     <div class="modal-backdrop">
       <div class="modal-box">
-        <div class="modal-title">确认整包彻底删除？</div>
+        <div class="modal-title">确认三端彻底删除？</div>
         <div class="modal-body">
-          <p>你即将删除 <strong>${escapeHtml(deleteModal.title)}</strong>（原始标识：<code>${escapeHtml(deleteModal.originalName)}</code>）。</p>
-          ${
-            isPack
-              ? `<p class="muted">将从统一仓库彻底删除该套装包含的全部 <b>${deleteModal.skillCount}</b> 个 Skill，并同步清理所有工作区与全局常驻引用。</p>`
-              : `<p class="muted">将直接从 Antigravity 卸载该完整扩展插件。</p>`
-          }
+          <p>你即将彻底删除 <strong>${escapeHtml(deleteModal.title)}</strong>（原始标识：<code>${escapeHtml(deleteModal.originalName)}</code>）。</p>
+          <p class="muted">将同时从以下三个位置彻底删除并写入换机删除记录（防止换电脑同步时复活）：</p>
+          <p class="muted">① 统一仓库目录（${escapeHtml(state?.vaultDir || "")}）中对应的全部 <b>${deleteModal.skillCount}</b> 个 Skill 文件夹；<br/>② Antigravity 本机已安装的整个扩展插件；<br/>③ 换机同步备份镜像与全局/工作区引用。</p>
           ${
             isPack && deleteModal.hasInstalledPlugin
               ? `<label class="check-row modal-check">
                   <input id="modal-also-related" type="checkbox" ${deleteModal.alsoRemoveRelated ? "checked" : ""} />
-                  <span>同时卸载对应的 Antigravity 原扩展插件（整个插件彻底删除）</span>
-                </label>`
-              : !isPack && deleteModal.skillCount > 0
-              ? `<label class="check-row modal-check">
-                  <input id="modal-also-related" type="checkbox" ${deleteModal.alsoRemoveRelated ? "checked" : ""} />
-                  <span>同时删除统一仓库（H:\\skill）里对应的全部 ${deleteModal.skillCount} 个 Skill</span>
+                  <span>同步彻底卸载 Antigravity 中的原扩展插件（推荐保持勾选）</span>
                 </label>`
               : ""
           }
@@ -1107,6 +1210,10 @@ function render() {
             <span class="nav-ico">${ICONS.install}</span>
             <span class="nav-label">安装新skill</span>
           </button>
+          <button class="nav-item ${currentTab === "sync" ? "active" : ""}" data-action="switch-tab" data-tab="sync">
+            <span class="nav-ico">${ICONS.sync}</span>
+            <span class="nav-label">换机同步</span>
+          </button>
         </nav>
 
         <div class="sb-footer">
@@ -1145,7 +1252,9 @@ function render() {
               ? renderWorkspaceTab()
               : currentTab === "export"
               ? renderExportTab()
-              : renderInstallTab()
+              : currentTab === "install"
+              ? renderInstallTab()
+              : renderSyncTab()
           }
         </main>
       </div>
@@ -1197,6 +1306,10 @@ function bindEvents() {
   bindInput("gh-filter", (v) => (ghFilter = v));
   bindInput("local-input", (v) => (localInput = v));
   bindInput("local-pack-name", (v) => (localPackName = v));
+  bindInput("sync-remote-input", (v) => (syncRemoteUrl = v));
+  bindInput("sync-pull-remote", (v) => (syncRemoteUrl = v));
+  bindInput("sync-pull-dir", (v) => (syncTargetDir = v));
+  bindInput("sync-local-folder", (v) => (syncLocalFolderInput = v));
 
   const bindCheck = (id: string, setter: (v: boolean) => void) => {
     const el = document.getElementById(id) as HTMLInputElement | null;
@@ -1521,6 +1634,64 @@ function bindEvents() {
         case "reveal-export-zip": {
           if (!lastExportZip?.zipPath) return;
           await callServer("app_reveal_path", { targetPath: lastExportZip.zipPath });
+          break;
+        }
+        case "sync-create-snapshot": {
+          setBusy("正在扫描扩展插件并生成换机同步快照与镜像...");
+          const next = await callServer<VaultState>("app_sync_snapshot", {
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (next) {
+            applyState(next);
+            showToast("换机同步快照与插件镜像已生成并保存到统一仓库！", "ok");
+          }
+          break;
+        }
+        case "sync-restore-local": {
+          const dir = syncLocalFolderInput.trim() || state!.vaultDir;
+          setBusy("正在同步恢复扩展插件、启停状态与全局常驻配置（可能需要 10–30 秒）...");
+          const next = await callServer<VaultState>("app_sync_restore", {
+            vaultDir: dir,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (next) {
+            applyState(next);
+            showToast("已一键同步恢复到本机 Antigravity！", "ok");
+          }
+          break;
+        }
+        case "sync-git-push": {
+          setBusy("正在生成快照并推送整个 Skill 仓库到私有 Git 备份库...");
+          const next = await callServer<VaultState>("app_sync_git_push", {
+            remoteUrl: syncRemoteUrl.trim() || undefined,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (next) {
+            applyState(next);
+            showToast("已成功生成快照并推送到 Git 备份库！", "ok");
+          }
+          break;
+        }
+        case "sync-git-pull": {
+          if (!syncRemoteUrl.trim() || !syncTargetDir.trim()) {
+            showToast("请填写 Git 备份库地址和本机目标文件夹路径", "err");
+            return;
+          }
+          setBusy("正在从 Git 拉取完整仓库并同步恢复到本机 Antigravity...");
+          const next = await callServer<VaultState>("app_sync_git_pull", {
+            remoteUrl: syncRemoteUrl.trim(),
+            targetDir: syncTargetDir.trim(),
+            autoRestore: true,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (next) {
+            applyState(next);
+            showToast("已拉取完成并一键同步恢复到本机 Antigravity！", "ok");
+          }
           break;
         }
         case "fill-gh":

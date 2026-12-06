@@ -152,10 +152,35 @@ regAppOnly(
 );
 regAppOnly(
   "app_uninstall_extension",
-  "卸载已安装的 Antigravity 系统扩展/主题",
+  "卸载已安装的 Antigravity 系统扩展/主题并同步删除仓库 Skill 与备份",
   z.object({
     pluginName: z.string(),
     alsoRemoveVaultPack: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_sync_snapshot",
+  "生成换机同步快照与插件镜像",
+  z.object({ workspacePath: z.string().optional() })
+);
+regAppOnly(
+  "app_sync_restore",
+  "从统一仓库快照一键同步恢复插件、开关与删除记录到本机 Antigravity",
+  z.object({ vaultDir: z.string().optional(), workspacePath: z.string().optional() })
+);
+regAppOnly(
+  "app_sync_git_push",
+  "生成同步快照并推送整个 Skill 仓库到私有 Git 备份库",
+  z.object({ remoteUrl: z.string().optional(), workspacePath: z.string().optional() })
+);
+regAppOnly(
+  "app_sync_git_pull",
+  "从私有 Git 备份库拉取完整 Skill 仓库并在新电脑一键同步恢复",
+  z.object({
+    remoteUrl: z.string().optional(),
+    targetDir: z.string().optional(),
+    autoRestore: z.boolean().optional(),
     workspacePath: z.string().optional(),
   })
 );
