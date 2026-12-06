@@ -113,13 +113,14 @@ regAppOnly(
 );
 regAppOnly(
   "app_install_skill",
-  "安装新 Skill 到统一仓库",
+  "安装新 Skill 到统一仓库（多 Skill 仓库自动打包为 Antigravity 插件）",
   z.object({
     sourceType: z.enum(["github", "local"]),
     input: z.string(),
     skillFilter: z.string().optional(),
     sourceLabel: z.string().optional(),
     packName: z.string().optional(),
+    packageAsPlugin: z.boolean().optional(),
     enableInWorkspace: z.boolean().optional(),
     enableGlobal: z.boolean().optional(),
     workspacePath: z.string().optional(),

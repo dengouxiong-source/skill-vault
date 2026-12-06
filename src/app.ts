@@ -29,12 +29,11 @@ interface PackItem {
   originalDisplayTitle: string;
   originalDescription: string;
   isRenamed: boolean;
+  isOfficial: boolean;
   hasInstalledPlugin: boolean;
   installedPluginCliName: string;
-  category: string;
   skillCount: number;
   isBundle: boolean;
-  totalEstTokens: number;
   wsEnabledCount: number;
   globalEnabledCount: number;
   wsState: "none" | "partial" | "all";
@@ -72,6 +71,8 @@ interface ExtensionItem {
   title: string;
   description: string;
   rawDescription?: string;
+  marketplaceSource?: string;
+  isOfficial?: boolean;
   kind: string;
   enabled: boolean;
   canToggle: boolean;
@@ -102,6 +103,7 @@ interface VaultState {
   importables: ImportableItem[];
   installedExtensions: ExtensionItem[];
   installed?: string[];
+  packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
 }
 
 interface ExportZipResult {
@@ -180,6 +182,7 @@ let newPresetName = "";
 let ghInput = "";
 let ghPackName = "";
 let ghFilter = "";
+let ghPackageAsPlugin = true;
 let ghAutoEnableWs = true;
 let ghAutoEnableGlobal = false;
 let localInput = "";
@@ -424,8 +427,7 @@ function filterPacks(packs: PackItem[], scope: "workspace" | "global"): PackItem
       p.title.toLowerCase().includes(q) ||
       p.originalDisplayTitle.toLowerCase().includes(q) ||
       p.id.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q)
+      p.description.toLowerCase().includes(q)
     ) {
       return true;
     }
@@ -491,7 +493,6 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
               <div class="sub-info">
                 <div class="sub-head">
                   <span class="sub-name">${escapeHtml(s.dirName)}</span>
-                  <span class="badge tok">~${s.estTokens} tok</span>
                   ${isWs && isGl ? `<span class="badge info">全局常驻</span>` : ""}
                   ${!s.exportable ? `<span class="badge warn" title="${escapeHtml(s.exportBlockReason)}">仅 Antigravity</span>` : ""}
                 </div>
@@ -518,10 +519,9 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
         <div class="pack-main" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
           <div class="pack-head">
             <span class="pack-title">${escapeHtml(pack.title)}</span>
-            <span class="badge cat">${escapeHtml(pack.category)}</span>
+            ${pack.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
             ${pack.isBundle ? `<span class="badge bundle">套装 · ${pack.skillCount} 技能</span>` : ""}
             ${stateBadge}
-            <span class="badge tok" title="整包开启时每轮对话大约占用的简介 Token">~${pack.totalEstTokens} tok</span>
             ${!pack.exportable ? `<span class="badge agy-only" title="${escapeHtml(pack.exportBlockReason)}">仅 Antigravity</span>` : ""}
           </div>
           <div class="pack-desc">${escapeHtml(pack.description)}</div>
@@ -577,7 +577,7 @@ function renderExtensionCard(ext: ExtensionItem): string {
         <div class="ext-main">
           <div class="ext-head">
             <span class="ext-title">${escapeHtml(ext.title)}</span>
-            <span class="badge cat">${escapeHtml(ext.kind)}</span>
+            ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
             <span class="badge ${ext.enabled ? "ok" : ""}">${ext.enabled ? "已开启" : "已关闭"}</span>
             ${ext.hasMcp ? `<span class="badge info">含 MCP 工具</span>` : ""}
             ${ext.allSkillsInVault ? `<span class="badge">技能已入库</span>` : ""}
@@ -604,10 +604,6 @@ function renderExtensionCard(ext: ExtensionItem): string {
 
 function renderGlobalTab(): string {
   if (!state) return "";
-  const glSet = new Set(state.globalSkills);
-  const glTok = state.skills
-    .filter((s) => glSet.has(s.dirName))
-    .reduce((acc, s) => acc + s.estTokens, 0);
 
   const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
   const systemExts = allExts.filter((e) => !e.isPureSkillRedundant);
@@ -642,7 +638,7 @@ function renderGlobalTab(): string {
               ${
                 showArchivedExtensions
                   ? `<div class="ext-list archived-list">
-                      <div class="muted small-note">以下原插件的 Skill 已全部复制到统一仓库（见下方或「工作区套装」），平时保持关闭即可避免重复占用 Token：</div>
+                      <div class="muted small-note">以下原插件的 Skill 已全部复制到统一仓库（见下方或「工作区套装」），平时保持关闭即可避免重复占用：</div>
                       ${archivedExts.map(renderExtensionCard).join("")}
                     </div>`
                   : ""
@@ -656,7 +652,7 @@ function renderGlobalTab(): string {
       <div class="section-head">
         <div>
           <h3>全局常驻 Skill 套装（所有工作区自动带上）</h3>
-          <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。当前已设 <b>${state.globalSkills.length}</b> 项（约 +${glTok} tok/轮）。</p>
+          <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。当前已设 <b>${state.globalSkills.length}</b> 项。</p>
         </div>
         <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
       </div>
@@ -670,11 +666,6 @@ function renderGlobalTab(): string {
 function renderWorkspaceTab(): string {
   if (!state) return "";
   const wsSet = new Set(state.enabledSkills);
-  const glSet = new Set(state.globalSkills);
-  const combinedActive = new Set([...wsSet, ...glSet]);
-  const estTok = state.skills
-    .filter((s) => combinedActive.has(s.dirName))
-    .reduce((acc, s) => acc + s.estTokens, 0);
 
   const filteredPacks = filterPacks(state.packs, "workspace");
 
@@ -722,7 +713,6 @@ function renderWorkspaceTab(): string {
                   <div class="sub-head">
                     <span class="sub-name">${escapeHtml(s.dirName)}</span>
                     <span class="badge">${escapeHtml(s.source)}</span>
-                    <span class="badge tok">~${s.estTokens} tok</span>
                   </div>
                   <div class="sub-desc">${escapeHtml(s.description || "（无简介）")}</div>
                 </div>
@@ -773,7 +763,6 @@ function renderWorkspaceTab(): string {
         <div class="stats-left">
           <span class="stat-pill strong">工作区已开 <b>${state.enabledSkills.length}</b> 项</span>
           <span class="stat-pill">全局常驻 <b>${state.globalSkills.length}</b> 项</span>
-          <span class="stat-pill accent-pill" title="工作区 + 全局常驻合并后每轮对话预估新增 Token">预估 <b>+${estTok}</b> tok/轮</span>
         </div>
         <div class="stats-right">
           <button class="btn btn-sm" data-action="toggle-save-preset" ${state.enabledSkills.length === 0 ? "disabled" : ""}>+ 存为预设</button>
@@ -852,8 +841,8 @@ function renderExportTab(): string {
           <div class="pack-main">
             <div class="pack-head">
               <span class="pack-title">${escapeHtml(p.title)}</span>
-              <span class="badge cat">${escapeHtml(p.category)}</span>
-              <span class="badge bundle">含 ${p.exportableCount} 技能</span>
+              ${p.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
+              <span class="badge bundle">套装 · ${p.exportableCount} 技能</span>
               ${checked ? `<span class="badge ok">已选中打包</span>` : ""}
             </div>
             <div class="pack-desc">${escapeHtml(p.description)}</div>
@@ -970,13 +959,13 @@ function renderInstallTab(): string {
   if (!state) return "";
   return `
     <div class="page-head">
-      <h2>安装新技能</h2>
-      <p class="page-sub">从 GitHub 仓库或本地目录安装新 Skill 到统一仓库 <code>${escapeHtml(state.vaultDir)}</code>，多技能仓库将自动打包归类。</p>
+      <h2>安装新skill</h2>
+      <p class="page-sub">从 GitHub 仓库或本地目录安装新 Skill 到统一仓库 <code>${escapeHtml(state.vaultDir)}</code>；若 GitHub 仓库包含多个 Skill，将按 Antigravity <code>/plugin</code> 规范自动完整打包成一个插件进入反重力。</p>
     </div>
 
     <div class="card-block">
       <h3>从 GitHub 安装整包或单个 Skill</h3>
-      <p class="muted desc-p">支持仓库简写（如 <code>google-gemini/demolab</code>）或完整目录链接，自动扫描包含 <code>SKILL.md</code> 的目录并整包入库。</p>
+      <p class="muted desc-p">支持仓库简写（如 <code>google-gemini/demolab</code>）或完整目录链接，自动扫描仓库内的全部 <code>SKILL.md</code>。</p>
       <div class="form-col">
         <label class="field-label">GitHub 仓库或目录地址</label>
         <input id="gh-input" class="input" placeholder="例如：google-gemini/demolab 或完整 https://github.com/... 链接" value="${escapeHtml(ghInput)}" />
@@ -993,6 +982,10 @@ function renderInstallTab(): string {
         <input id="gh-filter" class="input" placeholder="例如：deep-research, gemini-frontend-design" value="${escapeHtml(ghFilter)}" />
 
         <label class="check-row">
+          <input id="gh-pkg-plugin" type="checkbox" ${ghPackageAsPlugin ? "checked" : ""} />
+          <span>多 Skill 仓库自动按 <code>/plugin</code> 规范完整打包为一个独立插件进入 Antigravity（推荐）</span>
+        </label>
+        <label class="check-row">
           <input id="gh-auto-ws" type="checkbox" ${ghAutoEnableWs ? "checked" : ""} />
           <span>安装后立即为当前工作区整包开启</span>
         </label>
@@ -1002,7 +995,7 @@ function renderInstallTab(): string {
         </label>
 
         <div>
-          <button class="btn btn-primary btn-md" data-action="install-github">拉取并整包安装到仓库</button>
+          <button class="btn btn-primary btn-md" data-action="install-github">拉取并整包安装</button>
         </div>
       </div>
     </div>
@@ -1112,7 +1105,7 @@ function render() {
           </button>
           <button class="nav-item ${currentTab === "install" ? "active" : ""}" data-action="switch-tab" data-tab="install">
             <span class="nav-ico">${ICONS.install}</span>
-            <span class="nav-label">安装新技能</span>
+            <span class="nav-label">安装新skill</span>
           </button>
         </nav>
 
@@ -1209,6 +1202,7 @@ function bindEvents() {
     const el = document.getElementById(id) as HTMLInputElement | null;
     if (el) el.onchange = () => setter(el.checked);
   };
+  bindCheck("gh-pkg-plugin", (v) => (ghPackageAsPlugin = v));
   bindCheck("gh-auto-ws", (v) => (ghAutoEnableWs = v));
   bindCheck("gh-auto-global", (v) => (ghAutoEnableGlobal = v));
   bindCheck("local-auto-ws", (v) => (localAutoEnableWs = v));
@@ -1538,12 +1532,13 @@ function bindEvents() {
             showToast("请输入 GitHub 仓库地址", "err");
             return;
           }
-          setBusy("正在克隆 GitHub 仓库并自动打包入库...");
+          setBusy("正在克隆 GitHub 仓库并打包入库...");
           const next = await callServer<VaultState>("app_install_skill", {
             sourceType: "github",
             input: ghInput.trim(),
             packName: ghPackName.trim() || undefined,
             skillFilter: ghFilter.trim() || undefined,
+            packageAsPlugin: ghPackageAsPlugin,
             enableInWorkspace: ghAutoEnableWs,
             enableGlobal: ghAutoEnableGlobal,
             workspacePath: state!.activeWorkspace || undefined,
@@ -1551,12 +1546,18 @@ function bindEvents() {
           setBusy("");
           if (next) {
             const count = next.installed?.length || 0;
+            const pkg = next.packagedPlugin;
             ghInput = "";
             ghPackName = "";
             ghFilter = "";
             currentTab = "workspace";
             applyState(next);
-            showToast(`整包安装成功（共 ${count} 个技能）`, "ok");
+            showToast(
+              pkg
+                ? `已完整打包为 Antigravity 插件「${pkg.pluginName}」并入库（共 ${count} 个 Skill）`
+                : `安装成功（共 ${count} 个 Skill）`,
+              "ok"
+            );
           }
           break;
         }

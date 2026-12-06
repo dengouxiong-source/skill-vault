@@ -111,6 +111,8 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
               input: args.input,
               skillFilter: args.skillFilter,
               packName: args.packName,
+              packageAsPlugin: args.packageAsPlugin !== false,
+              enableGlobal: Boolean(args.enableGlobal),
               vaultDir: settings.vaultDir,
             })
           : installSkillsFromLocal({
@@ -134,6 +136,7 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
         ...buildFullState(dataDir, args.workspacePath),
         installed: res.installed,
         installedPackId: res.packId,
+        packagedPlugin: res.packagedPlugin || null,
       };
     }
 

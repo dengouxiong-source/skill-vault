@@ -436,6 +436,8 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
     else if (hasMcp && skillNames.length > 0) kind = "\u6280\u80FD + MCP \u6269\u5C55";
     const allSkillsInVault = skillNames.length > 0 && skillNames.every((s) => vaultSkillSet.has(s));
     const isPureSkillRedundant = allSkillsInVault && !hasMcp && !hasSidecars && !dirName.includes("theme") && dirName !== "skill-vault";
+    const marketplaceSource = String(cliInfo?.source || "");
+    const isOfficial = marketplaceSource.startsWith("antigravity-plugins-") || dirName === "chrome-devtools-plugin" || dirName === "cloudflare";
     extensions.push({
       dirName,
       name: manifest.name || dirName,
@@ -443,6 +445,8 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
       title: builtin.title || manifest.displayName || manifest.name || dirName,
       description: builtin.description || manifest.description || "",
       rawDescription: manifest.description || "",
+      marketplaceSource,
+      isOfficial,
       kind,
       enabled,
       canToggle: Boolean(agyBin) && dirName !== "skill-vault",
@@ -565,6 +569,9 @@ function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDi
     const exportableCount = exportableSkills.length;
     const blockedSkill = packSkills.find((s) => !s.exportable);
     const exportBlockReason = ANTIGRAVITY_ONLY_SOURCES[sourceId] || blockedSkill?.exportBlockReason || "";
+    const isOfficial = Boolean(
+      ext?.isOfficial || /^google(-gemini|-deepmind|-antigravity)?\//i.test(sourceId)
+    );
     packs.push({
       id: sourceId,
       title,
@@ -573,12 +580,11 @@ function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDi
       originalDisplayTitle,
       originalDescription,
       isRenamed,
+      isOfficial,
       hasInstalledPlugin: Boolean(ext && ext.dirName !== "skill-vault"),
       installedPluginCliName: ext?.cliName || "",
-      category: builtin.category || (packSkills.length > 1 ? "\u6280\u80FD\u5957\u88C5" : "\u72EC\u7ACB\u6280\u80FD"),
       skillCount: packSkills.length,
       isBundle: packSkills.length > 1,
-      totalEstTokens,
       wsEnabledCount,
       globalEnabledCount,
       wsState,
@@ -775,7 +781,80 @@ function parseGitHubInput(input) {
     subpath
   };
 }
-function installSkillsFromGitHub({ input, skillFilter, packName, vaultDir }) {
+function makeDefaultPluginLogoSvg(label) {
+  const ch = String(label || "S").trim().slice(0, 1).toUpperCase() || "S";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5B8CFF"/>
+      <stop offset="100%" stop-color="#8166FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="100" height="100" rx="24" fill="url(#g)"/>
+  <text x="64" y="80" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="52" font-weight="700">${ch}</text>
+</svg>
+`;
+}
+function sanitizePluginDirName(raw) {
+  return String(raw || "custom-pack").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "custom-pack";
+}
+function packageMultiSkillsAsAntigravityPlugin({
+  cloneDir,
+  skillDirs,
+  pluginDirName,
+  displayName,
+  description,
+  repositoryUrl,
+  enableGlobally = false
+}) {
+  const safeName = sanitizePluginDirName(pluginDirName);
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  const targetPluginDir = path.join(pluginsRoot, safeName);
+  fs.mkdirSync(path.join(targetPluginDir, "skills"), { recursive: true });
+  fs.mkdirSync(path.join(targetPluginDir, "assets"), { recursive: true });
+  for (const srcDir of skillDirs) {
+    const sName = path.basename(srcDir);
+    const dest = path.join(targetPluginDir, "skills", sName);
+    if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+    copyDirFiltered(srcDir, dest);
+  }
+  if (cloneDir) {
+    for (const extraFile of ["mcp_config.json", "hooks.json", "README.md"]) {
+      const srcFile = path.join(cloneDir, extraFile);
+      if (fs.existsSync(srcFile)) {
+        fs.copyFileSync(srcFile, path.join(targetPluginDir, extraFile));
+      }
+    }
+    const srcRules = path.join(cloneDir, "rules");
+    if (fs.existsSync(srcRules)) {
+      copyDirFiltered(srcRules, path.join(targetPluginDir, "rules"));
+    }
+  }
+  const logoRel = "assets/logo.svg";
+  const logoDest = path.join(targetPluginDir, logoRel);
+  if (!fs.existsSync(logoDest)) {
+    fs.writeFileSync(logoDest, makeDefaultPluginLogoSvg(displayName || safeName), "utf8");
+  }
+  const manifest = {
+    name: safeName,
+    displayName: displayName || safeName,
+    version: "1.0.0",
+    description: description || `\u6253\u5305\u81EA ${repositoryUrl || safeName}\uFF0C\u5305\u542B ${skillDirs.length} \u4E2A Skill\u3002`,
+    logo: logoRel,
+    ...repositoryUrl && /^https:\/\//i.test(repositoryUrl) ? { repository: repositoryUrl } : {},
+    ...!enableGlobally ? { disabled: true } : {}
+  };
+  fs.writeFileSync(path.join(targetPluginDir, "plugin.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  return { pluginName: safeName, pluginDir: targetPluginDir, skillCount: skillDirs.length };
+}
+function installSkillsFromGitHub({
+  input,
+  skillFilter,
+  packName,
+  packageAsPlugin = true,
+  enableGlobal = false,
+  vaultDir
+}) {
   const parsed = parseGitHubInput(input);
   const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-git-"));
   const cloneDir = path.join(tmpBase, "repo");
@@ -801,21 +880,30 @@ function installSkillsFromGitHub({ input, skillFilter, packName, vaultDir }) {
     const targetVault = normalizeFsPath(vaultDir);
     fs.mkdirSync(targetVault, { recursive: true });
     const registry = loadVaultRegistry(targetVault);
-    const groupId = parsed.repoSlug;
-    const installed = [];
     const repoPluginMeta = readJsonSafe(path.join(cloneDir, "plugin.json"), null);
-    if (packName && packName.trim()) {
-      registry.packAliases[groupId] = {
-        ...registry.packAliases[groupId] || {},
-        title: packName.trim()
-      };
-    } else if (repoPluginMeta?.displayName || repoPluginMeta?.description) {
-      registry.packAliases[groupId] = {
-        ...registry.packAliases[groupId] || {},
-        title: repoPluginMeta.displayName || repoPluginMeta.name || groupId,
-        description: repoPluginMeta.description || ""
-      };
+    let packagedPlugin = null;
+    const repoShortName = parsed.repoSlug.split("/")[1] || parsed.repoSlug;
+    let groupId = parsed.repoSlug;
+    const finalDisplayTitle = packName && packName.trim() || repoPluginMeta?.displayName || repoPluginMeta?.name || parsed.repoSlug;
+    const finalDesc = repoPluginMeta?.description || `\u6765\u81EA GitHub\uFF08${parsed.repoSlug}\uFF09\u7684\u591A\u6280\u80FD\u5957\u88C5\uFF0C\u5171 ${skillDirs.length} \u4E2A Skill\u3002`;
+    if (packageAsPlugin && skillDirs.length > 1) {
+      packagedPlugin = packageMultiSkillsAsAntigravityPlugin({
+        cloneDir,
+        skillDirs,
+        pluginDirName: repoPluginMeta?.name || repoShortName,
+        displayName: finalDisplayTitle,
+        description: finalDesc,
+        repositoryUrl: `https://github.com/${parsed.repoSlug}`,
+        enableGlobally: Boolean(enableGlobal)
+      });
+      groupId = packagedPlugin.pluginName;
     }
+    registry.packAliases[groupId] = {
+      ...registry.packAliases[groupId] || {},
+      title: finalDisplayTitle,
+      description: finalDesc
+    };
+    const installed = [];
     for (const srcDir of skillDirs) {
       const dirName = path.basename(srcDir);
       const destDir = path.join(targetVault, dirName);
@@ -831,7 +919,7 @@ function installSkillsFromGitHub({ input, skillFilter, packName, vaultDir }) {
     }
     saveVaultRegistry(targetVault, registry);
     ensureVaultLink(targetVault);
-    return { installed, packId: groupId };
+    return { installed, packId: groupId, packagedPlugin };
   } finally {
     try {
       fs.rmSync(tmpBase, { recursive: true, force: true });
@@ -1326,6 +1414,8 @@ async function dispatchAppAction(dataDir, action, args = {}) {
         input: args.input,
         skillFilter: args.skillFilter,
         packName: args.packName,
+        packageAsPlugin: args.packageAsPlugin !== false,
+        enableGlobal: Boolean(args.enableGlobal),
         vaultDir: settings.vaultDir
       }) : installSkillsFromLocal({
         localPath: args.input,
@@ -1346,7 +1436,8 @@ async function dispatchAppAction(dataDir, action, args = {}) {
       return {
         ...buildFullState(dataDir, args.workspacePath),
         installed: res.installed,
-        installedPackId: res.packId
+        installedPackId: res.packId,
+        packagedPlugin: res.packagedPlugin || null
       };
     }
     case "app_rename_pack": {
