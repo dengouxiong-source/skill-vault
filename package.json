@@ -1,0 +1,19 @@
+{
+  "name": "skill-vault",
+  "version": "2.0.0",
+  "description": "统一 Skill 仓库与跨平台 AI 技能管理器（支持 Antigravity / DeepSeek / 豆包 / Cursor / Claude Code）",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "web": "node dist/web-server.mjs",
+    "mcp": "node dist/server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "latest",
+    "@modelcontextprotocol/sdk": "latest",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

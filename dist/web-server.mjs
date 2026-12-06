@@ -1,0 +1,1206 @@
+import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);
+
+// src/web-server.mjs
+import http from "node:http";
+import fs3 from "node:fs";
+import path2 from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+
+// src/vault-core.mjs
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { execFileSync } from "node:child_process";
+var VAULT_LINK_DIR_NAME = "skill-vault-link";
+var VAULT_LINK_TILDE_PATH = `~/.gemini/${VAULT_LINK_DIR_NAME}`;
+var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "__pycache__", ".venv", ".next", ".turbo"]);
+var BUILTIN_PACK_META = {
+  "cine-studio": {
+    title: "Cine Studio AI \u5F71\u89C6\u5BFC\u6F14\u5168\u5957",
+    description: "AI \u77ED\u5267\u4E0E\u6F2B\u5267\u5BFC\u6F14\u5168\u6D41\u7A0B\u5957\u4EF6\uFF1A\u5267\u672C\u89C4\u5212\u3001\u524D\u671F\u8D44\u4EA7\u3001\u5206\u955C\u3001\u8868\u6F14\u6253\u620F\u3001\u63D0\u793A\u8BCD\u4E0E\u53C2\u8003\u901F\u67E5\u3002",
+    category: "\u521B\u4F5C\u4E0E\u5F71\u89C6"
+  },
+  "antigravity-flow": {
+    title: "Google Flow \u89C6\u9891\u751F\u6210\u5957\u4EF6",
+    description: "\u901A\u8FC7\u5185\u7F6E\u6D4F\u89C8\u5668\u64CD\u4F5C Google Flow \u8FDB\u884C\u955C\u5934\u89C4\u5212\u3001\u7D20\u6750\u51C6\u5907\u4E0E\u89C6\u9891\u751F\u6210\u3002",
+    category: "\u521B\u4F5C\u4E0E\u5F71\u89C6"
+  },
+  "video-shotcraft": {
+    title: "VibeCoding \u521B\u610F\u52A8\u753B\u955C\u5934\u5E93",
+    description: "\u57FA\u4E8E Remotion \u7684 201 \u79CD\u89C6\u89C9\u98CE\u683C\u4E0E 124 \u79CD\u955C\u5934\u8FD0\u52A8\u6A21\u677F\u5E93\u3002",
+    category: "\u521B\u4F5C\u4E0E\u5F71\u89C6"
+  },
+  multiplane: {
+    title: "Multiplane HTML \u89C6\u9891\u6E32\u67D3\u5668",
+    description: "\u5C06 HTML \u52A8\u753B\u955C\u5934\u65E0\u5934\u6E32\u67D3\u4E3A\u786E\u5B9A\u5E27\u7387 MP4 \u89C6\u9891\u3002",
+    category: "\u521B\u4F5C\u4E0E\u5F71\u89C6"
+  },
+  earshot: {
+    title: "Earshot \u97F3\u6548\u751F\u6210\u4E0E\u542C\u89C9\u5206\u6790",
+    description: "\u7528\u6587\u5B57\u751F\u6210\u62DF\u97F3/\u73AF\u5883/\u5F71\u89C6/UI \u97F3\u6548\uFF0C\u5E76\u5BF9\u97F3\u9891\u8FDB\u884C\u542C\u6D4B\u5206\u6790\u3002",
+    category: "\u97F3\u9891\u4E0E\u97F3\u6548"
+  },
+  cloudflare: {
+    title: "Cloudflare \u4E91\u5F00\u53D1\u5168\u5957\u6280\u80FD",
+    description: "Cloudflare Workers\u3001Durable Objects\u3001Wrangler\u3001Next.js \u90E8\u7F72\u4E0E\u6027\u80FD\u8C03\u4F18\u5168\u5957\u5F00\u53D1\u89C4\u8303\u3002",
+    category: "\u5F00\u53D1\u4E0E\u90E8\u7F72"
+  },
+  "chrome-devtools-plugin": {
+    title: "Chrome DevTools \u7F51\u9875\u8C03\u8BD5\u5957\u4EF6",
+    description: "\u6D4F\u89C8\u5668\u81EA\u52A8\u5316\u3001LCP \u6027\u80FD\u4F18\u5316\u3001\u5185\u5B58\u6CC4\u6F0F\u6392\u67E5\u3001Cookie \u4E0E\u65E0\u969C\u788D\u8C03\u8BD5\u3002",
+    category: "\u5F00\u53D1\u4E0E\u90E8\u7F72"
+  },
+  "agy-fast": {
+    title: "AGY-Fast \u6279\u91CF\u5DE5\u5177\u52A0\u901F",
+    description: "\u901A\u8FC7\u6279\u91CF\u641C\u7D22\u3001\u591A\u5904\u539F\u5B50\u7F16\u8F91\u4E0E\u5E76\u884C\u6821\u9A8C\u51CF\u5C11 Antigravity \u5EF6\u8FDF\u4E0E\u5DE5\u5177\u8F6E\u6B21\u3002",
+    category: "\u6548\u7387\u4E0E\u4F18\u5316"
+  },
+  "chuanban-antigravity-themes": {
+    title: "\u4F20\u677F Antigravity \u4E3B\u9898\u5408\u96C6",
+    description: "8 \u5957\u6696\u7EB8\u6742\u5FD7\u611F\u4E0E\u4F4E\u9971\u548C\u690D\u7269\u8272\u7CFB\u4E3B\u9898\u76AE\u80A4\u3002",
+    category: "\u754C\u9762\u4E3B\u9898"
+  },
+  "chuanban-token-analytics": {
+    title: "Token \u6D88\u8017\u79BB\u7EBF\u5206\u6790\u9762\u677F",
+    description: "\u672C\u5730 SQLite \u79BB\u7EBF\u8BFB\u53D6\u4E0E\u53EF\u89C6\u5316\u5206\u6790 Token \u4F7F\u7528\u8D8B\u52BF\u3002",
+    category: "\u6548\u7387\u4E0E\u4F18\u5316"
+  },
+  "google-gemini/demolab": {
+    title: "Google Gemini DemoLab \u5B98\u65B9\u5957\u4EF6",
+    description: "\u8C37\u6B4C Gemini \u56E2\u961F\u5F00\u6E90\u7684\u6DF1\u5EA6\u7814\u7A76\uFF08deep-research\uFF09\u4E0E\u9AD8\u8D28\u611F\u524D\u7AEF\u8BBE\u8BA1\uFF08gemini-frontend-design\uFF09\u6280\u80FD\u3002",
+    category: "\u5B98\u65B9\u5957\u4EF6"
+  },
+  "google-gemini/gemini-skills": {
+    title: "Google Gemini API \u5B98\u65B9\u5F00\u53D1\u5957\u4EF6",
+    description: "\u8C37\u6B4C\u5B98\u65B9 Gemini SDK\u3001Live API\u3001Omni \u591A\u6A21\u6001\u4E0E CLI \u5F00\u53D1\u89C4\u8303\u3002",
+    category: "\u5B98\u65B9\u5957\u4EF6"
+  },
+  "global-loose": {
+    title: "\u72EC\u7ACB\u81EA\u5B9A\u4E49\u6280\u80FD",
+    description: "\u4ECE\u5168\u5C40\u6563\u88C5\u76EE\u5F55\u5BFC\u5165\u6216\u5355\u72EC\u6DFB\u52A0\u7684\u72EC\u7ACB Skill\u3002",
+    category: "\u72EC\u7ACB\u6280\u80FD"
+  },
+  manual: {
+    title: "\u624B\u52A8\u653E\u5165\u7684\u72EC\u7ACB\u6280\u80FD",
+    description: "\u76F4\u63A5\u5B58\u653E\u5728\u7EDF\u4E00\u4ED3\u5E93\u6839\u76EE\u5F55\u4E0B\u7684\u72EC\u7ACB Skill\u3002",
+    category: "\u72EC\u7ACB\u6280\u80FD"
+  },
+  "local-import": {
+    title: "\u672C\u5730\u5BFC\u5165\u6280\u80FD\u5305",
+    description: "\u4ECE\u672C\u5730\u6587\u4EF6\u5939\u5BFC\u5165\u5230\u7EDF\u4E00\u4ED3\u5E93\u7684 Skill\u3002",
+    category: "\u72EC\u7ACB\u6280\u80FD"
+  }
+};
+function getHomeGeminiDir() {
+  return path.join(os.homedir(), ".gemini");
+}
+function getDefaultVaultDir() {
+  return path.join(getHomeGeminiDir(), "skill-vault");
+}
+function getVaultLinkFsPath() {
+  return path.join(getHomeGeminiDir(), VAULT_LINK_DIR_NAME);
+}
+function resolveDataDir(cliDataDir) {
+  const dir = cliDataDir || process.env.PLUGIN_DATA || path.join(getHomeGeminiDir(), "skill-vault-data");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+function normalizeFsPath(p) {
+  if (!p) return "";
+  let cleaned = String(p).trim().replace(/^["']|["']$/g, "");
+  if (cleaned.startsWith("file:///")) {
+    cleaned = decodeURIComponent(cleaned.slice(8));
+    if (process.platform !== "win32" && !cleaned.startsWith("/")) {
+      cleaned = "/" + cleaned;
+    }
+  }
+  if (cleaned.startsWith("~/") || cleaned.startsWith("~\\")) {
+    cleaned = path.join(os.homedir(), cleaned.slice(2));
+  }
+  return path.resolve(cleaned);
+}
+function samePath(a, b) {
+  if (!a || !b) return false;
+  const na = normalizeFsPath(a);
+  const nb = normalizeFsPath(b);
+  return process.platform === "win32" ? na.toLowerCase() === nb.toLowerCase() : na === nb;
+}
+function readJsonSafe(filePath, fallback) {
+  try {
+    if (fs.existsSync(filePath)) {
+      const raw = fs.readFileSync(filePath, "utf8");
+      const clean = raw.replace(/^\uFEFF/, "").replace(/^\s*\/\/.*$/gm, "");
+      return JSON.parse(clean);
+    }
+  } catch {
+  }
+  return fallback;
+}
+function loadSettings(dataDir) {
+  const file = path.join(dataDir, "settings.json");
+  const fallbackFile = path.join(getHomeGeminiDir(), "skill-vault-data", "settings.json");
+  let parsed = readJsonSafe(file, null);
+  if (!parsed && file !== fallbackFile) {
+    parsed = readJsonSafe(fallbackFile, null);
+  }
+  const vaultDir = parsed && typeof parsed.vaultDir === "string" && parsed.vaultDir.trim() ? normalizeFsPath(parsed.vaultDir) : detectExistingVaultDir();
+  return {
+    ...parsed || {},
+    vaultDir
+  };
+}
+function detectExistingVaultDir() {
+  const linkPath = getVaultLinkFsPath();
+  try {
+    if (fs.existsSync(linkPath)) {
+      return fs.realpathSync(linkPath);
+    }
+  } catch {
+  }
+  return getDefaultVaultDir();
+}
+function saveSettings(dataDir, nextSettings) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const current = loadSettings(dataDir);
+  const merged = {
+    ...current,
+    ...nextSettings,
+    vaultDir: normalizeFsPath(nextSettings.vaultDir || current.vaultDir || getDefaultVaultDir())
+  };
+  fs.mkdirSync(merged.vaultDir, { recursive: true });
+  fs.writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify(merged, null, 2), "utf8");
+  const sharedDir = path.join(getHomeGeminiDir(), "skill-vault-data");
+  if (!samePath(sharedDir, dataDir)) {
+    fs.mkdirSync(sharedDir, { recursive: true });
+    fs.writeFileSync(path.join(sharedDir, "settings.json"), JSON.stringify(merged, null, 2), "utf8");
+  }
+  ensureVaultLink(merged.vaultDir);
+  return merged;
+}
+function ensureVaultLink(vaultDir) {
+  const target = normalizeFsPath(vaultDir);
+  fs.mkdirSync(target, { recursive: true });
+  const linkPath = getVaultLinkFsPath();
+  try {
+    const stat = fs.lstatSync(linkPath);
+    if (stat.isSymbolicLink() || stat.isDirectory()) {
+      try {
+        const resolved = fs.realpathSync(linkPath);
+        if (samePath(resolved, target)) {
+          return { ok: true, linkPath, target };
+        }
+      } catch {
+      }
+      if (process.platform === "win32") {
+        execFileSync("cmd.exe", ["/c", "rmdir", linkPath], { stdio: "ignore" });
+      } else {
+        fs.rmSync(linkPath, { recursive: true, force: true });
+      }
+    }
+  } catch {
+  }
+  fs.mkdirSync(path.dirname(linkPath), { recursive: true });
+  if (process.platform === "win32") {
+    execFileSync("cmd.exe", ["/c", "mklink", "/J", linkPath, target], { stdio: "ignore" });
+  } else {
+    fs.symlinkSync(target, linkPath, "dir");
+  }
+  return { ok: true, linkPath, target };
+}
+function getWorkspacesFile(dataDir) {
+  const sharedDir = path.join(getHomeGeminiDir(), "skill-vault-data");
+  fs.mkdirSync(sharedDir, { recursive: true });
+  return path.join(sharedDir, "workspaces.json");
+}
+function loadWorkspaces(dataDir) {
+  const file = getWorkspacesFile(dataDir);
+  const parsed = readJsonSafe(file, { workspaces: [] });
+  if (Array.isArray(parsed?.workspaces)) {
+    return parsed.workspaces.filter((w) => w && typeof w.path === "string" && fs.existsSync(w.path));
+  }
+  return [];
+}
+function saveWorkspaces(dataDir, workspaces) {
+  const file = getWorkspacesFile(dataDir);
+  fs.writeFileSync(file, JSON.stringify({ workspaces }, null, 2), "utf8");
+}
+function recordWorkspace(dataDir, wsPath) {
+  if (!wsPath) return loadWorkspaces(dataDir);
+  const norm = normalizeFsPath(wsPath);
+  if (!fs.existsSync(norm)) return loadWorkspaces(dataDir);
+  const list = loadWorkspaces(dataDir).filter((w) => !samePath(w.path, norm));
+  const entry = {
+    path: norm,
+    name: path.basename(norm) || norm,
+    lastOpenedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  const next = [entry, ...list].slice(0, 30);
+  saveWorkspaces(dataDir, next);
+  return next;
+}
+function removeWorkspaceRecord(dataDir, wsPath) {
+  const norm = normalizeFsPath(wsPath);
+  const next = loadWorkspaces(dataDir).filter((w) => !samePath(w.path, norm));
+  saveWorkspaces(dataDir, next);
+  return next;
+}
+function loadVaultRegistry(vaultDir) {
+  const file = path.join(vaultDir, ".vault-registry.json");
+  const parsed = readJsonSafe(file, null);
+  return {
+    version: 2,
+    skills: parsed?.skills && typeof parsed.skills === "object" ? parsed.skills : {},
+    packAliases: parsed?.packAliases && typeof parsed.packAliases === "object" ? parsed.packAliases : {},
+    presets: Array.isArray(parsed?.presets) ? parsed.presets : []
+  };
+}
+function saveVaultRegistry(vaultDir, registry) {
+  fs.mkdirSync(vaultDir, { recursive: true });
+  const file = path.join(vaultDir, ".vault-registry.json");
+  fs.writeFileSync(file, JSON.stringify(registry, null, 2), "utf8");
+}
+function estimateTokens(text) {
+  if (!text) return 0;
+  let cjk = 0;
+  let other = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0);
+    if (code >= 19968 && code <= 40959 || code >= 12288 && code <= 12351 || code >= 65280 && code <= 65519) {
+      cjk++;
+    } else {
+      other++;
+    }
+  }
+  return Math.max(1, Math.round(cjk * 1.3 + other / 4));
+}
+function parseSkillFrontmatter(mdText, fallbackName) {
+  const result = { name: fallbackName, description: "" };
+  if (!mdText) return result;
+  const normalized = mdText.replace(/\r\n/g, "\n");
+  const match = normalized.match(/^---\n([\s\S]*?)\n---/);
+  if (!match) return result;
+  const lines = match[1].split("\n");
+  let currentKey = null;
+  let blockMode = null;
+  let blockLines = [];
+  const flushBlock = () => {
+    if (currentKey && blockLines.length > 0) {
+      const joined = blockMode === "folded" ? blockLines.map((l) => l.trim()).join(" ").trim() : blockLines.join("\n").trim();
+      if (currentKey === "name" && joined) result.name = joined;
+      if (currentKey === "description") result.description = joined;
+    }
+    currentKey = null;
+    blockMode = null;
+    blockLines = [];
+  };
+  for (const line of lines) {
+    if (currentKey && (line.startsWith("  ") || line.startsWith("	") || line.trim() === "")) {
+      blockLines.push(line.replace(/^\s+/, ""));
+      continue;
+    }
+    flushBlock();
+    const kv = line.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/);
+    if (!kv) continue;
+    const key = kv[1];
+    const rawVal = kv[2].trim();
+    if (key !== "name" && key !== "description") continue;
+    if (rawVal === ">" || rawVal === ">-" || rawVal === "|-" || rawVal === "|") {
+      currentKey = key;
+      blockMode = rawVal.startsWith(">") ? "folded" : "literal";
+      blockLines = [];
+    } else if (rawVal === "") {
+      currentKey = key;
+      blockMode = "folded";
+      blockLines = [];
+    } else {
+      const unquoted = rawVal.replace(/^["']|["']$/g, "");
+      if (key === "name") result.name = unquoted;
+      if (key === "description") result.description = unquoted;
+    }
+  }
+  flushBlock();
+  return result;
+}
+function countFilesShallow(dirPath, maxCount = 200) {
+  let count = 0;
+  const stack = [dirPath];
+  while (stack.length > 0 && count < maxCount) {
+    const cur = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(cur, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      if (SKIP_DIRS.has(e.name)) continue;
+      if (e.isDirectory()) stack.push(path.join(cur, e.name));
+      else {
+        count++;
+        if (count >= maxCount) break;
+      }
+    }
+  }
+  return count;
+}
+function scanInstalledExtensions() {
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  const configJsonPath = path.join(getHomeGeminiDir(), "config", "config.json");
+  const configJson = readJsonSafe(configJsonPath, {});
+  const pluginStates = configJson?.plugins && typeof configJson.plugins === "object" ? configJson.plugins : {};
+  if (!fs.existsSync(pluginsRoot)) return [];
+  const extensions = [];
+  for (const entry of fs.readdirSync(pluginsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const dirName = entry.name;
+    const fullDir = path.join(pluginsRoot, dirName);
+    const manifest = readJsonSafe(path.join(fullDir, "plugin.json"), {});
+    const builtin = BUILTIN_PACK_META[dirName] || {};
+    const skillsDir = path.join(fullDir, "skills");
+    const skillNames = [];
+    if (fs.existsSync(skillsDir)) {
+      for (const s of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+        if (s.isDirectory() && fs.existsSync(path.join(skillsDir, s.name, "SKILL.md"))) {
+          skillNames.push(s.name);
+        }
+      }
+    }
+    const hasMcp = fs.existsSync(path.join(fullDir, "mcp_config.json"));
+    const hasHooks = fs.existsSync(path.join(fullDir, "hooks.json"));
+    const hasRules = fs.existsSync(path.join(fullDir, "rules"));
+    const hasSidecars = fs.existsSync(path.join(fullDir, "sidecars")) || fs.existsSync(path.join(fullDir, "sidecars.json"));
+    let enabled = manifest.disabled ? false : true;
+    if (pluginStates[dirName] && typeof pluginStates[dirName].enabled === "boolean") {
+      enabled = pluginStates[dirName].enabled;
+    }
+    let kind = "\u6280\u80FD\u5957\u4EF6";
+    if (dirName.includes("theme")) kind = "\u754C\u9762\u4E3B\u9898";
+    else if (hasSidecars && skillNames.length === 0) kind = "\u4FA7\u8FB9\u680F\u9762\u677F";
+    else if (hasMcp && skillNames.length === 0) kind = "\u6548\u7387\u4E0E\u5DE5\u5177";
+    else if (hasMcp && skillNames.length > 0) kind = "\u6280\u80FD + MCP \u6269\u5C55";
+    extensions.push({
+      dirName,
+      name: manifest.name || dirName,
+      title: builtin.title || manifest.displayName || manifest.name || dirName,
+      description: builtin.description || manifest.description || "",
+      kind,
+      enabled,
+      skillCount: skillNames.length,
+      skillNames,
+      hasMcp,
+      hasHooks,
+      hasRules,
+      hasSidecars,
+      pluginPath: fullDir
+    });
+  }
+  extensions.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.title.localeCompare(b.title, "zh-CN"));
+  return extensions;
+}
+function scanVaultSkills(vaultDir) {
+  const target = normalizeFsPath(vaultDir);
+  if (!fs.existsSync(target)) return [];
+  const registry = loadVaultRegistry(target);
+  const items = [];
+  let entries;
+  try {
+    entries = fs.readdirSync(target, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+    const skillDir = path.join(target, entry.name);
+    const skillMd = path.join(skillDir, "SKILL.md");
+    if (!fs.existsSync(skillMd)) continue;
+    let mdText = "";
+    try {
+      mdText = fs.readFileSync(skillMd, "utf8");
+    } catch {
+    }
+    const meta = parseSkillFrontmatter(mdText, entry.name);
+    const regInfo = registry.skills[entry.name] || {};
+    const desc = meta.description || "";
+    const estTokens = estimateTokens(`${meta.name}: ${desc}`) + 18;
+    items.push({
+      dirName: entry.name,
+      name: meta.name || entry.name,
+      description: desc,
+      descChars: desc.length,
+      estTokens,
+      source: regInfo.source || "manual",
+      installType: regInfo.installType || "local",
+      originUrl: regInfo.originUrl || regInfo.originPath || "",
+      installedAt: regInfo.installedAt || "",
+      fileCount: countFilesShallow(skillDir, 200),
+      skillDir,
+      skillMdPath: skillMd
+    });
+  }
+  items.sort((a, b) => a.dirName.localeCompare(b.dirName));
+  return items;
+}
+function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDir, installedExtensions) {
+  const wsSet = new Set(enabledWorkspaceSkills || []);
+  const glSet = new Set(enabledGlobalSkills || []);
+  const registry = loadVaultRegistry(vaultDir);
+  const aliases = registry.packAliases || {};
+  const extMap = new Map((installedExtensions || []).map((e) => [e.dirName, e]));
+  const groupMap = /* @__PURE__ */ new Map();
+  for (const s of skills) {
+    const key = s.source || "manual";
+    const arr = groupMap.get(key) || [];
+    arr.push(s);
+    groupMap.set(key, arr);
+  }
+  const packs = [];
+  for (const [sourceId, packSkills] of groupMap.entries()) {
+    const builtin = BUILTIN_PACK_META[sourceId] || {};
+    const ext = extMap.get(sourceId);
+    const alias = aliases[sourceId] || {};
+    const title = alias.title || builtin.title || ext?.title || sourceId;
+    const description = alias.description || builtin.description || ext?.description || (packSkills.length === 1 ? packSkills[0].description : `\u5305\u542B ${packSkills.length} \u4E2A Skill \u7684\u6280\u80FD\u5957\u4EF6`);
+    const totalEstTokens = packSkills.reduce((sum, s) => sum + s.estTokens, 0);
+    const wsEnabledCount = packSkills.filter((s) => wsSet.has(s.dirName)).length;
+    const globalEnabledCount = packSkills.filter((s) => glSet.has(s.dirName)).length;
+    const wsState = wsEnabledCount === 0 ? "none" : wsEnabledCount === packSkills.length ? "all" : "partial";
+    const globalState = globalEnabledCount === 0 ? "none" : globalEnabledCount === packSkills.length ? "all" : "partial";
+    packs.push({
+      id: sourceId,
+      title,
+      description,
+      category: builtin.category || (packSkills.length > 1 ? "\u6280\u80FD\u5957\u88C5" : "\u72EC\u7ACB\u6280\u80FD"),
+      skillCount: packSkills.length,
+      isBundle: packSkills.length > 1,
+      totalEstTokens,
+      wsEnabledCount,
+      globalEnabledCount,
+      wsState,
+      globalState,
+      skills: packSkills
+    });
+  }
+  packs.sort((a, b) => {
+    const aActive = a.wsEnabledCount + a.globalEnabledCount > 0 ? 1 : 0;
+    const bActive = b.wsEnabledCount + b.globalEnabledCount > 0 ? 1 : 0;
+    if (aActive !== bActive) return bActive - aActive;
+    if (a.isBundle !== b.isBundle) return Number(b.isBundle) - Number(a.isBundle);
+    return b.skillCount - a.skillCount || a.title.localeCompare(b.title, "zh-CN");
+  });
+  return packs;
+}
+function isManagedVaultEntry(entryPath, vaultDir) {
+  if (!entryPath || typeof entryPath !== "string") return false;
+  const trimmed = entryPath.trim();
+  if (trimmed === VAULT_LINK_TILDE_PATH || trimmed.replace(/\\/g, "/").toLowerCase().endsWith(`/.gemini/${VAULT_LINK_DIR_NAME}`)) {
+    return true;
+  }
+  try {
+    const normEntry = normalizeFsPath(trimmed);
+    if (samePath(normEntry, getVaultLinkFsPath()) || samePath(normEntry, vaultDir)) {
+      return true;
+    }
+  } catch {
+  }
+  return false;
+}
+function readSkillsJsonAt(configPath, vaultDir) {
+  if (!configPath || !fs.existsSync(configPath)) {
+    return { exists: false, enabledSkills: [], otherEntriesCount: 0, configPath };
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(configPath, "utf8"));
+    const entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+    const enabled = /* @__PURE__ */ new Set();
+    let otherCount = 0;
+    for (const entry of entries) {
+      if (isManagedVaultEntry(entry?.path, vaultDir)) {
+        if (Array.isArray(entry.include_only)) {
+          for (const s of entry.include_only) {
+            if (typeof s === "string" && s.trim()) enabled.add(s.trim());
+          }
+        }
+      } else {
+        otherCount++;
+      }
+    }
+    return {
+      exists: true,
+      enabledSkills: Array.from(enabled).sort(),
+      otherEntriesCount: otherCount,
+      configPath
+    };
+  } catch {
+    return { exists: true, enabledSkills: [], otherEntriesCount: 0, configPath, parseError: true };
+  }
+}
+function writeSkillsJsonAt(configPath, selectedSkills, vaultDir) {
+  ensureVaultLink(vaultDir);
+  const uniqueSkills = Array.from(
+    new Set(
+      (selectedSkills || []).map((s) => String(s || "").trim()).filter((s) => s && !s.includes("/") && !s.includes("\\") && !s.includes(".."))
+    )
+  ).sort();
+  let existing = {};
+  if (fs.existsSync(configPath)) {
+    try {
+      existing = JSON.parse(fs.readFileSync(configPath, "utf8")) || {};
+    } catch {
+      existing = {};
+    }
+  }
+  const prevEntries = Array.isArray(existing.entries) ? existing.entries : [];
+  const otherEntries = prevEntries.filter((e) => !isManagedVaultEntry(e?.path, vaultDir));
+  const nextEntries = [...otherEntries];
+  if (uniqueSkills.length > 0) {
+    nextEntries.push({
+      path: VAULT_LINK_TILDE_PATH,
+      include_only: uniqueSkills
+    });
+  }
+  const hasInherits = Array.isArray(existing.inherits) && existing.inherits.length > 0;
+  if (nextEntries.length === 0 && !hasInherits) {
+    if (fs.existsSync(configPath)) fs.unlinkSync(configPath);
+    return { configPath, enabledSkills: [], removedFile: true };
+  }
+  const nextConfig = { ...existing, entries: nextEntries };
+  fs.mkdirSync(path.dirname(configPath), { recursive: true });
+  fs.writeFileSync(configPath, JSON.stringify(nextConfig, null, 2) + "\n", "utf8");
+  return { configPath, enabledSkills: uniqueSkills, removedFile: false };
+}
+function readWorkspaceSkillsConfig(workspacePath, vaultDir) {
+  if (!workspacePath) {
+    return { exists: false, enabledSkills: [], otherEntriesCount: 0, configPath: "" };
+  }
+  const configPath = path.join(normalizeFsPath(workspacePath), ".agents", "skills.json");
+  return readSkillsJsonAt(configPath, vaultDir);
+}
+function writeWorkspaceSkillsConfig(workspacePath, selectedSkills, vaultDir) {
+  const wsNorm = normalizeFsPath(workspacePath);
+  if (!fs.existsSync(wsNorm)) {
+    throw new Error(`\u5DE5\u4F5C\u533A\u76EE\u5F55\u4E0D\u5B58\u5728: ${wsNorm}`);
+  }
+  const configPath = path.join(wsNorm, ".agents", "skills.json");
+  return writeSkillsJsonAt(configPath, selectedSkills, vaultDir);
+}
+function getGlobalSkillsJsonPath() {
+  return path.join(getHomeGeminiDir(), "config", "skills.json");
+}
+function readGlobalSkillsConfig(vaultDir) {
+  return readSkillsJsonAt(getGlobalSkillsJsonPath(), vaultDir);
+}
+function writeGlobalSkillsConfig(selectedSkills, vaultDir) {
+  return writeSkillsJsonAt(getGlobalSkillsJsonPath(), selectedSkills, vaultDir);
+}
+function copyDirFiltered(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  const entries = fs.readdirSync(src, { withFileTypes: true });
+  for (const entry of entries) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+    const srcPath = path.join(src, entry.name);
+    const destPath = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyDirFiltered(srcPath, destPath);
+    else if (entry.isFile()) fs.copyFileSync(srcPath, destPath);
+  }
+}
+function findSkillDirsRecursive(rootDir, maxDepth = 4) {
+  const results = [];
+  const walk = (dir, depth) => {
+    if (depth > maxDepth) return;
+    if (fs.existsSync(path.join(dir, "SKILL.md"))) {
+      results.push(dir);
+      return;
+    }
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (!e.isDirectory() || SKIP_DIRS.has(e.name) || e.name.startsWith(".")) continue;
+      walk(path.join(dir, e.name), depth + 1);
+    }
+  };
+  walk(rootDir, 0);
+  return results;
+}
+function parseGitHubInput(input) {
+  const raw = String(input || "").trim();
+  const shorthand = raw.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/);
+  if (shorthand) {
+    return {
+      repoUrl: `https://github.com/${shorthand[1]}/${shorthand[2]}.git`,
+      repoSlug: `${shorthand[1]}/${shorthand[2]}`,
+      branch: "",
+      subpath: ""
+    };
+  }
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("\u8BF7\u8F93\u5165\u6709\u6548\u7684 GitHub \u5730\u5740\uFF08\u5982 google-gemini/demolab \u6216\u5B8C\u6574 https://github.com/... \u94FE\u63A5\uFF09");
+  }
+  if (!/github\.com$/i.test(url.hostname)) {
+    throw new Error("\u76EE\u524D\u4EC5\u652F\u6301 GitHub \u4ED3\u5E93\u94FE\u63A5\u6216 owner/repo \u7B80\u5199");
+  }
+  const parts = url.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  if (parts.length < 2) throw new Error("GitHub \u5730\u5740\u7F3A\u5C11 owner/repo \u8DEF\u5F84");
+  const owner = parts[0];
+  const repo = parts[1].replace(/\.git$/i, "");
+  let branch = "";
+  let subpath = "";
+  if (parts.length >= 4 && (parts[2] === "tree" || parts[2] === "blob")) {
+    branch = parts[3];
+    const rest = parts.slice(4);
+    if (parts[2] === "blob" && rest.length > 0 && rest[rest.length - 1].toLowerCase() === "skill.md") {
+      rest.pop();
+    }
+    subpath = rest.join("/");
+  }
+  return {
+    repoUrl: `https://github.com/${owner}/${repo}.git`,
+    repoSlug: `${owner}/${repo}`,
+    branch,
+    subpath
+  };
+}
+function installSkillsFromGitHub({ input, skillFilter, packName, vaultDir }) {
+  const parsed = parseGitHubInput(input);
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-git-"));
+  const cloneDir = path.join(tmpBase, "repo");
+  try {
+    const args = ["clone", "--depth", "1"];
+    if (parsed.branch) args.push("--branch", parsed.branch);
+    args.push(parsed.repoUrl, cloneDir);
+    execFileSync("git", args, { stdio: "pipe", timeout: 9e4 });
+    const searchRoot = parsed.subpath ? path.join(cloneDir, parsed.subpath) : cloneDir;
+    if (!fs.existsSync(searchRoot)) {
+      throw new Error(`\u4ED3\u5E93\u4E2D\u672A\u627E\u5230\u6307\u5B9A\u8DEF\u5F84: ${parsed.subpath}`);
+    }
+    let skillDirs = findSkillDirsRecursive(searchRoot, 4);
+    if (skillFilter && skillFilter.trim()) {
+      const wanted = new Set(
+        skillFilter.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean)
+      );
+      skillDirs = skillDirs.filter((d) => wanted.has(path.basename(d).toLowerCase()));
+    }
+    if (skillDirs.length === 0) {
+      throw new Error("\u672A\u5728\u8BE5 GitHub \u8DEF\u5F84\u4E0B\u627E\u5230\u5305\u542B SKILL.md \u7684 Skill \u76EE\u5F55");
+    }
+    const targetVault = normalizeFsPath(vaultDir);
+    fs.mkdirSync(targetVault, { recursive: true });
+    const registry = loadVaultRegistry(targetVault);
+    const groupId = parsed.repoSlug;
+    const installed = [];
+    const repoPluginMeta = readJsonSafe(path.join(cloneDir, "plugin.json"), null);
+    if (packName && packName.trim()) {
+      registry.packAliases[groupId] = {
+        ...registry.packAliases[groupId] || {},
+        title: packName.trim()
+      };
+    } else if (repoPluginMeta?.displayName || repoPluginMeta?.description) {
+      registry.packAliases[groupId] = {
+        ...registry.packAliases[groupId] || {},
+        title: repoPluginMeta.displayName || repoPluginMeta.name || groupId,
+        description: repoPluginMeta.description || ""
+      };
+    }
+    for (const srcDir of skillDirs) {
+      const dirName = path.basename(srcDir);
+      const destDir = path.join(targetVault, dirName);
+      if (fs.existsSync(destDir)) fs.rmSync(destDir, { recursive: true, force: true });
+      copyDirFiltered(srcDir, destDir);
+      registry.skills[dirName] = {
+        source: groupId,
+        originUrl: input.trim(),
+        installedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        installType: "github"
+      };
+      installed.push(dirName);
+    }
+    saveVaultRegistry(targetVault, registry);
+    ensureVaultLink(targetVault);
+    return { installed, packId: groupId };
+  } finally {
+    try {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    } catch {
+    }
+  }
+}
+function installSkillsFromLocal({ localPath, sourceLabel, packTitle, vaultDir }) {
+  const srcRoot = normalizeFsPath(localPath);
+  if (!fs.existsSync(srcRoot)) throw new Error(`\u672C\u5730\u8DEF\u5F84\u4E0D\u5B58\u5728: ${srcRoot}`);
+  const skillDirs = findSkillDirsRecursive(srcRoot, 3);
+  if (skillDirs.length === 0) {
+    throw new Error(`\u5728 ${srcRoot} \u4E0B\u672A\u627E\u5230\u5305\u542B SKILL.md \u7684 Skill \u76EE\u5F55`);
+  }
+  const targetVault = normalizeFsPath(vaultDir);
+  fs.mkdirSync(targetVault, { recursive: true });
+  const registry = loadVaultRegistry(targetVault);
+  const groupId = (sourceLabel || "").trim() || (skillDirs.length > 1 ? path.basename(srcRoot) : "local-import");
+  if (packTitle && packTitle.trim()) {
+    registry.packAliases[groupId] = {
+      ...registry.packAliases[groupId] || {},
+      title: packTitle.trim()
+    };
+  }
+  const installed = [];
+  for (const srcDir of skillDirs) {
+    const dirName = path.basename(srcDir);
+    if (samePath(srcDir, path.join(targetVault, dirName))) continue;
+    const destDir = path.join(targetVault, dirName);
+    if (fs.existsSync(destDir)) fs.rmSync(destDir, { recursive: true, force: true });
+    copyDirFiltered(srcDir, destDir);
+    registry.skills[dirName] = {
+      source: groupId,
+      originPath: srcDir,
+      installedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      installType: "local"
+    };
+    installed.push(dirName);
+  }
+  saveVaultRegistry(targetVault, registry);
+  ensureVaultLink(targetVault);
+  return { installed, packId: groupId };
+}
+function renamePack(vaultDir, packId, title, description) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const registry = loadVaultRegistry(targetVault);
+  registry.packAliases[packId] = {
+    ...registry.packAliases[packId] || {},
+    title: String(title || "").trim() || packId,
+    ...typeof description === "string" ? { description: description.trim() } : {}
+  };
+  saveVaultRegistry(targetVault, registry);
+}
+function removeSkillFromVault(skillName, vaultDir, workspacePath) {
+  const safeName = String(skillName || "").trim();
+  if (!safeName || safeName.includes("/") || safeName.includes("\\") || safeName.includes("..")) {
+    throw new Error("\u975E\u6CD5\u7684 Skill \u540D\u79F0");
+  }
+  const targetVault = normalizeFsPath(vaultDir);
+  const targetDir = path.join(targetVault, safeName);
+  if (!samePath(path.dirname(targetDir), targetVault)) {
+    throw new Error("\u62D2\u7EDD\u8D8A\u754C\u5220\u9664\u8DEF\u5F84");
+  }
+  if (fs.existsSync(targetDir)) fs.rmSync(targetDir, { recursive: true, force: true });
+  const registry = loadVaultRegistry(targetVault);
+  delete registry.skills[safeName];
+  saveVaultRegistry(targetVault, registry);
+  if (workspacePath && fs.existsSync(normalizeFsPath(workspacePath))) {
+    const wsCfg = readWorkspaceSkillsConfig(workspacePath, targetVault);
+    if (wsCfg.enabledSkills.includes(safeName)) {
+      writeWorkspaceSkillsConfig(
+        workspacePath,
+        wsCfg.enabledSkills.filter((s) => s !== safeName),
+        targetVault
+      );
+    }
+  }
+  const glCfg = readGlobalSkillsConfig(targetVault);
+  if (glCfg.enabledSkills.includes(safeName)) {
+    writeGlobalSkillsConfig(
+      glCfg.enabledSkills.filter((s) => s !== safeName),
+      targetVault
+    );
+  }
+  return { removed: safeName };
+}
+function scanImportableSources(vaultDir) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const existingSet = new Set(scanVaultSkills(targetVault).map((s) => s.dirName));
+  const candidates = [];
+  const looseRoot = path.join(getHomeGeminiDir(), "config", "skills");
+  if (fs.existsSync(looseRoot)) {
+    for (const e of fs.readdirSync(looseRoot, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue;
+      const p = path.join(looseRoot, e.name);
+      if (fs.existsSync(path.join(p, "SKILL.md"))) {
+        candidates.push({
+          dirName: e.name,
+          source: "global-loose",
+          sourceTitle: BUILTIN_PACK_META["global-loose"].title,
+          path: p,
+          inVault: existingSet.has(e.name)
+        });
+      }
+    }
+  }
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  if (fs.existsSync(pluginsRoot)) {
+    for (const pEntry of fs.readdirSync(pluginsRoot, { withFileTypes: true })) {
+      if (!pEntry.isDirectory() || pEntry.name === "skill-vault") continue;
+      const pFull = path.join(pluginsRoot, pEntry.name);
+      const manifest = readJsonSafe(path.join(pFull, "plugin.json"), {});
+      const sourceTitle = BUILTIN_PACK_META[pEntry.name]?.title || manifest.displayName || manifest.name || pEntry.name;
+      const sDir = path.join(pFull, "skills");
+      if (!fs.existsSync(sDir)) continue;
+      for (const sEntry of fs.readdirSync(sDir, { withFileTypes: true })) {
+        if (!sEntry.isDirectory()) continue;
+        const full = path.join(sDir, sEntry.name);
+        if (fs.existsSync(path.join(full, "SKILL.md"))) {
+          candidates.push({
+            dirName: sEntry.name,
+            source: pEntry.name,
+            sourceTitle,
+            path: full,
+            inVault: existingSet.has(sEntry.name)
+          });
+        }
+      }
+    }
+  }
+  return candidates.sort((a, b) => a.source.localeCompare(b.source) || a.dirName.localeCompare(b.dirName));
+}
+function buildCrossAiPrompt({ skillNames, targetPlatform, vaultDir }) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const allSkills = scanVaultSkills(targetVault);
+  const wanted = new Set(skillNames || []);
+  const selected = allSkills.filter((s) => wanted.has(s.dirName));
+  if (selected.length === 0) {
+    throw new Error("\u8BF7\u81F3\u5C11\u9009\u62E9 1 \u4E2A Skill \u518D\u5BFC\u51FA");
+  }
+  const headers = {
+    deepseek: `# DeepSeek \u4E13\u5C5E\u6280\u80FD\u534F\u8BAE\u5305\uFF08\u5171 ${selected.length} \u9879\uFF09
+
+> \u4F7F\u7528\u65B9\u5F0F\uFF1A\u76F4\u63A5\u590D\u5236\u4EE5\u4E0B\u5168\u90E8\u5185\u5BB9\u7C98\u8D34\u5230 DeepSeek \u7684\u7CFB\u7EDF\u63D0\u793A\u8BCD / \u65B0\u5BF9\u8BDD\u9996\u6761\u6D88\u606F\uFF0C\u6216\u4E0A\u4F20\u5BFC\u51FA\u7684 \`.md\` \u6587\u4EF6\u4F5C\u4E3A\u9644\u4EF6\uFF0C\u7136\u540E\u76F4\u63A5\u63D0\u51FA\u4F60\u7684\u9700\u6C42\u5373\u53EF\u3002
+
+\u4F60\u73B0\u5728\u5DF2\u88C5\u8F7D\u4EE5\u4E0B ${selected.length} \u9879\u4E13\u4E1A\u6280\u80FD\u89C4\u8303\u3002\u5F53\u7528\u6237\u7684\u8BF7\u6C42\u5339\u914D\u67D0\u9879\u6280\u80FD\u65F6\uFF0C\u8BF7\u4E25\u683C\u9075\u5FAA\u5BF9\u5E94\u6280\u80FD\u7684\u5DE5\u4F5C\u6D41\u7A0B\u3001\u8F93\u51FA\u683C\u5F0F\u4E0E\u7EA6\u675F\u6267\u884C\uFF1B\u5982\u540C\u65F6\u6D89\u53CA\u591A\u9879\u6280\u80FD\uFF0C\u6309\u6B65\u9AA4\u534F\u540C\u5B8C\u6210\u3002
+`,
+    doubao: `# \u8C46\u5305\u4E13\u5C5E\u6280\u80FD\u8BBE\u5B9A\u6587\u6863\uFF08\u5171 ${selected.length} \u9879\uFF09
+
+> \u4F7F\u7528\u65B9\u5F0F\uFF1A\u53EF\u5C06\u4EE5\u4E0B\u5185\u5BB9\u76F4\u63A5\u7C98\u8D34\u5230\u8C46\u5305\u300C\u521B\u5EFA\u667A\u80FD\u4F53 \u2192 \u4EBA\u8BBE\u4E0E\u56DE\u590D\u903B\u8F91\u300D\uFF0C\u6216\u76F4\u63A5\u4FDD\u5B58\u4E3A \`.md\` \u6587\u4EF6\u4E0A\u4F20\u5230\u8C46\u5305\u77E5\u8BC6\u5E93 / \u5BF9\u8BDD\u9644\u4EF6\u4E2D\u3002
+
+\u4F60\u662F\u5DF2\u6302\u8F7D\u4EE5\u4E0B\u4E13\u4E1A\u6280\u80FD\u5305\u7684\u4E2D\u6587 AI \u52A9\u624B\u3002\u8BF7\u6839\u636E\u7528\u6237\u5F53\u524D\u4EFB\u52A1\u81EA\u52A8\u542F\u7528\u5BF9\u5E94\u6280\u80FD\u7AE0\u8282\u7684\u89C4\u5219\u4E0E\u6B65\u9AA4\uFF0C\u9AD8\u8D28\u91CF\u5B8C\u6210\u4EA4\u4ED8\u3002
+`,
+    universal: `# \u901A\u7528 AI \u6280\u80FD\u63D0\u793A\u8BCD\u624B\u518C\uFF08\u5171 ${selected.length} \u9879\uFF09
+
+> \u9002\u7528\u4E8E ChatGPT\u3001Claude\u3001Kimi\u3001\u901A\u4E49\u5343\u95EE\u7B49\u4EFB\u610F\u652F\u6301\u7CFB\u7EDF\u63D0\u793A\u8BCD\u6216\u9644\u4EF6\u4E0A\u4F20\u7684\u5927\u6A21\u578B\u5E73\u53F0\u3002
+`
+  };
+  const parts = [headers[targetPlatform] || headers.universal];
+  parts.push("## \u5DF2\u88C5\u8F7D\u6280\u80FD\u76EE\u5F55\n");
+  for (const s of selected) {
+    parts.push(`- **${s.dirName}**\uFF1A${s.description || "\u4E13\u4E1A\u6280\u80FD\u6307\u4EE4"}`);
+  }
+  parts.push("\n---\n");
+  for (const s of selected) {
+    let body = "";
+    try {
+      body = fs.readFileSync(s.skillMdPath, "utf8").replace(/\r\n/g, "\n");
+      body = body.replace(/^---\n[\s\S]*?\n---\n*/, "").trim();
+    } catch {
+      body = s.description || "";
+    }
+    parts.push(`## \u6280\u80FD\uFF1A${s.dirName}
+`);
+    if (s.description) parts.push(`> \u89E6\u53D1\u573A\u666F\uFF1A${s.description}
+`);
+    parts.push(body);
+    parts.push("\n---\n");
+  }
+  const markdown = parts.join("\n").trim() + "\n";
+  return {
+    markdown,
+    skillCount: selected.length,
+    charCount: markdown.length,
+    estTokens: estimateTokens(markdown)
+  };
+}
+function exportPromptToFile({ skillNames, targetPlatform, outputDir, vaultDir }) {
+  const built = buildCrossAiPrompt({ skillNames, targetPlatform, vaultDir });
+  const dir = outputDir ? normalizeFsPath(outputDir) : path.join(normalizeFsPath(vaultDir), "_exports");
+  fs.mkdirSync(dir, { recursive: true });
+  const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const label = targetPlatform === "deepseek" ? "DeepSeek" : targetPlatform === "doubao" ? "Doubao" : "Universal";
+  const filePath = path.join(dir, `Skill\u5305_${label}_${stamp}.md`);
+  fs.writeFileSync(filePath, built.markdown, "utf8");
+  return { ...built, filePath };
+}
+function syncToExternalIde({ workspacePath, skillNames, targetIde, vaultDir }) {
+  const wsNorm = normalizeFsPath(workspacePath);
+  if (!fs.existsSync(wsNorm)) throw new Error(`\u5DE5\u4F5C\u533A\u76EE\u5F55\u4E0D\u5B58\u5728: ${wsNorm}`);
+  const targetVault = normalizeFsPath(vaultDir);
+  const allSkills = scanVaultSkills(targetVault);
+  const wanted = new Set(skillNames || []);
+  const selected = allSkills.filter((s) => wanted.has(s.dirName));
+  if (targetIde === "claude") {
+    const baseDir = path.join(wsNorm, ".claude", "skills");
+    fs.mkdirSync(baseDir, { recursive: true });
+    for (const s of selected) {
+      const dest = path.join(baseDir, s.dirName);
+      if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+      copyDirFiltered(s.skillDir, dest);
+    }
+    return { targetDir: baseDir, count: selected.length };
+  }
+  if (targetIde === "cursor") {
+    const baseDir = path.join(wsNorm, ".cursor", "rules");
+    fs.mkdirSync(baseDir, { recursive: true });
+    for (const s of selected) {
+      let body = fs.readFileSync(s.skillMdPath, "utf8").replace(/\r\n/g, "\n");
+      body = body.replace(/^---\n[\s\S]*?\n---\n*/, "").trim();
+      const mdc = `---
+description: ${JSON.stringify(s.description || s.dirName)}
+alwaysApply: false
+---
+
+${body}
+`;
+      fs.writeFileSync(path.join(baseDir, `skill-${s.dirName}.mdc`), mdc, "utf8");
+    }
+    return { targetDir: baseDir, count: selected.length };
+  }
+  throw new Error(`\u4E0D\u652F\u6301\u7684\u76EE\u6807\u5DE5\u5177: ${targetIde}`);
+}
+
+// src/actions.mjs
+import fs2 from "node:fs";
+function buildFullState(dataDir, requestedWorkspace) {
+  const settings = loadSettings(dataDir);
+  try {
+    ensureVaultLink(settings.vaultDir);
+  } catch {
+  }
+  let workspaces = loadWorkspaces(dataDir);
+  if (requestedWorkspace && fs2.existsSync(normalizeFsPath(requestedWorkspace))) {
+    workspaces = recordWorkspace(dataDir, requestedWorkspace);
+  }
+  const activeWorkspace = requestedWorkspace ? normalizeFsPath(requestedWorkspace) : workspaces[0]?.path || "";
+  const skills = scanVaultSkills(settings.vaultDir);
+  const wsConfig = readWorkspaceSkillsConfig(activeWorkspace, settings.vaultDir);
+  const globalConfig = readGlobalSkillsConfig(settings.vaultDir);
+  const installedExtensions = scanInstalledExtensions();
+  const packs = buildPacks(
+    skills,
+    wsConfig.enabledSkills,
+    globalConfig.enabledSkills,
+    settings.vaultDir,
+    installedExtensions
+  );
+  const registry = loadVaultRegistry(settings.vaultDir);
+  const importables = scanImportableSources(settings.vaultDir);
+  return {
+    vaultDir: settings.vaultDir,
+    vaultLinkPath: VAULT_LINK_TILDE_PATH,
+    activeWorkspace,
+    workspaces,
+    skills,
+    packs,
+    enabledSkills: wsConfig.enabledSkills,
+    globalSkills: globalConfig.enabledSkills,
+    workspaceConfigPath: wsConfig.configPath,
+    globalConfigPath: globalConfig.configPath,
+    otherEntriesCount: wsConfig.otherEntriesCount,
+    presets: registry.presets || [],
+    importables,
+    installedExtensions
+  };
+}
+async function dispatchAppAction(dataDir, action, args = {}) {
+  const settings = loadSettings(dataDir);
+  switch (action) {
+    case "app_get_state":
+      return buildFullState(dataDir, args.workspacePath);
+    case "app_set_workspace_skills": {
+      recordWorkspace(dataDir, args.workspacePath);
+      const res = writeWorkspaceSkillsConfig(args.workspacePath, args.enabledSkills, settings.vaultDir);
+      return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+    case "app_set_global_skills": {
+      const res = writeGlobalSkillsConfig(args.globalSkills, settings.vaultDir);
+      return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+    case "app_install_skill": {
+      const res = args.sourceType === "github" ? installSkillsFromGitHub({
+        input: args.input,
+        skillFilter: args.skillFilter,
+        packName: args.packName,
+        vaultDir: settings.vaultDir
+      }) : installSkillsFromLocal({
+        localPath: args.input,
+        sourceLabel: args.sourceLabel,
+        packTitle: args.packName,
+        vaultDir: settings.vaultDir
+      });
+      if (args.enableInWorkspace && args.workspacePath && res.installed.length > 0) {
+        const wsCfg = readWorkspaceSkillsConfig(args.workspacePath, settings.vaultDir);
+        const merged = Array.from(/* @__PURE__ */ new Set([...wsCfg.enabledSkills, ...res.installed]));
+        writeWorkspaceSkillsConfig(args.workspacePath, merged, settings.vaultDir);
+      }
+      if (args.enableGlobal && res.installed.length > 0) {
+        const glCfg = readGlobalSkillsConfig(settings.vaultDir);
+        const merged = Array.from(/* @__PURE__ */ new Set([...glCfg.enabledSkills, ...res.installed]));
+        writeGlobalSkillsConfig(merged, settings.vaultDir);
+      }
+      return {
+        ...buildFullState(dataDir, args.workspacePath),
+        installed: res.installed,
+        installedPackId: res.packId
+      };
+    }
+    case "app_rename_pack": {
+      renamePack(settings.vaultDir, args.packId, args.title, args.description);
+      return buildFullState(dataDir, args.workspacePath);
+    }
+    case "app_remove_skill": {
+      removeSkillFromVault(args.skillName, settings.vaultDir, args.workspacePath);
+      return buildFullState(dataDir, args.workspacePath);
+    }
+    case "app_import_existing": {
+      const allInstalled = [];
+      for (const item of args.items || []) {
+        const r = installSkillsFromLocal({
+          localPath: item.path,
+          sourceLabel: item.source,
+          vaultDir: settings.vaultDir
+        });
+        allInstalled.push(...r.installed);
+      }
+      return { ...buildFullState(dataDir, args.workspacePath), installed: allInstalled };
+    }
+    case "app_manage_workspace": {
+      const norm = normalizeFsPath(args.workspacePath);
+      if (args.action === "add") {
+        if (!fs2.existsSync(norm)) throw new Error(`\u76EE\u5F55\u4E0D\u5B58\u5728: ${norm}`);
+        recordWorkspace(dataDir, norm);
+        return buildFullState(dataDir, norm);
+      }
+      removeWorkspaceRecord(dataDir, norm);
+      return buildFullState(dataDir, "");
+    }
+    case "app_manage_preset": {
+      const registry = loadVaultRegistry(settings.vaultDir);
+      if (args.action === "save") {
+        const presetId = args.id || `preset-${Date.now()}`;
+        const presetName = (args.name || "\u672A\u547D\u540D\u9884\u8BBE").trim();
+        const next = (registry.presets || []).filter((p) => p.id !== presetId);
+        next.push({ id: presetId, name: presetName, skills: args.skills || [] });
+        registry.presets = next;
+      } else if (args.action === "delete" && args.id) {
+        registry.presets = (registry.presets || []).filter((p) => p.id !== args.id);
+      }
+      saveVaultRegistry(settings.vaultDir, registry);
+      return buildFullState(dataDir, args.workspacePath);
+    }
+    case "app_update_settings": {
+      saveSettings(dataDir, { vaultDir: args.vaultDir });
+      return buildFullState(dataDir, args.workspacePath);
+    }
+    case "app_export_cross_ai": {
+      if (args.mode === "file") {
+        return exportPromptToFile({
+          skillNames: args.skillNames,
+          targetPlatform: args.targetPlatform || "deepseek",
+          outputDir: args.outputDir,
+          vaultDir: settings.vaultDir
+        });
+      }
+      if (args.mode === "ide") {
+        return syncToExternalIde({
+          workspacePath: args.workspacePath,
+          skillNames: args.skillNames,
+          targetIde: args.targetIde || "cursor",
+          vaultDir: settings.vaultDir
+        });
+      }
+      return buildCrossAiPrompt({
+        skillNames: args.skillNames,
+        targetPlatform: args.targetPlatform || "deepseek",
+        vaultDir: settings.vaultDir
+      });
+    }
+    default:
+      throw new Error(`\u672A\u77E5\u64CD\u4F5C: ${action}`);
+  }
+}
+
+// src/web-server.mjs
+var __dirname = path2.dirname(fileURLToPath(import.meta.url));
+var DATA_DIR = resolveDataDir();
+function parsePort() {
+  for (const arg of process.argv.slice(2)) {
+    if (arg.startsWith("--port=")) {
+      const n = Number(arg.slice("--port=".length));
+      if (n > 0 && n < 65536) return n;
+    }
+  }
+  return Number(process.env.SKILL_VAULT_PORT) || 4173;
+}
+var noOpen = process.argv.includes("--no-open");
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+      if (data.length > 5 * 1024 * 1024) {
+        reject(new Error("\u8BF7\u6C42\u4F53\u8FC7\u5927"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => resolve(data));
+    req.on("error", reject);
+  });
+}
+function openBrowser(url) {
+  if (noOpen) return;
+  try {
+    if (process.platform === "win32") {
+      spawn("cmd.exe", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref();
+    } else if (process.platform === "darwin") {
+      spawn("open", [url], { detached: true, stdio: "ignore" }).unref();
+    } else {
+      spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
+    }
+  } catch {
+  }
+}
+var server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || "/", "http://127.0.0.1");
+  if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
+    try {
+      const html = fs3.readFileSync(path2.resolve(__dirname, "app.html"), "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(html);
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("\u672A\u627E\u5230 dist/app.html\uFF0C\u8BF7\u5148\u8FD0\u884C npm run build");
+    }
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/call") {
+    try {
+      const raw = await readBody(req);
+      const { name, arguments: args } = JSON.parse(raw || "{}");
+      const data = await dispatchAppAction(DATA_DIR, name, args || {});
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: true, structuredContent: data }));
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: err?.message || "\u6267\u884C\u5931\u8D25" }));
+    }
+    return;
+  }
+  if (req.method === "GET" && url.pathname === "/api/health") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ ok: true, mode: "standalone-web" }));
+    return;
+  }
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("Not Found");
+});
+var port = parsePort();
+server.listen(port, "127.0.0.1", () => {
+  const url = `http://127.0.0.1:${port}`;
+  console.log(`
+  [Skill \u4ED3\u5E93 \xB7 \u72EC\u7ACB\u4E2D\u6587\u7BA1\u7406\u9762\u677F\u5DF2\u542F\u52A8]`);
+  console.log(`  \u8BBF\u95EE\u5730\u5740: ${url}`);
+  console.log(`  \u652F\u6301 Antigravity / DeepSeek / \u8C46\u5305 / Cursor / Claude Code`);
+  console.log(`  \u6309 Ctrl+C \u53EF\u5173\u95ED\u670D\u52A1
+`);
+  openBrowser(url);
+});

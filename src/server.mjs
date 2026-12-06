@@ -1,0 +1,177 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  registerAppTool,
+  registerAppResource,
+  RESOURCE_MIME_TYPE,
+} from "@modelcontextprotocol/ext-apps/server";
+import { resolveDataDir } from "./vault-core.mjs";
+import { buildFullState, dispatchAppAction } from "./actions.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const APP_URI = "ui://skill-vault/app.html";
+
+function parseCliDataDir() {
+  for (const arg of process.argv.slice(2)) {
+    if (arg.startsWith("--data-dir=")) return arg.slice("--data-dir=".length);
+  }
+  return "";
+}
+
+const DATA_DIR = resolveDataDir(parseCliDataDir());
+const server = new McpServer({ name: "skill-vault", version: "2.0.0" });
+
+registerAppResource(
+  server,
+  "Skill 仓库配置面板",
+  APP_URI,
+  {
+    description: "统一 Skill 仓库管理、整包开关、全局常驻与跨 AI 导出面板",
+    mimeType: RESOURCE_MIME_TYPE,
+    _meta: { ui: { prefersBorder: false } },
+  },
+  async () => {
+    const htmlPath = path.resolve(__dirname, "app.html");
+    const html = fs.readFileSync(htmlPath, "utf8");
+    return {
+      contents: [
+        {
+          uri: APP_URI,
+          mimeType: RESOURCE_MIME_TYPE,
+          text: html,
+          _meta: { ui: { prefersBorder: false } },
+        },
+      ],
+    };
+  }
+);
+
+// 唯一对模型可见的工具
+registerAppTool(
+  server,
+  "open_skill_vault",
+  {
+    title: "Skill 仓库",
+    description: "打开 Skill 仓库管理面板：按套装一键开关工作区/全局 Skill、安装新 Skill、导出给 DeepSeek/豆包使用。",
+    inputSchema: z.object({
+      workspacePath: z.string().optional().describe("可选：指定要配置的工作区目录路径"),
+    }),
+    _meta: {
+      ui: { resourceUri: APP_URI },
+      "com.google.antigravity/ui": {
+        entrypoints: [
+          { type: "aux_pane", title: "Skill 仓库" },
+          { type: "global", title: "Skill 仓库" },
+        ],
+      },
+    },
+  },
+  async (args) => {
+    const state = buildFullState(DATA_DIR, args?.workspacePath);
+    const summary = state.activeWorkspace
+      ? `已打开 Skill 仓库（${state.vaultDir}，共 ${state.packs.length} 个套装 / ${state.skills.length} 个 Skill；当前工作区已启用 ${state.enabledSkills.length} 个，全局常驻 ${state.globalSkills.length} 个）。`
+      : `已打开 Skill 仓库（${state.vaultDir}，共 ${state.packs.length} 个套装 / ${state.skills.length} 个 Skill）。`;
+    return {
+      content: [{ type: "text", text: summary }],
+      structuredContent: state,
+    };
+  }
+);
+
+const APP_ONLY_META = { ui: { visibility: ["app"] } };
+
+function regAppOnly(name, title, schema) {
+  registerAppTool(server, name, { title, inputSchema: schema, _meta: APP_ONLY_META }, async (args) => {
+    const data = await dispatchAppAction(DATA_DIR, name, args);
+    return { content: [{ type: "text", text: "ok" }], structuredContent: data };
+  });
+}
+
+regAppOnly("app_get_state", "获取仓库状态", z.object({ workspacePath: z.string().optional() }));
+regAppOnly(
+  "app_set_workspace_skills",
+  "保存工作区 Skill 配置",
+  z.object({ workspacePath: z.string(), enabledSkills: z.array(z.string()) })
+);
+regAppOnly(
+  "app_set_global_skills",
+  "保存全局常驻 Skill 配置",
+  z.object({ globalSkills: z.array(z.string()), workspacePath: z.string().optional() })
+);
+regAppOnly(
+  "app_install_skill",
+  "安装新 Skill 到统一仓库",
+  z.object({
+    sourceType: z.enum(["github", "local"]),
+    input: z.string(),
+    skillFilter: z.string().optional(),
+    sourceLabel: z.string().optional(),
+    packName: z.string().optional(),
+    enableInWorkspace: z.boolean().optional(),
+    enableGlobal: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_rename_pack",
+  "修改套装中文名称与备注",
+  z.object({
+    packId: z.string(),
+    title: z.string(),
+    description: z.string().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_remove_skill",
+  "从统一仓库删除 Skill",
+  z.object({ skillName: z.string(), workspacePath: z.string().optional() })
+);
+regAppOnly(
+  "app_import_existing",
+  "从本机已有插件导入 Skill",
+  z.object({
+    items: z.array(z.object({ path: z.string(), source: z.string() })),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_manage_workspace",
+  "管理工作区列表",
+  z.object({ action: z.enum(["add", "remove"]), workspacePath: z.string() })
+);
+regAppOnly(
+  "app_manage_preset",
+  "管理 Skill 预设方案",
+  z.object({
+    action: z.enum(["save", "delete"]),
+    id: z.string().optional(),
+    name: z.string().optional(),
+    skills: z.array(z.string()).optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_update_settings",
+  "修改统一仓库目录路径",
+  z.object({ vaultDir: z.string(), workspacePath: z.string().optional() })
+);
+regAppOnly(
+  "app_export_cross_ai",
+  "导出跨平台 AI 提示词或 IDE 配置",
+  z.object({
+    mode: z.enum(["prompt", "file", "ide"]),
+    skillNames: z.array(z.string()),
+    targetPlatform: z.enum(["deepseek", "doubao", "universal"]).optional(),
+    targetIde: z.enum(["cursor", "claude"]).optional(),
+    outputDir: z.string().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+
+const transport = new StdioServerTransport();
+await server.connect(transport);

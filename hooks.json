@@ -1,0 +1,11 @@
+{
+  "skill-vault-session": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./dist/session-hook.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}
