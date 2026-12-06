@@ -8,6 +8,7 @@ import {
   removeWorkspaceRecord,
   scanVaultSkills,
   scanInstalledExtensions,
+  toggleInstalledExtension,
   buildPacks,
   readWorkspaceSkillsConfig,
   writeWorkspaceSkillsConfig,
@@ -45,9 +46,10 @@ export function buildFullState(dataDir, requestedWorkspace) {
     : workspaces[0]?.path || "";
 
   const skills = scanVaultSkills(settings.vaultDir);
+  const vaultSkillSet = new Set(skills.map((s) => s.dirName));
   const wsConfig = readWorkspaceSkillsConfig(activeWorkspace, settings.vaultDir);
   const globalConfig = readGlobalSkillsConfig(settings.vaultDir);
-  const installedExtensions = scanInstalledExtensions();
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
   const packs = buildPacks(
     skills,
     wsConfig.enabledSkills,
@@ -90,6 +92,11 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
 
     case "app_set_global_skills": {
       const res = writeGlobalSkillsConfig(args.globalSkills, settings.vaultDir);
+      return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+
+    case "app_toggle_extension": {
+      const res = toggleInstalledExtension(args.pluginName, args.enabled);
       return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
     }
 

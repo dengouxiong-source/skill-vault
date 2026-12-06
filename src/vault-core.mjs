@@ -387,8 +387,71 @@ function countFilesShallow(dirPath, maxCount = 200) {
   return count;
 }
 
-export function scanInstalledExtensions() {
+export function findAgyCliPath() {
+  const candidates =
+    process.platform === "win32"
+      ? [
+          path.join(getHomeGeminiDir(), "bin", "agy.exe"),
+          path.join(getHomeGeminiDir(), "bin", "agy.cmd"),
+          "agy.exe",
+          "agy",
+        ]
+      : [path.join(getHomeGeminiDir(), "bin", "agy"), "/usr/local/bin/agy", "agy"];
+
+  for (const c of candidates) {
+    if (path.isAbsolute(c)) {
+      if (fs.existsSync(c)) return c;
+    } else {
+      try {
+        execFileSync(c, ["--version"], { stdio: "ignore", timeout: 3000 });
+        return c;
+      } catch {
+        // continue
+      }
+    }
+  }
+  return "";
+}
+
+export function toggleInstalledExtension(pluginName, enabled) {
+  const safe = String(pluginName || "").trim();
+  if (!safe || safe === "skill-vault" || safe.includes("/") || safe.includes("\\") || safe.includes("..")) {
+    throw new Error("不允许切换此扩展状态");
+  }
+  const agyBin = findAgyCliPath();
+  if (!agyBin) {
+    throw new Error("未找到 Antigravity 官方 CLI（agy），请在 Antigravity「技能与自定义 → 已安装」页手动切换");
+  }
+  const subCmd = enabled ? "enable" : "disable";
+  execFileSync(agyBin, ["plugin", subCmd, safe], { stdio: "pipe", timeout: 15000 });
+  return { name: safe, enabled: Boolean(enabled) };
+}
+
+export function scanInstalledExtensions(vaultSkillSet = new Set()) {
   const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  const agyBin = findAgyCliPath();
+
+  // 优先通过官方 agy plugin list --json 获取 100% 准确的启停状态与能力信息
+  const cliInfoMap = new Map();
+  if (agyBin) {
+    try {
+      const out = execFileSync(agyBin, ["plugin", "list", "--json"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 8000,
+      });
+      const arr = JSON.parse(out);
+      if (Array.isArray(arr)) {
+        for (const item of arr) {
+          if (item?.name) cliInfoMap.set(item.name, item);
+          if (item?.path) cliInfoMap.set(path.basename(item.path), item);
+        }
+      }
+    } catch {
+      // fallback to filesystem scan
+    }
+  }
+
   const configJsonPath = path.join(getHomeGeminiDir(), "config", "config.json");
   const configJson = readJsonSafe(configJsonPath, {});
   const pluginStates = configJson?.plugins && typeof configJson.plugins === "object" ? configJson.plugins : {};
@@ -402,6 +465,7 @@ export function scanInstalledExtensions() {
     const fullDir = path.join(pluginsRoot, dirName);
     const manifest = readJsonSafe(path.join(fullDir, "plugin.json"), {});
     const builtin = BUILTIN_PACK_META[dirName] || {};
+    const cliInfo = cliInfoMap.get(dirName) || cliInfoMap.get(manifest.name) || null;
 
     const skillsDir = path.join(fullDir, "skills");
     const skillNames = [];
@@ -413,32 +477,50 @@ export function scanInstalledExtensions() {
       }
     }
 
-    const hasMcp = fs.existsSync(path.join(fullDir, "mcp_config.json"));
-    const hasHooks = fs.existsSync(path.join(fullDir, "hooks.json"));
-    const hasRules = fs.existsSync(path.join(fullDir, "rules"));
+    const hasMcp =
+      (Array.isArray(cliInfo?.mcpServers) && cliInfo.mcpServers.length > 0) ||
+      fs.existsSync(path.join(fullDir, "mcp_config.json"));
+    const hasHooks =
+      (Array.isArray(cliInfo?.hooks) && cliInfo.hooks.length > 0) ||
+      fs.existsSync(path.join(fullDir, "hooks.json"));
+    const hasRules =
+      (Array.isArray(cliInfo?.rules) && cliInfo.rules.length > 0) ||
+      fs.existsSync(path.join(fullDir, "rules"));
     const hasSidecars =
       fs.existsSync(path.join(fullDir, "sidecars")) || fs.existsSync(path.join(fullDir, "sidecars.json"));
 
     let enabled = manifest.disabled ? false : true;
-    if (pluginStates[dirName] && typeof pluginStates[dirName].enabled === "boolean") {
+    if (typeof cliInfo?.enabled === "boolean") {
+      enabled = cliInfo.enabled;
+    } else if (pluginStates[dirName] && typeof pluginStates[dirName].enabled === "boolean") {
       enabled = pluginStates[dirName].enabled;
     }
 
     let kind = "技能套件";
     if (dirName.includes("theme")) kind = "界面主题";
     else if (hasSidecars && skillNames.length === 0) kind = "侧边栏面板";
-    else if (hasMcp && skillNames.length === 0) kind = "效率与工具";
+    else if ((hasMcp || hasRules || hasHooks) && skillNames.length === 0) kind = "效率与工具";
     else if (hasMcp && skillNames.length > 0) kind = "技能 + MCP 扩展";
+
+    // 是否已全部收编进统一仓库（且无独立主题/侧边栏/MCP）
+    const allSkillsInVault =
+      skillNames.length > 0 && skillNames.every((s) => vaultSkillSet.has(s));
+    const isPureSkillRedundant =
+      allSkillsInVault && !hasMcp && !hasSidecars && !dirName.includes("theme") && dirName !== "skill-vault";
 
     extensions.push({
       dirName,
       name: manifest.name || dirName,
+      cliName: cliInfo?.name || manifest.name || dirName,
       title: builtin.title || manifest.displayName || manifest.name || dirName,
       description: builtin.description || manifest.description || "",
       kind,
       enabled,
+      canToggle: Boolean(agyBin) && dirName !== "skill-vault",
       skillCount: skillNames.length,
       skillNames,
+      allSkillsInVault,
+      isPureSkillRedundant,
       hasMcp,
       hasHooks,
       hasRules,

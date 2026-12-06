@@ -103,6 +103,15 @@ regAppOnly(
   z.object({ globalSkills: z.array(z.string()), workspacePath: z.string().optional() })
 );
 regAppOnly(
+  "app_toggle_extension",
+  "通过官方 agy CLI 启用或禁用系统扩展/主题插件",
+  z.object({
+    pluginName: z.string(),
+    enabled: z.boolean(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
   "app_install_skill",
   "安装新 Skill 到统一仓库",
   z.object({

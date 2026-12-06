@@ -57,12 +57,16 @@ interface ImportableItem {
 interface ExtensionItem {
   dirName: string;
   name: string;
+  cliName: string;
   title: string;
   description: string;
   kind: string;
   enabled: boolean;
+  canToggle: boolean;
   skillCount: number;
   skillNames: string[];
+  allSkillsInVault: boolean;
+  isPureSkillRedundant: boolean;
   hasMcp: boolean;
   hasHooks: boolean;
   hasRules: boolean;
@@ -115,6 +119,7 @@ let confirmDeleteSkill = "";
 let showAddWorkspace = false;
 let showEditVaultDir = false;
 let showSavePreset = false;
+let showArchivedExtensions = false;
 let busyMessage = "";
 let toastText = "";
 let toastKind: "ok" | "err" | "info" = "info";
@@ -620,6 +625,47 @@ function renderWorkspaceTab(): string {
   `;
 }
 
+function renderExtensionCard(ext: ExtensionItem): string {
+  const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault";
+  return `
+    <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
+      <div class="ext-row">
+        <label class="switch" title="${
+          ext.canToggle
+            ? ext.enabled
+              ? "点击关闭该扩展"
+              : "点击开启该扩展"
+            : "当前环境不支持一键切换"
+        }">
+          <input type="checkbox"
+            data-action="toggle-extension"
+            data-ext="${escapeHtml(ext.cliName || ext.name)}"
+            data-title="${escapeHtml(ext.title)}"
+            ${ext.enabled ? "checked" : ""}
+            ${ext.canToggle ? "" : "disabled"} />
+          <span class="slider"></span>
+        </label>
+        <div class="ext-main">
+          <div class="ext-head">
+            <span class="ext-title">${escapeHtml(ext.title)}</span>
+            <span class="badge cat">${escapeHtml(ext.kind)}</span>
+            <span class="badge ${ext.enabled ? "ok" : ""}">${ext.enabled ? "已开启" : "已关闭"}</span>
+            ${ext.hasMcp ? `<span class="badge info">含 MCP 工具</span>` : ""}
+            ${ext.allSkillsInVault ? `<span class="badge">技能已入库</span>` : ""}
+          </div>
+          <div class="ext-desc">${escapeHtml(ext.description || ext.dirName)}</div>
+          ${
+            canSync
+              ? `<div class="ext-actions">
+                  <button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}">重新同步整包进仓库（${ext.skillCount} 技能）</button>
+                </div>`
+              : ""
+          }
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderGlobalTab(): string {
   if (!state) return "";
   const glSet = new Set(state.globalSkills);
@@ -627,40 +673,50 @@ function renderGlobalTab(): string {
     .filter((s) => glSet.has(s.dirName))
     .reduce((acc, s) => acc + s.estTokens, 0);
 
-  const extCards = (state.installedExtensions || [])
-    .map((ext) => {
-      const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault";
-      return `
-      <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
-        <div class="ext-head">
-          <span class="ext-title">${escapeHtml(ext.title)}</span>
-          <span class="badge cat">${escapeHtml(ext.kind)}</span>
-          <span class="badge ${ext.enabled ? "ok" : ""}">${ext.enabled ? "全局已启用" : "已禁用"}</span>
-          ${ext.skillCount > 0 ? `<span class="badge">含 ${ext.skillCount} 技能</span>` : ""}
-          ${ext.hasMcp ? `<span class="badge info">MCP</span>` : ""}
-        </div>
-        <div class="ext-desc">${escapeHtml(ext.description || ext.dirName)}</div>
-        <div class="ext-actions">
-          ${
-            canSync
-              ? `<button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}">一键整包同步进仓库</button>`
-              : ""
-          }
-          ${
-            !isStandaloneWeb && ext.dirName !== "skill-vault"
-              ? `<button class="btn btn-xs" data-action="ask-open-ext-page" data-dir="${escapeHtml(ext.dirName)}" data-title="${escapeHtml(ext.title)}">获取启停直达卡片</button>`
-              : `<span class="muted small-note">系统级主题/MCP 扩展请在 Antigravity「技能与自定义 → 已安装」页一键开关</span>`
-          }
-        </div>
-      </div>`;
-    })
-    .join("");
+  const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
+  // 主区仅放：主题 / 面板 / 效率工具 / 含 MCP 的扩展 / 尚未入库的扩展（绝不与下方纯 Skill 仓库重复！）
+  const systemExts = allExts.filter((e) => !e.isPureSkillRedundant);
+  // 已完全收编进仓库的纯技能原插件折叠收纳，避免重复刷屏
+  const archivedExts = allExts.filter((e) => e.isPureSkillRedundant);
 
   return `
     <section class="card-block">
       <div class="section-head">
         <div>
-          <h3>🌐 全局常驻 Skill（每个工作区自动开启）</h3>
+          <h3>🧩 系统扩展与主题（一键全局开关）</h3>
+          <p class="muted desc-p">管理界面主题、Token 分析面板、AGY-Fast 加速及带 MCP 工具的扩展；拨动开关直接调用 Antigravity 官方 CLI 实时生效。</p>
+        </div>
+      </div>
+      <div class="ext-list">
+        ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到系统级扩展或主题插件</div>`}
+      </div>
+      ${
+        archivedExts.length > 0
+          ? `<div class="archived-wrap">
+              <button class="btn btn-xs" data-action="toggle-archived-exts">
+                ${
+                  showArchivedExtensions
+                    ? `收起已入库的原技能插件 (${archivedExts.length}) ▴`
+                    : `已收编进仓库的原技能插件 (${archivedExts.length}，已自动去重折叠) ▾`
+                }
+              </button>
+              ${
+                showArchivedExtensions
+                  ? `<div class="ext-list archived-list">
+                      <div class="muted small-note">以下原插件的 Skill 已全部复制到统一仓库（见下方或「工作区套装」），平时保持关闭即可避免重复占用 Token：</div>
+                      ${archivedExts.map(renderExtensionCard).join("")}
+                    </div>`
+                  : ""
+              }
+            </div>`
+          : ""
+      }
+    </section>
+
+    <section class="card-block">
+      <div class="section-head">
+        <div>
+          <h3>🌐 全局常驻 Skill 套装（所有工作区自动带上）</h3>
           <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。当前已设 <b>${state.globalSkills.length}</b> 项（约 +${glTok} tok/轮）。</p>
         </div>
         <button class="btn btn-xs" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
@@ -668,16 +724,6 @@ function renderGlobalTab(): string {
       <div class="pack-list">
         ${state.packs.map((p) => renderPackCard(p, "global")).join("")}
       </div>
-    </section>
-
-    <section class="card-block">
-      <div class="section-head">
-        <div>
-          <h3>🧩 本机已安装的 Antigravity 扩展与主题</h3>
-          <p class="muted desc-p">包含界面主题、Token 监控、加速工具与技能扩展。建议：纯技能扩展整包收编进仓库后，在 Antigravity「已安装」页关闭原全局扩展，彻底消除冗余 Token；主题与统计面板可放心全局常驻。</p>
-        </div>
-      </div>
-      <div class="ext-list">${extCards || `<div class="empty-box">未检测到本机扩展插件</div>`}</div>
     </section>
   `;
 }
@@ -942,6 +988,25 @@ function bindEvents() {
         toggleSingleSkillWorkspace(el.dataset.skill);
       } else if (action === "toggle-skill-global" && el.dataset.skill) {
         toggleSingleSkillGlobal(el.dataset.skill);
+      } else if (action === "toggle-extension" && el.dataset.ext) {
+        const pluginName = el.dataset.ext;
+        const title = el.dataset.title || pluginName;
+        const targetEnabled = el.checked;
+        void (async () => {
+          setBusy(`正在${targetEnabled ? "开启" : "关闭"}「${title}」...`);
+          const next = await callServer<VaultState>("app_toggle_extension", {
+            pluginName,
+            enabled: targetEnabled,
+            workspacePath: state?.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (next) {
+            applyState(next);
+            showToast(`已${targetEnabled ? "开启" : "关闭"}扩展「${title}」（已同步到 Antigravity）`, "ok");
+          } else {
+            render();
+          }
+        })();
       }
     };
   });
@@ -1131,6 +1196,10 @@ function bindEvents() {
           }
           break;
         }
+        case "toggle-archived-exts":
+          showArchivedExtensions = !showArchivedExtensions;
+          render();
+          break;
         case "sync-ext-pack": {
           const dir = el.dataset.dir || "";
           const items = state!.importables

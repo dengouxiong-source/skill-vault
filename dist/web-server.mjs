@@ -344,8 +344,60 @@ function countFilesShallow(dirPath, maxCount = 200) {
   }
   return count;
 }
-function scanInstalledExtensions() {
+function findAgyCliPath() {
+  const candidates = process.platform === "win32" ? [
+    path.join(getHomeGeminiDir(), "bin", "agy.exe"),
+    path.join(getHomeGeminiDir(), "bin", "agy.cmd"),
+    "agy.exe",
+    "agy"
+  ] : [path.join(getHomeGeminiDir(), "bin", "agy"), "/usr/local/bin/agy", "agy"];
+  for (const c of candidates) {
+    if (path.isAbsolute(c)) {
+      if (fs.existsSync(c)) return c;
+    } else {
+      try {
+        execFileSync(c, ["--version"], { stdio: "ignore", timeout: 3e3 });
+        return c;
+      } catch {
+      }
+    }
+  }
+  return "";
+}
+function toggleInstalledExtension(pluginName, enabled) {
+  const safe = String(pluginName || "").trim();
+  if (!safe || safe === "skill-vault" || safe.includes("/") || safe.includes("\\") || safe.includes("..")) {
+    throw new Error("\u4E0D\u5141\u8BB8\u5207\u6362\u6B64\u6269\u5C55\u72B6\u6001");
+  }
+  const agyBin = findAgyCliPath();
+  if (!agyBin) {
+    throw new Error("\u672A\u627E\u5230 Antigravity \u5B98\u65B9 CLI\uFF08agy\uFF09\uFF0C\u8BF7\u5728 Antigravity\u300C\u6280\u80FD\u4E0E\u81EA\u5B9A\u4E49 \u2192 \u5DF2\u5B89\u88C5\u300D\u9875\u624B\u52A8\u5207\u6362");
+  }
+  const subCmd = enabled ? "enable" : "disable";
+  execFileSync(agyBin, ["plugin", subCmd, safe], { stdio: "pipe", timeout: 15e3 });
+  return { name: safe, enabled: Boolean(enabled) };
+}
+function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
   const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  const agyBin = findAgyCliPath();
+  const cliInfoMap = /* @__PURE__ */ new Map();
+  if (agyBin) {
+    try {
+      const out = execFileSync(agyBin, ["plugin", "list", "--json"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 8e3
+      });
+      const arr = JSON.parse(out);
+      if (Array.isArray(arr)) {
+        for (const item of arr) {
+          if (item?.name) cliInfoMap.set(item.name, item);
+          if (item?.path) cliInfoMap.set(path.basename(item.path), item);
+        }
+      }
+    } catch {
+    }
+  }
   const configJsonPath = path.join(getHomeGeminiDir(), "config", "config.json");
   const configJson = readJsonSafe(configJsonPath, {});
   const pluginStates = configJson?.plugins && typeof configJson.plugins === "object" ? configJson.plugins : {};
@@ -357,6 +409,7 @@ function scanInstalledExtensions() {
     const fullDir = path.join(pluginsRoot, dirName);
     const manifest = readJsonSafe(path.join(fullDir, "plugin.json"), {});
     const builtin = BUILTIN_PACK_META[dirName] || {};
+    const cliInfo = cliInfoMap.get(dirName) || cliInfoMap.get(manifest.name) || null;
     const skillsDir = path.join(fullDir, "skills");
     const skillNames = [];
     if (fs.existsSync(skillsDir)) {
@@ -366,28 +419,36 @@ function scanInstalledExtensions() {
         }
       }
     }
-    const hasMcp = fs.existsSync(path.join(fullDir, "mcp_config.json"));
-    const hasHooks = fs.existsSync(path.join(fullDir, "hooks.json"));
-    const hasRules = fs.existsSync(path.join(fullDir, "rules"));
+    const hasMcp = Array.isArray(cliInfo?.mcpServers) && cliInfo.mcpServers.length > 0 || fs.existsSync(path.join(fullDir, "mcp_config.json"));
+    const hasHooks = Array.isArray(cliInfo?.hooks) && cliInfo.hooks.length > 0 || fs.existsSync(path.join(fullDir, "hooks.json"));
+    const hasRules = Array.isArray(cliInfo?.rules) && cliInfo.rules.length > 0 || fs.existsSync(path.join(fullDir, "rules"));
     const hasSidecars = fs.existsSync(path.join(fullDir, "sidecars")) || fs.existsSync(path.join(fullDir, "sidecars.json"));
     let enabled = manifest.disabled ? false : true;
-    if (pluginStates[dirName] && typeof pluginStates[dirName].enabled === "boolean") {
+    if (typeof cliInfo?.enabled === "boolean") {
+      enabled = cliInfo.enabled;
+    } else if (pluginStates[dirName] && typeof pluginStates[dirName].enabled === "boolean") {
       enabled = pluginStates[dirName].enabled;
     }
     let kind = "\u6280\u80FD\u5957\u4EF6";
     if (dirName.includes("theme")) kind = "\u754C\u9762\u4E3B\u9898";
     else if (hasSidecars && skillNames.length === 0) kind = "\u4FA7\u8FB9\u680F\u9762\u677F";
-    else if (hasMcp && skillNames.length === 0) kind = "\u6548\u7387\u4E0E\u5DE5\u5177";
+    else if ((hasMcp || hasRules || hasHooks) && skillNames.length === 0) kind = "\u6548\u7387\u4E0E\u5DE5\u5177";
     else if (hasMcp && skillNames.length > 0) kind = "\u6280\u80FD + MCP \u6269\u5C55";
+    const allSkillsInVault = skillNames.length > 0 && skillNames.every((s) => vaultSkillSet.has(s));
+    const isPureSkillRedundant = allSkillsInVault && !hasMcp && !hasSidecars && !dirName.includes("theme") && dirName !== "skill-vault";
     extensions.push({
       dirName,
       name: manifest.name || dirName,
+      cliName: cliInfo?.name || manifest.name || dirName,
       title: builtin.title || manifest.displayName || manifest.name || dirName,
       description: builtin.description || manifest.description || "",
       kind,
       enabled,
+      canToggle: Boolean(agyBin) && dirName !== "skill-vault",
       skillCount: skillNames.length,
       skillNames,
+      allSkillsInVault,
+      isPureSkillRedundant,
       hasMcp,
       hasHooks,
       hasRules,
@@ -972,9 +1033,10 @@ function buildFullState(dataDir, requestedWorkspace) {
   }
   const activeWorkspace = requestedWorkspace ? normalizeFsPath(requestedWorkspace) : workspaces[0]?.path || "";
   const skills = scanVaultSkills(settings.vaultDir);
+  const vaultSkillSet = new Set(skills.map((s) => s.dirName));
   const wsConfig = readWorkspaceSkillsConfig(activeWorkspace, settings.vaultDir);
   const globalConfig = readGlobalSkillsConfig(settings.vaultDir);
-  const installedExtensions = scanInstalledExtensions();
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
   const packs = buildPacks(
     skills,
     wsConfig.enabledSkills,
@@ -1013,6 +1075,10 @@ async function dispatchAppAction(dataDir, action, args = {}) {
     }
     case "app_set_global_skills": {
       const res = writeGlobalSkillsConfig(args.globalSkills, settings.vaultDir);
+      return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+    case "app_toggle_extension": {
+      const res = toggleInstalledExtension(args.pluginName, args.enabled);
       return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
     }
     case "app_install_skill": {
