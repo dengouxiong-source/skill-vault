@@ -533,6 +533,34 @@ export function scanInstalledExtensions(vaultSkillSet = new Set()) {
   return extensions;
 }
 
+// 已知强依赖 Antigravity 内置浏览器 / 本地专属 MCP 运行时的套装（禁止跨 AI 导出）
+const ANTIGRAVITY_ONLY_SOURCES = {
+  "antigravity-flow": "依赖 Antigravity 内置浏览器自动化操作 Google Flow",
+  earshot: "依赖本地 Earshot MCP 服务器生成与分析音频",
+  "chrome-devtools-plugin": "依赖本地 Chrome DevTools MCP 控制浏览器调试",
+  "skill-vault": "Skill 仓库自身管理插件",
+  "agy-fast": "Antigravity 专属批量工具加速扩展",
+  "chuanban-antigravity-themes": "Antigravity 专属界面主题插件",
+  "chuanban-token-analytics": "Antigravity 专属本地 Token 分析侧边栏",
+};
+
+export function checkCrossAiCompatibility(dirName, source, mdText) {
+  if (ANTIGRAVITY_ONLY_SOURCES[source]) {
+    return { exportable: false, reason: ANTIGRAVITY_ONLY_SOURCES[source] };
+  }
+  const text = String(mdText || "");
+  if (/customization:\/\/|sidecar:\/\//i.test(text)) {
+    return { exportable: false, reason: "依赖 Antigravity 专属界面协议（customization:// / sidecar://）" };
+  }
+  if (/browser_subagent|browser_sandbox|invoke_subagent/i.test(text)) {
+    return { exportable: false, reason: "依赖 Antigravity 内置子代理或浏览器沙箱" };
+  }
+  if (/mcp_[a-z0-9_-]+|call_mcp_tool/i.test(text)) {
+    return { exportable: false, reason: "依赖本地专属 MCP 工具调用" };
+  }
+  return { exportable: true, reason: "" };
+}
+
 export function scanVaultSkills(vaultDir) {
   const target = normalizeFsPath(vaultDir);
   if (!fs.existsSync(target)) return [];
@@ -562,6 +590,8 @@ export function scanVaultSkills(vaultDir) {
     const regInfo = registry.skills[entry.name] || {};
     const desc = meta.description || "";
     const estTokens = estimateTokens(`${meta.name}: ${desc}`) + 18;
+    const source = regInfo.source || "manual";
+    const compat = checkCrossAiCompatibility(entry.name, source, mdText);
 
     items.push({
       dirName: entry.name,
@@ -569,13 +599,15 @@ export function scanVaultSkills(vaultDir) {
       description: desc,
       descChars: desc.length,
       estTokens,
-      source: regInfo.source || "manual",
+      source,
       installType: regInfo.installType || "local",
       originUrl: regInfo.originUrl || regInfo.originPath || "",
       installedAt: regInfo.installedAt || "",
       fileCount: countFilesShallow(skillDir, 200),
       skillDir,
       skillMdPath: skillMd,
+      exportable: compat.exportable,
+      exportBlockReason: compat.reason,
     });
   }
 
@@ -620,6 +652,12 @@ export function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, 
     const globalState =
       globalEnabledCount === 0 ? "none" : globalEnabledCount === packSkills.length ? "all" : "partial";
 
+    const exportableSkills = packSkills.filter((s) => s.exportable);
+    const exportableCount = exportableSkills.length;
+    const blockedSkill = packSkills.find((s) => !s.exportable);
+    const exportBlockReason =
+      ANTIGRAVITY_ONLY_SOURCES[sourceId] || blockedSkill?.exportBlockReason || "";
+
     packs.push({
       id: sourceId,
       title,
@@ -632,6 +670,9 @@ export function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, 
       globalEnabledCount,
       wsState,
       globalState,
+      exportableCount,
+      exportable: exportableCount > 0,
+      exportBlockReason,
       skills: packSkills,
     });
   }
@@ -1073,10 +1114,15 @@ export function buildCrossAiPrompt({ skillNames, targetPlatform, vaultDir }) {
   const targetVault = normalizeFsPath(vaultDir);
   const allSkills = scanVaultSkills(targetVault);
   const wanted = new Set(skillNames || []);
-  const selected = allSkills.filter((s) => wanted.has(s.dirName));
+  const matched = allSkills.filter((s) => wanted.has(s.dirName));
+  const selected = matched.filter((s) => s.exportable);
+  const skipped = matched.filter((s) => !s.exportable).map((s) => s.dirName);
 
   if (selected.length === 0) {
-    throw new Error("请至少选择 1 个 Skill 再导出");
+    if (skipped.length > 0) {
+      throw new Error(`所选技能均依赖 Antigravity 专属运行时/MCP，不支持跨 AI 导出（已拦截：${skipped.join(", ")}）`);
+    }
+    throw new Error("请至少选择 1 个可导出的通用 Skill");
   }
 
   const headers = {
@@ -1121,6 +1167,8 @@ export function buildCrossAiPrompt({ skillNames, targetPlatform, vaultDir }) {
   return {
     markdown,
     skillCount: selected.length,
+    skippedCount: skipped.length,
+    skippedSkills: skipped,
     charCount: markdown.length,
     estTokens: estimateTokens(markdown),
   };

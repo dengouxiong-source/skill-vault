@@ -37121,6 +37121,31 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
   extensions.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.title.localeCompare(b.title, "zh-CN"));
   return extensions;
 }
+var ANTIGRAVITY_ONLY_SOURCES = {
+  "antigravity-flow": "\u4F9D\u8D56 Antigravity \u5185\u7F6E\u6D4F\u89C8\u5668\u81EA\u52A8\u5316\u64CD\u4F5C Google Flow",
+  earshot: "\u4F9D\u8D56\u672C\u5730 Earshot MCP \u670D\u52A1\u5668\u751F\u6210\u4E0E\u5206\u6790\u97F3\u9891",
+  "chrome-devtools-plugin": "\u4F9D\u8D56\u672C\u5730 Chrome DevTools MCP \u63A7\u5236\u6D4F\u89C8\u5668\u8C03\u8BD5",
+  "skill-vault": "Skill \u4ED3\u5E93\u81EA\u8EAB\u7BA1\u7406\u63D2\u4EF6",
+  "agy-fast": "Antigravity \u4E13\u5C5E\u6279\u91CF\u5DE5\u5177\u52A0\u901F\u6269\u5C55",
+  "chuanban-antigravity-themes": "Antigravity \u4E13\u5C5E\u754C\u9762\u4E3B\u9898\u63D2\u4EF6",
+  "chuanban-token-analytics": "Antigravity \u4E13\u5C5E\u672C\u5730 Token \u5206\u6790\u4FA7\u8FB9\u680F"
+};
+function checkCrossAiCompatibility(dirName, source, mdText) {
+  if (ANTIGRAVITY_ONLY_SOURCES[source]) {
+    return { exportable: false, reason: ANTIGRAVITY_ONLY_SOURCES[source] };
+  }
+  const text = String(mdText || "");
+  if (/customization:\/\/|sidecar:\/\//i.test(text)) {
+    return { exportable: false, reason: "\u4F9D\u8D56 Antigravity \u4E13\u5C5E\u754C\u9762\u534F\u8BAE\uFF08customization:// / sidecar://\uFF09" };
+  }
+  if (/browser_subagent|browser_sandbox|invoke_subagent/i.test(text)) {
+    return { exportable: false, reason: "\u4F9D\u8D56 Antigravity \u5185\u7F6E\u5B50\u4EE3\u7406\u6216\u6D4F\u89C8\u5668\u6C99\u7BB1" };
+  }
+  if (/mcp_[a-z0-9_-]+|call_mcp_tool/i.test(text)) {
+    return { exportable: false, reason: "\u4F9D\u8D56\u672C\u5730\u4E13\u5C5E MCP \u5DE5\u5177\u8C03\u7528" };
+  }
+  return { exportable: true, reason: "" };
+}
 function scanVaultSkills(vaultDir) {
   const target = normalizeFsPath(vaultDir);
   if (!fs.existsSync(target)) return [];
@@ -37146,19 +37171,23 @@ function scanVaultSkills(vaultDir) {
     const regInfo = registry2.skills[entry.name] || {};
     const desc = meta3.description || "";
     const estTokens = estimateTokens(`${meta3.name}: ${desc}`) + 18;
+    const source = regInfo.source || "manual";
+    const compat = checkCrossAiCompatibility(entry.name, source, mdText);
     items.push({
       dirName: entry.name,
       name: meta3.name || entry.name,
       description: desc,
       descChars: desc.length,
       estTokens,
-      source: regInfo.source || "manual",
+      source,
       installType: regInfo.installType || "local",
       originUrl: regInfo.originUrl || regInfo.originPath || "",
       installedAt: regInfo.installedAt || "",
       fileCount: countFilesShallow(skillDir, 200),
       skillDir,
-      skillMdPath: skillMd
+      skillMdPath: skillMd,
+      exportable: compat.exportable,
+      exportBlockReason: compat.reason
     });
   }
   items.sort((a, b) => a.dirName.localeCompare(b.dirName));
@@ -37189,6 +37218,10 @@ function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDi
     const globalEnabledCount = packSkills.filter((s) => glSet.has(s.dirName)).length;
     const wsState = wsEnabledCount === 0 ? "none" : wsEnabledCount === packSkills.length ? "all" : "partial";
     const globalState = globalEnabledCount === 0 ? "none" : globalEnabledCount === packSkills.length ? "all" : "partial";
+    const exportableSkills = packSkills.filter((s) => s.exportable);
+    const exportableCount = exportableSkills.length;
+    const blockedSkill = packSkills.find((s) => !s.exportable);
+    const exportBlockReason = ANTIGRAVITY_ONLY_SOURCES[sourceId] || blockedSkill?.exportBlockReason || "";
     packs.push({
       id: sourceId,
       title,
@@ -37201,6 +37234,9 @@ function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDi
       globalEnabledCount,
       wsState,
       globalState,
+      exportableCount,
+      exportable: exportableCount > 0,
+      exportBlockReason,
       skills: packSkills
     });
   }
@@ -37583,9 +37619,14 @@ function buildCrossAiPrompt({ skillNames, targetPlatform, vaultDir }) {
   const targetVault = normalizeFsPath(vaultDir);
   const allSkills = scanVaultSkills(targetVault);
   const wanted = new Set(skillNames || []);
-  const selected = allSkills.filter((s) => wanted.has(s.dirName));
+  const matched = allSkills.filter((s) => wanted.has(s.dirName));
+  const selected = matched.filter((s) => s.exportable);
+  const skipped = matched.filter((s) => !s.exportable).map((s) => s.dirName);
   if (selected.length === 0) {
-    throw new Error("\u8BF7\u81F3\u5C11\u9009\u62E9 1 \u4E2A Skill \u518D\u5BFC\u51FA");
+    if (skipped.length > 0) {
+      throw new Error(`\u6240\u9009\u6280\u80FD\u5747\u4F9D\u8D56 Antigravity \u4E13\u5C5E\u8FD0\u884C\u65F6/MCP\uFF0C\u4E0D\u652F\u6301\u8DE8 AI \u5BFC\u51FA\uFF08\u5DF2\u62E6\u622A\uFF1A${skipped.join(", ")}\uFF09`);
+    }
+    throw new Error("\u8BF7\u81F3\u5C11\u9009\u62E9 1 \u4E2A\u53EF\u5BFC\u51FA\u7684\u901A\u7528 Skill");
   }
   const headers = {
     deepseek: `# DeepSeek \u4E13\u5C5E\u6280\u80FD\u534F\u8BAE\u5305\uFF08\u5171 ${selected.length} \u9879\uFF09
@@ -37630,6 +37671,8 @@ function buildCrossAiPrompt({ skillNames, targetPlatform, vaultDir }) {
   return {
     markdown,
     skillCount: selected.length,
+    skippedCount: skipped.length,
+    skippedSkills: skipped,
     charCount: markdown.length,
     estTokens: estimateTokens(markdown)
   };
