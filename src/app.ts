@@ -25,6 +25,12 @@ interface PackItem {
   id: string;
   title: string;
   description: string;
+  originalTitle: string;
+  originalDisplayTitle: string;
+  originalDescription: string;
+  isRenamed: boolean;
+  hasInstalledPlugin: boolean;
+  installedPluginCliName: string;
   category: string;
   skillCount: number;
   isBundle: boolean;
@@ -65,6 +71,7 @@ interface ExtensionItem {
   cliName: string;
   title: string;
   description: string;
+  rawDescription?: string;
   kind: string;
   enabled: boolean;
   canToggle: boolean;
@@ -97,21 +104,43 @@ interface VaultState {
   installed?: string[];
 }
 
-type TabKey = "workspace" | "global" | "export" | "install";
+interface ExportZipResult {
+  zipPath: string;
+  zipFileName: string;
+  sizeBytes: number;
+  targetPlatform: string;
+  skillCount: number;
+  skippedCount?: number;
+}
+
+interface PendingDeleteModal {
+  kind: "pack" | "extension";
+  id: string;
+  title: string;
+  originalName: string;
+  skillCount: number;
+  hasInstalledPlugin: boolean;
+  alsoRemoveRelated: boolean;
+  countdown: number;
+}
+
+type TabKey = "global" | "workspace" | "export" | "install";
 type FilterMode = "all" | "enabled" | "disabled";
 type ViewMode = "packs" | "flat";
-type ExportPlatform = "deepseek" | "doubao" | "universal";
+type ExportPlatform = "deepseek" | "claude" | "chatgpt" | "other";
 
 const ICONS = {
-  workspace: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M9 13l2 2 4-4"/></svg>`,
-  global: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>`,
-  export: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`,
-  install: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`,
-  refresh: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
-  folder: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>`,
-  shieldWarn: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8.3-8 9-4.6-.7-8-4.2-8-9V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>`,
-  lock: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
-  search: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
+  global: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>`,
+  workspace: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M9 13l2 2 4-4"/></svg>`,
+  export: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`,
+  install: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`,
+  refresh: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
+  folder: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>`,
+  shieldWarn: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8.3-8 9-4.6-.7-8-4.2-8-9V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>`,
+  lock: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`,
+  zip: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l7 5z"/><path d="M14 3v5h7"/><path d="M10 12h4M10 16h4"/></svg>`,
 };
 
 const isStandaloneWeb =
@@ -119,10 +148,10 @@ const isStandaloneWeb =
   window.location.protocol.startsWith("http") &&
   window.self === window.top;
 
-const mcpApp = isStandaloneWeb ? null : new App({ name: "Skill 仓库", version: "2.2.0" }, {});
+const mcpApp = isStandaloneWeb ? null : new App({ name: "Skill 仓库", version: "2.3.0" }, {});
 
 let state: VaultState | null = null;
-let currentTab: TabKey = "workspace";
+let currentTab: TabKey = "global";
 let filterMode: FilterMode = "all";
 let viewMode: ViewMode = "packs";
 let searchQuery = "";
@@ -131,7 +160,6 @@ let expandedGlobalPacks = new Set<string>();
 let editingPackId = "";
 let editPackTitle = "";
 let editPackDesc = "";
-let confirmDeleteSkill = "";
 let showAddWorkspace = false;
 let showEditVaultDir = false;
 let showSavePreset = false;
@@ -140,6 +168,10 @@ let busyMessage = "";
 let toastText = "";
 let toastKind: "ok" | "err" | "info" = "info";
 let toastTimer: number | null = null;
+
+// 3 秒倒计时整包删除弹窗状态
+let deleteModal: PendingDeleteModal | null = null;
+let deleteTimer: number | null = null;
 
 // 表单状态
 let newWsPath = "";
@@ -154,12 +186,10 @@ let localInput = "";
 let localPackName = "";
 let localAutoEnableWs = true;
 
-// Skill 导出状态
+// Skill 导出状态（直接按可导出套装勾选，导出标准 Skill .zip 包）
 let exportPlatform: ExportPlatform = "deepseek";
-let exportSelectedSkills = new Set<string>();
-let exportPreviewText = "";
-let exportPreviewMeta = "";
-let exportInitialized = false;
+let exportSelectedPackIds = new Set<string>();
+let lastExportZip: ExportZipResult | null = null;
 
 function escapeHtml(s: string): string {
   return String(s ?? "")
@@ -168,6 +198,12 @@ function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function showToast(msg: string, kind: "ok" | "err" | "info" = "ok") {
@@ -186,7 +222,7 @@ function showToast(msg: string, kind: "ok" | "err" | "info" = "ok") {
       t.className = "toast hidden";
       t.textContent = "";
     }
-  }, 4200);
+  }, 4500);
 }
 
 function setBusy(msg: string) {
@@ -196,6 +232,51 @@ function setBusy(msg: string) {
     bar.className = msg ? "busy-bar" : "busy-bar hidden";
     bar.textContent = msg;
   }
+}
+
+function clearDeleteTimer() {
+  if (deleteTimer) {
+    window.clearInterval(deleteTimer);
+    deleteTimer = null;
+  }
+}
+
+function openDeleteModal(modal: Omit<PendingDeleteModal, "countdown">) {
+  clearDeleteTimer();
+  deleteModal = { ...modal, countdown: 3 };
+  render();
+  deleteTimer = window.setInterval(() => {
+    if (!deleteModal) {
+      clearDeleteTimer();
+      return;
+    }
+    if (deleteModal.countdown > 1) {
+      deleteModal.countdown -= 1;
+      updateDeleteModalButton();
+    } else {
+      deleteModal.countdown = 0;
+      clearDeleteTimer();
+      updateDeleteModalButton();
+    }
+  }, 1000);
+}
+
+function updateDeleteModalButton() {
+  const btn = document.getElementById("confirm-delete-modal-btn") as HTMLButtonElement | null;
+  if (!btn || !deleteModal) return;
+  if (deleteModal.countdown > 0) {
+    btn.disabled = true;
+    btn.textContent = `请等待 ${deleteModal.countdown} 秒后可删除...`;
+  } else {
+    btn.disabled = false;
+    btn.textContent = "确认彻底删除";
+  }
+}
+
+function closeDeleteModal() {
+  clearDeleteTimer();
+  deleteModal = null;
+  render();
 }
 
 async function callServer<T = VaultState>(
@@ -233,27 +314,14 @@ async function callServer<T = VaultState>(
   }
 }
 
-function getExportableSkillSet(st: VaultState): Set<string> {
-  return new Set(st.skills.filter((s) => s.exportable).map((s) => s.dirName));
-}
-
 function applyState(next: VaultState | null) {
   if (!next) return;
   state = next;
   editVaultInput = next.vaultDir;
-  const exportableSet = getExportableSkillSet(next);
-  if (!exportInitialized) {
-    exportInitialized = true;
-    const initSet = new Set(
-      [...(next.enabledSkills || []), ...(next.globalSkills || [])].filter((s) => exportableSet.has(s))
-    );
-    exportSelectedSkills = initSet;
-  } else {
-    // 始终保证不可导出的项不会被留在选中集合里
-    exportSelectedSkills = new Set(
-      Array.from(exportSelectedSkills).filter((s) => exportableSet.has(s))
-    );
-  }
+  const exportablePackIds = new Set(next.packs.filter((p) => p.exportable).map((p) => p.id));
+  exportSelectedPackIds = new Set(
+    Array.from(exportSelectedPackIds).filter((id) => exportablePackIds.has(id))
+  );
   render();
 }
 
@@ -291,7 +359,7 @@ async function saveGlobalSkills(nextGlobal: string[], feedback?: string) {
   });
   if (next) {
     applyState(next);
-    showToast(feedback || `已保存全局常驻：共 ${next.globalSkills.length} 个技能（所有工作区自动生效）`, "ok");
+    showToast(feedback || `已保存全局常驻：共 ${next.globalSkills.length} 个技能`, "ok");
   }
 }
 
@@ -345,27 +413,6 @@ function toggleSingleSkillGlobal(dirName: string) {
   void saveGlobalSkills(Array.from(set), on ? `已将 ${dirName} 设为全局常驻` : `已取消 ${dirName} 全局常驻`);
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-}
-
 function filterPacks(packs: PackItem[], scope: "workspace" | "global"): PackItem[] {
   const q = searchQuery.trim().toLowerCase();
   return packs.filter((p) => {
@@ -375,6 +422,7 @@ function filterPacks(packs: PackItem[], scope: "workspace" | "global"): PackItem
     if (!q) return true;
     if (
       p.title.toLowerCase().includes(q) ||
+      p.originalDisplayTitle.toLowerCase().includes(q) ||
       p.id.toLowerCase().includes(q) ||
       p.description.toLowerCase().includes(q) ||
       p.category.toLowerCase().includes(q)
@@ -406,13 +454,32 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
       ? `<span class="badge warn">已开 ${enabledCount}/${pack.skillCount}</span>`
       : `<span class="badge">未开启</span>`;
 
+  const originMetaHtml = isExpanded
+    ? `<div class="origin-meta-box">
+        <div class="origin-row">
+          <span class="origin-label">原始插件 / 套装名称：</span>
+          <span class="origin-val">${escapeHtml(pack.originalDisplayTitle)}</span>
+          <code class="origin-id">${escapeHtml(pack.id)}</code>
+          ${pack.isRenamed ? `<span class="badge info">已自定义改名</span>` : ""}
+        </div>
+        ${
+          pack.originalDescription
+            ? `<div class="origin-row origin-desc-row">
+                <span class="origin-label">原始介绍：</span>
+                <span class="origin-desc">${escapeHtml(pack.originalDescription)}</span>
+              </div>`
+            : ""
+        }
+      </div>`
+    : "";
+
   const subSkillsHtml = isExpanded
     ? `<div class="sub-list">
+        ${originMetaHtml}
         ${pack.skills
           .map((s) => {
             const on = enabledSet.has(s.dirName);
             const isGl = globalSet.has(s.dirName);
-            const confirming = confirmDeleteSkill === s.dirName;
             return `
             <div class="sub-item ${on ? "on" : ""}">
               <label class="switch switch-sm">
@@ -429,14 +496,6 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
                   ${!s.exportable ? `<span class="badge warn" title="${escapeHtml(s.exportBlockReason)}">仅 Antigravity</span>` : ""}
                 </div>
                 <div class="sub-desc">${escapeHtml(s.description || "（无简介）")}</div>
-              </div>
-              <div class="sub-ops">
-                ${
-                  confirming
-                    ? `<button class="btn btn-danger btn-xs" data-action="confirm-delete-skill" data-skill="${escapeHtml(s.dirName)}">确认删</button>
-                       <button class="btn btn-xs" data-action="cancel-delete-skill">取消</button>`
-                    : `<button class="btn btn-ghost-danger btn-xs" data-action="ask-delete-skill" data-skill="${escapeHtml(s.dirName)}">删除</button>`
-                }
               </div>
             </div>`;
           })
@@ -469,19 +528,12 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
         </div>
 
         <div class="pack-right">
-          ${
-            isWs
-              ? `<button class="btn btn-sm ${pack.globalState === "all" ? "btn-active" : ""}"
-                  data-action="toggle-pack-global"
-                  data-pack="${escapeHtml(pack.id)}"
-                  title="设为全局常驻（每个工作区自动带上）">
-                  ${pack.globalState === "all" ? "已全局" : "设为全局"}
-                </button>`
-              : ""
-          }
           <button class="btn btn-sm" data-action="start-rename-pack" data-pack="${escapeHtml(pack.id)}" title="自定义中文名称与备注">改名</button>
           <button class="btn btn-sm" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
             ${isExpanded ? "收起 ▴" : `展开 (${pack.skillCount}) ▾`}
+          </button>
+          <button class="btn btn-ghost-danger btn-sm btn-icon-text" data-action="ask-delete-pack" data-pack="${escapeHtml(pack.id)}" title="整包删除该套装（含 3 秒确认）">
+            ${ICONS.trash}<span>删除</span>
           </button>
         </div>
       </div>
@@ -499,6 +551,119 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
 
       ${subSkillsHtml}
     </div>
+  `;
+}
+
+function renderExtensionCard(ext: ExtensionItem): string {
+  const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault";
+  return `
+    <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
+      <div class="ext-row">
+        <label class="switch" title="${
+          ext.canToggle
+            ? ext.enabled
+              ? "点击关闭该扩展"
+              : "点击开启该扩展"
+            : "当前环境不支持一键切换"
+        }">
+          <input type="checkbox"
+            data-action="toggle-extension"
+            data-ext="${escapeHtml(ext.cliName || ext.name)}"
+            data-title="${escapeHtml(ext.title)}"
+            ${ext.enabled ? "checked" : ""}
+            ${ext.canToggle ? "" : "disabled"} />
+          <span class="slider"></span>
+        </label>
+        <div class="ext-main">
+          <div class="ext-head">
+            <span class="ext-title">${escapeHtml(ext.title)}</span>
+            <span class="badge cat">${escapeHtml(ext.kind)}</span>
+            <span class="badge ${ext.enabled ? "ok" : ""}">${ext.enabled ? "已开启" : "已关闭"}</span>
+            ${ext.hasMcp ? `<span class="badge info">含 MCP 工具</span>` : ""}
+            ${ext.allSkillsInVault ? `<span class="badge">技能已入库</span>` : ""}
+          </div>
+          <div class="ext-desc">${escapeHtml(ext.description || ext.dirName)}</div>
+          <div class="ext-actions">
+            ${
+              canSync
+                ? `<button class="btn btn-sm" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}">重新同步整包进仓库（${ext.skillCount} 技能）</button>`
+                : ""
+            }
+            ${
+              ext.dirName !== "skill-vault"
+                ? `<button class="btn btn-ghost-danger btn-sm btn-icon-text" data-action="ask-delete-ext" data-ext="${escapeHtml(ext.cliName || ext.name)}" data-title="${escapeHtml(ext.title)}" data-skills="${ext.skillCount}">
+                    ${ICONS.trash}<span>卸载整个插件</span>
+                  </button>`
+                : ""
+            }
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderGlobalTab(): string {
+  if (!state) return "";
+  const glSet = new Set(state.globalSkills);
+  const glTok = state.skills
+    .filter((s) => glSet.has(s.dirName))
+    .reduce((acc, s) => acc + s.estTokens, 0);
+
+  const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
+  const systemExts = allExts.filter((e) => !e.isPureSkillRedundant);
+  const archivedExts = allExts.filter((e) => e.isPureSkillRedundant);
+
+  return `
+    <div class="page-head">
+      <h2>全局常驻</h2>
+      <p class="page-sub">集中管理 Antigravity 主题、统计面板、MCP 扩展，以及所有工作区启动时自动开启的全局 Skill 套装。</p>
+    </div>
+
+    <section class="card-block">
+      <div class="section-head">
+        <div>
+          <h3>系统扩展与主题（一键全局开关）</h3>
+          <p class="muted desc-p">管理界面主题、Token 分析面板、AGY-Fast 加速及带 MCP 工具的扩展；支持一键开关与整插件卸载。</p>
+        </div>
+      </div>
+      <div class="ext-list">
+        ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到系统级扩展或主题插件</div>`}
+      </div>
+      ${
+        archivedExts.length > 0
+          ? `<div class="archived-wrap">
+              <button class="btn btn-sm" data-action="toggle-archived-exts">
+                ${
+                  showArchivedExtensions
+                    ? `收起已入库的原技能插件 (${archivedExts.length}) ▴`
+                    : `已收编进仓库的原技能插件 (${archivedExts.length}，已自动去重折叠) ▾`
+                }
+              </button>
+              ${
+                showArchivedExtensions
+                  ? `<div class="ext-list archived-list">
+                      <div class="muted small-note">以下原插件的 Skill 已全部复制到统一仓库（见下方或「工作区套装」），平时保持关闭即可避免重复占用 Token：</div>
+                      ${archivedExts.map(renderExtensionCard).join("")}
+                    </div>`
+                  : ""
+              }
+            </div>`
+          : ""
+      }
+    </section>
+
+    <section class="card-block">
+      <div class="section-head">
+        <div>
+          <h3>全局常驻 Skill 套装（所有工作区自动带上）</h3>
+          <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。当前已设 <b>${state.globalSkills.length}</b> 项（约 +${glTok} tok/轮）。</p>
+        </div>
+        <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
+      </div>
+      <div class="pack-list">
+        ${state.packs.map((p) => renderPackCard(p, "global")).join("")}
+      </div>
+    </section>
   `;
 }
 
@@ -568,7 +733,7 @@ function renderWorkspaceTab(): string {
 
   return `
     <div class="page-head">
-      <h2>工作区套装配置</h2>
+      <h2>工作区套装</h2>
       <p class="page-sub">按项目独立启用或关闭技能套装，避免无关 Skill 在每轮对话白白消耗 Token。</p>
     </div>
 
@@ -644,7 +809,7 @@ function renderWorkspaceTab(): string {
     <section class="toolbar">
       <div class="search-box">
         <span class="search-ico">${ICONS.search}</span>
-        <input id="search-input" class="input search-input" placeholder="搜索套装中文名、技能名或用途..." value="${escapeHtml(searchQuery)}" />
+        <input id="search-input" class="input search-input" placeholder="搜索套装中文名、原插件名或用途..." value="${escapeHtml(searchQuery)}" />
       </div>
       <div class="filter-row">
         <div class="seg-group">
@@ -663,112 +828,6 @@ function renderWorkspaceTab(): string {
   `;
 }
 
-function renderExtensionCard(ext: ExtensionItem): string {
-  const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault";
-  return `
-    <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
-      <div class="ext-row">
-        <label class="switch" title="${
-          ext.canToggle
-            ? ext.enabled
-              ? "点击关闭该扩展"
-              : "点击开启该扩展"
-            : "当前环境不支持一键切换"
-        }">
-          <input type="checkbox"
-            data-action="toggle-extension"
-            data-ext="${escapeHtml(ext.cliName || ext.name)}"
-            data-title="${escapeHtml(ext.title)}"
-            ${ext.enabled ? "checked" : ""}
-            ${ext.canToggle ? "" : "disabled"} />
-          <span class="slider"></span>
-        </label>
-        <div class="ext-main">
-          <div class="ext-head">
-            <span class="ext-title">${escapeHtml(ext.title)}</span>
-            <span class="badge cat">${escapeHtml(ext.kind)}</span>
-            <span class="badge ${ext.enabled ? "ok" : ""}">${ext.enabled ? "已开启" : "已关闭"}</span>
-            ${ext.hasMcp ? `<span class="badge info">含 MCP 工具</span>` : ""}
-            ${ext.allSkillsInVault ? `<span class="badge">技能已入库</span>` : ""}
-          </div>
-          <div class="ext-desc">${escapeHtml(ext.description || ext.dirName)}</div>
-          ${
-            canSync
-              ? `<div class="ext-actions">
-                  <button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}">重新同步整包进仓库（${ext.skillCount} 技能）</button>
-                </div>`
-              : ""
-          }
-        </div>
-      </div>
-    </div>`;
-}
-
-function renderGlobalTab(): string {
-  if (!state) return "";
-  const glSet = new Set(state.globalSkills);
-  const glTok = state.skills
-    .filter((s) => glSet.has(s.dirName))
-    .reduce((acc, s) => acc + s.estTokens, 0);
-
-  const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
-  const systemExts = allExts.filter((e) => !e.isPureSkillRedundant);
-  const archivedExts = allExts.filter((e) => e.isPureSkillRedundant);
-
-  return `
-    <div class="page-head">
-      <h2>全局常驻 & 系统扩展</h2>
-      <p class="page-sub">统一开关 Antigravity 主题、监控面板、MCP 工具扩展，以及所有工作区自动携带的全局 Skill 套装。</p>
-    </div>
-
-    <section class="card-block">
-      <div class="section-head">
-        <div>
-          <h3>系统扩展与主题（一键全局开关）</h3>
-          <p class="muted desc-p">管理界面主题、Token 分析面板、AGY-Fast 加速及带 MCP 工具的扩展；拨动开关直接通过官方 CLI 实时生效。</p>
-        </div>
-      </div>
-      <div class="ext-list">
-        ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到系统级扩展或主题插件</div>`}
-      </div>
-      ${
-        archivedExts.length > 0
-          ? `<div class="archived-wrap">
-              <button class="btn btn-sm" data-action="toggle-archived-exts">
-                ${
-                  showArchivedExtensions
-                    ? `收起已入库的原技能插件 (${archivedExts.length}) ▴`
-                    : `已收编进仓库的原技能插件 (${archivedExts.length}，已自动去重折叠) ▾`
-                }
-              </button>
-              ${
-                showArchivedExtensions
-                  ? `<div class="ext-list archived-list">
-                      <div class="muted small-note">以下原插件的 Skill 已全部复制到统一仓库（见下方或「工作区套装」），平时保持关闭即可避免重复占用 Token：</div>
-                      ${archivedExts.map(renderExtensionCard).join("")}
-                    </div>`
-                  : ""
-              }
-            </div>`
-          : ""
-      }
-    </section>
-
-    <section class="card-block">
-      <div class="section-head">
-        <div>
-          <h3>全局常驻 Skill 套装（所有工作区自动带上）</h3>
-          <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。当前已设 <b>${state.globalSkills.length}</b> 项（约 +${glTok} tok/轮）。</p>
-        </div>
-        <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
-      </div>
-      <div class="pack-list">
-        ${state.packs.map((p) => renderPackCard(p, "global")).join("")}
-      </div>
-    </section>
-  `;
-}
-
 function renderExportTab(): string {
   if (!state) return "";
   const exportablePacks = state.packs.filter((p) => p.exportable);
@@ -776,21 +835,31 @@ function renderExportTab(): string {
   const systemOnlyExts = (state.installedExtensions || []).filter(
     (e) => e.dirName !== "skill-vault" && (e.skillCount === 0 || e.dirName.includes("theme") || e.hasSidecars)
   );
-  const selectedArr = Array.from(exportSelectedSkills);
-  const exportableSet = getExportableSkillSet(state);
-  const wsExportableCount = state.enabledSkills.filter((s) => exportableSet.has(s)).length;
-  const glExportableCount = state.globalSkills.filter((s) => exportableSet.has(s)).length;
 
-  const packToggleChips = exportablePacks
+  const selectedPacks = exportablePacks.filter((p) => exportSelectedPackIds.has(p.id));
+  const selectedSkillTotal = selectedPacks.reduce((sum, p) => sum + p.exportableCount, 0);
+
+  const packCardsHtml = exportablePacks
     .map((p) => {
-      const availSkills = p.skills.filter((s) => s.exportable);
-      const hit = availSkills.filter((s) => exportSelectedSkills.has(s.dirName)).length;
-      const cls = hit === availSkills.length ? "active" : hit > 0 ? "partial" : "";
+      const checked = exportSelectedPackIds.has(p.id);
       return `
-      <button class="export-pack-btn ${cls}" data-action="toggle-export-pack" data-pack="${escapeHtml(p.id)}">
-        <span class="ep-title">${escapeHtml(p.title)}</span>
-        <span class="ep-count">${hit} / ${availSkills.length}</span>
-      </button>`;
+      <div class="pack-card export-pack-card ${checked ? "state-all" : ""}" data-action="toggle-export-pack" data-pack="${escapeHtml(p.id)}">
+        <div class="pack-top">
+          <label class="switch" onclick="event.stopPropagation()">
+            <input type="checkbox" data-action="toggle-export-pack-check" data-pack="${escapeHtml(p.id)}" ${checked ? "checked" : ""} />
+            <span class="slider"></span>
+          </label>
+          <div class="pack-main">
+            <div class="pack-head">
+              <span class="pack-title">${escapeHtml(p.title)}</span>
+              <span class="badge cat">${escapeHtml(p.category)}</span>
+              <span class="badge bundle">含 ${p.exportableCount} 技能</span>
+              ${checked ? `<span class="badge ok">已选中打包</span>` : ""}
+            </div>
+            <div class="pack-desc">${escapeHtml(p.description)}</div>
+          </div>
+        </div>
+      </div>`;
     })
     .join("");
 
@@ -802,7 +871,7 @@ function renderExportTab(): string {
         <div class="blocked-main">
           <div class="blocked-head">
             <span class="blocked-title">${escapeHtml(p.title)}</span>
-            <span class="badge warn">已禁止导出</span>
+            <span class="badge warn">不可导出</span>
           </div>
           <div class="blocked-reason">${escapeHtml(p.exportBlockReason || "依赖 Antigravity 专属运行时")}</div>
         </div>
@@ -816,9 +885,9 @@ function renderExportTab(): string {
           <div class="blocked-head">
             <span class="blocked-title">${escapeHtml(e.title)}</span>
             <span class="badge">${escapeHtml(e.kind)}</span>
-            <span class="badge warn">已禁止导出</span>
+            <span class="badge warn">不可导出</span>
           </div>
-          <div class="blocked-reason">Antigravity 专属系统级扩展/主题插件，无法导出给外部 AI 软件运行</div>
+          <div class="blocked-reason">Antigravity 专属系统级扩展/主题插件，无法打包导出给外部 AI 软件运行</div>
         </div>
       </div>`
     ),
@@ -827,79 +896,69 @@ function renderExportTab(): string {
   return `
     <div class="page-head">
       <h2>Skill 导出</h2>
-      <p class="page-sub">将通用纯技能套装导出为结构化提示词、知识库文档或 IDE 规则，供 DeepSeek、豆包、ChatGPT、Cursor、Claude Code 使用。</p>
+      <p class="page-sub">直接勾选需要导出的通用 Skill 套装，打包为完整标准的 <code>.zip</code> Skill 压缩包（含完整目录结构、<code>SKILL.md</code> 与附属脚本资源）。</p>
     </div>
 
     <div class="notice-banner">
       <span class="notice-ico">${ICONS.shieldWarn}</span>
       <div class="notice-body">
-        <div class="notice-title">导出范围提醒：已自动排除 Antigravity 专属技能与插件</div>
-        <div class="notice-text">仅允许导出<strong>纯提示词 / 通用工作流类 Skill</strong>。强依赖 Antigravity 内置浏览器、本地 MCP 工具、主题或侧边栏的专属技能与扩展（共 <b>${blockedPacks.length + systemOnlyExts.length}</b> 项）已在下方自动隔离并禁止导出，避免在 DeepSeek、豆包等其他 AI 平台无法执行或报错。</div>
+        <div class="notice-title">导出范围提醒：已自动排除只能由 Antigravity 运行的技能与插件</div>
+        <div class="notice-text">本页仅列出可跨平台运行的通用 Skill 套装。依赖 Antigravity 内置浏览器、本地 MCP 工具、主题或侧边栏的专属项（共 <b>${blockedPacks.length + systemOnlyExts.length}</b> 项）已在下方自动隔离并禁止导出。</div>
       </div>
     </div>
 
     <section class="card-block">
-      <h3>选择可导出的通用 Skill 套装</h3>
-      <div class="export-bar">
-        <span class="muted">快速勾选：</span>
-        <button class="btn btn-sm" data-action="export-pick-ws">当前工作区可导出 (${wsExportableCount})</button>
-        <button class="btn btn-sm" data-action="export-pick-global">全局常驻可导出 (${glExportableCount})</button>
-        <button class="btn btn-sm" data-action="export-pick-clear">清空选择</button>
+      <h3>勾选要导出的 Skill 套装（共 ${exportablePacks.length} 个可导出）</h3>
+
+      <div class="pack-list">
+        ${packCardsHtml || `<div class="empty-box">暂无可跨平台导出的通用 Skill 套装</div>`}
       </div>
 
-      <div class="export-packs-grid">
-        ${packToggleChips || `<div class="empty-box">暂无可跨平台导出的通用技能</div>`}
-      </div>
+      <div class="export-footer-bar">
+        <div class="platform-row">
+          <span class="strong-label">目标 AI 平台：</span>
+          <div class="seg-group">
+            <button class="seg ${exportPlatform === "deepseek" ? "active" : ""}" data-action="set-export-platform" data-val="deepseek">DeepSeek</button>
+            <button class="seg ${exportPlatform === "claude" ? "active" : ""}" data-action="set-export-platform" data-val="claude">Claude</button>
+            <button class="seg ${exportPlatform === "chatgpt" ? "active" : ""}" data-action="set-export-platform" data-val="chatgpt">ChatGPT</button>
+            <button class="seg ${exportPlatform === "other" ? "active" : ""}" data-action="set-export-platform" data-val="other">其余大模型</button>
+          </div>
+        </div>
 
-      <div class="platform-row">
-        <span class="muted">目标 AI 平台模板：</span>
-        <div class="seg-group">
-          <button class="seg ${exportPlatform === "deepseek" ? "active" : ""}" data-action="set-export-platform" data-val="deepseek">DeepSeek</button>
-          <button class="seg ${exportPlatform === "doubao" ? "active" : ""}" data-action="set-export-platform" data-val="doubao">豆包</button>
-          <button class="seg ${exportPlatform === "universal" ? "active" : ""}" data-action="set-export-platform" data-val="universal">通用大模型</button>
+        <div class="export-actions">
+          <button class="btn btn-primary btn-lg btn-icon-text" data-action="export-skill-zip" ${selectedPacks.length === 0 ? "disabled" : ""}>
+            ${ICONS.zip}<span>一键打包导出 Skill（已选 ${selectedPacks.length} 套装 / ${selectedSkillTotal} 技能）</span>
+          </button>
         </div>
       </div>
 
-      <div class="export-actions">
-        <button class="btn btn-primary btn-md" data-action="export-copy-prompt" ${selectedArr.length === 0 ? "disabled" : ""}>
-          一键生成并复制提示词（已选 ${selectedArr.length} 项）
-        </button>
-        <button class="btn btn-md" data-action="export-save-file" ${selectedArr.length === 0 ? "disabled" : ""}>
-          导出为 .md 知识库文件
-        </button>
-      </div>
-
       ${
-        exportPreviewText
-          ? `<div class="preview-wrap">
-              <div class="preview-head">
-                <span class="muted">${escapeHtml(exportPreviewMeta)}</span>
-                <button class="btn btn-sm" data-action="copy-preview">再次复制</button>
+        lastExportZip
+          ? `<div class="export-result-box">
+              <div class="export-result-head">
+                <span class="badge ok">打包完成</span>
+                <span class="export-result-name">${escapeHtml(lastExportZip.zipFileName)}</span>
+                <span class="muted">（${escapeHtml(lastExportZip.targetPlatform)} · ${lastExportZip.skillCount} 个技能 · ${formatBytes(lastExportZip.sizeBytes)}）</span>
               </div>
-              <textarea class="preview-box" readonly>${escapeHtml(exportPreviewText)}</textarea>
+              <div class="export-result-path">保存路径：<code>${escapeHtml(lastExportZip.zipPath)}</code></div>
+              <div class="export-result-ops">
+                <button class="btn btn-sm" data-action="reveal-export-zip">打开所在文件夹定位</button>
+                ${
+                  isStandaloneWeb
+                    ? `<a class="btn btn-primary btn-sm" href="/api/download?file=${encodeURIComponent(lastExportZip.zipFileName)}" download>直接下载 .zip 包</a>`
+                    : ""
+                }
+              </div>
             </div>`
           : ""
       }
-    </section>
-
-    <section class="card-block">
-      <h3>同步到其他本地 AI 编程工具</h3>
-      <p class="muted desc-p">把上方选中的 ${selectedArr.length} 个通用 Skill 一键同步到当前工作区（<code>${escapeHtml(state.activeWorkspace || "未选择工作区")}</code>）：</p>
-      <div class="export-actions">
-        <button class="btn btn-md" data-action="sync-ide" data-ide="cursor" ${selectedArr.length === 0 || !state.activeWorkspace ? "disabled" : ""}>
-          同步到 Cursor（.cursor/rules/*.mdc）
-        </button>
-        <button class="btn btn-md" data-action="sync-ide" data-ide="claude" ${selectedArr.length === 0 || !state.activeWorkspace ? "disabled" : ""}>
-          同步到 Claude Code（.claude/skills/）
-        </button>
-      </div>
     </section>
 
     ${
       blockedItemsHtml
         ? `<section class="card-block blocked-section">
             <h3>已自动隔离：仅限 Antigravity 使用（不可导出）</h3>
-            <p class="muted desc-p">以下技能套件或系统扩展强依赖 Antigravity 本地环境，已禁止纳入跨平台导出列表：</p>
+            <p class="muted desc-p">以下技能套件或系统扩展强依赖 Antigravity 本地环境，已禁止导出：</p>
             <div class="blocked-list">${blockedItemsHtml}</div>
           </section>`
         : ""
@@ -968,6 +1027,51 @@ function renderInstallTab(): string {
   `;
 }
 
+function renderDeleteModal(): string {
+  if (!deleteModal) return "";
+  const isPack = deleteModal.kind === "pack";
+  return `
+    <div class="modal-backdrop">
+      <div class="modal-box">
+        <div class="modal-title">确认整包彻底删除？</div>
+        <div class="modal-body">
+          <p>你即将删除 <strong>${escapeHtml(deleteModal.title)}</strong>（原始标识：<code>${escapeHtml(deleteModal.originalName)}</code>）。</p>
+          ${
+            isPack
+              ? `<p class="muted">将从统一仓库彻底删除该套装包含的全部 <b>${deleteModal.skillCount}</b> 个 Skill，并同步清理所有工作区与全局常驻引用。</p>`
+              : `<p class="muted">将直接从 Antigravity 卸载该完整扩展插件。</p>`
+          }
+          ${
+            isPack && deleteModal.hasInstalledPlugin
+              ? `<label class="check-row modal-check">
+                  <input id="modal-also-related" type="checkbox" ${deleteModal.alsoRemoveRelated ? "checked" : ""} />
+                  <span>同时卸载对应的 Antigravity 原扩展插件（整个插件彻底删除）</span>
+                </label>`
+              : !isPack && deleteModal.skillCount > 0
+              ? `<label class="check-row modal-check">
+                  <input id="modal-also-related" type="checkbox" ${deleteModal.alsoRemoveRelated ? "checked" : ""} />
+                  <span>同时删除统一仓库（H:\\skill）里对应的全部 ${deleteModal.skillCount} 个 Skill</span>
+                </label>`
+              : ""
+          }
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-md" data-action="cancel-delete-modal">取消</button>
+          <button id="confirm-delete-modal-btn" class="btn btn-danger btn-md" data-action="execute-delete-modal" ${
+            deleteModal.countdown > 0 ? "disabled" : ""
+          }>
+            ${
+              deleteModal.countdown > 0
+                ? `请等待 ${deleteModal.countdown} 秒后可删除...`
+                : "确认彻底删除"
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
   const root = document.getElementById("app");
   if (!root) return;
@@ -991,15 +1095,15 @@ function render() {
         </div>
 
         <nav class="sb-nav">
+          <button class="nav-item ${currentTab === "global" ? "active" : ""}" data-action="switch-tab" data-tab="global">
+            <span class="nav-ico">${ICONS.global}</span>
+            <span class="nav-label">全局常驻</span>
+            <span class="nav-count">${state.globalSkills.length}</span>
+          </button>
           <button class="nav-item ${currentTab === "workspace" ? "active" : ""}" data-action="switch-tab" data-tab="workspace">
             <span class="nav-ico">${ICONS.workspace}</span>
             <span class="nav-label">工作区套装</span>
             <span class="nav-count">${state.enabledSkills.length}</span>
-          </button>
-          <button class="nav-item ${currentTab === "global" ? "active" : ""}" data-action="switch-tab" data-tab="global">
-            <span class="nav-ico">${ICONS.global}</span>
-            <span class="nav-label">全局常驻 & 扩展</span>
-            <span class="nav-count">${state.globalSkills.length}</span>
           </button>
           <button class="nav-item ${currentTab === "export" ? "active" : ""}" data-action="switch-tab" data-tab="export">
             <span class="nav-ico">${ICONS.export}</span>
@@ -1042,10 +1146,10 @@ function render() {
 
         <main class="main-body">
           ${
-            currentTab === "workspace"
-              ? renderWorkspaceTab()
-              : currentTab === "global"
+            currentTab === "global"
               ? renderGlobalTab()
+              : currentTab === "workspace"
+              ? renderWorkspaceTab()
               : currentTab === "export"
               ? renderExportTab()
               : renderInstallTab()
@@ -1054,6 +1158,7 @@ function render() {
       </div>
     </div>
 
+    ${renderDeleteModal()}
     <div id="toast" class="toast ${toastText ? toastKind : "hidden"}">${escapeHtml(toastText)}</div>
   `;
 
@@ -1107,6 +1212,9 @@ function bindEvents() {
   bindCheck("gh-auto-ws", (v) => (ghAutoEnableWs = v));
   bindCheck("gh-auto-global", (v) => (ghAutoEnableGlobal = v));
   bindCheck("local-auto-ws", (v) => (localAutoEnableWs = v));
+  bindCheck("modal-also-related", (v) => {
+    if (deleteModal) deleteModal.alsoRemoveRelated = v;
+  });
 
   root.querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-action]').forEach((el) => {
     el.onchange = () => {
@@ -1122,6 +1230,10 @@ function bindEvents() {
         toggleSingleSkillWorkspace(el.dataset.skill);
       } else if (action === "toggle-skill-global" && el.dataset.skill) {
         toggleSingleSkillGlobal(el.dataset.skill);
+      } else if (action === "toggle-export-pack-check" && el.dataset.pack) {
+        if (el.checked) exportSelectedPackIds.add(el.dataset.pack);
+        else exportSelectedPackIds.delete(el.dataset.pack);
+        render();
       } else if (action === "toggle-extension" && el.dataset.ext) {
         const pluginName = el.dataset.ext;
         const title = el.dataset.title || pluginName;
@@ -1136,7 +1248,7 @@ function bindEvents() {
           setBusy("");
           if (next) {
             applyState(next);
-            showToast(`已${targetEnabled ? "开启" : "关闭"}扩展「${title}」（已同步到 Antigravity）`, "ok");
+            showToast(`已${targetEnabled ? "开启" : "关闭"}扩展「${title}」`, "ok");
           } else {
             render();
           }
@@ -1156,7 +1268,7 @@ function bindEvents() {
           showToast("已刷新仓库与工作区状态", "info");
           break;
         case "switch-tab":
-          currentTab = (el.dataset.tab as TabKey) || "workspace";
+          currentTab = (el.dataset.tab as TabKey) || "global";
           render();
           break;
         case "set-filter":
@@ -1179,11 +1291,6 @@ function bindEvents() {
           if (expandedGlobalPacks.has(id)) expandedGlobalPacks.delete(id);
           else expandedGlobalPacks.add(id);
           render();
-          break;
-        }
-        case "toggle-pack-global": {
-          const pack = state!.packs.find((p) => p.id === el.dataset.pack);
-          if (pack) togglePackGlobal(pack);
           break;
         }
         case "start-rename-pack": {
@@ -1210,30 +1317,65 @@ function bindEvents() {
           editingPackId = "";
           if (next) {
             applyState(next);
-            showToast("套装中文名称已保存", "ok");
+            showToast("套装中文名称已保存（展开可随时查看原始插件名与介绍）", "ok");
           }
           break;
         }
-        case "ask-delete-skill":
-          confirmDeleteSkill = el.dataset.skill || "";
-          render();
-          break;
-        case "cancel-delete-skill":
-          confirmDeleteSkill = "";
-          render();
-          break;
-        case "confirm-delete-skill": {
-          const s = el.dataset.skill || "";
-          setBusy(`正在移除 ${s}...`);
-          const next = await callServer<VaultState>("app_remove_skill", {
-            skillName: s,
-            workspacePath: state!.activeWorkspace || undefined,
+        case "ask-delete-pack": {
+          const pack = state!.packs.find((p) => p.id === el.dataset.pack);
+          if (!pack) return;
+          openDeleteModal({
+            kind: "pack",
+            id: pack.id,
+            title: pack.title,
+            originalName: pack.originalDisplayTitle,
+            skillCount: pack.skillCount,
+            hasInstalledPlugin: pack.hasInstalledPlugin,
+            alsoRemoveRelated: pack.hasInstalledPlugin,
           });
+          break;
+        }
+        case "ask-delete-ext": {
+          const extId = el.dataset.ext || "";
+          const extTitle = el.dataset.title || extId;
+          const sCount = Number(el.dataset.skills || "0");
+          openDeleteModal({
+            kind: "extension",
+            id: extId,
+            title: extTitle,
+            originalName: extId,
+            skillCount: sCount,
+            hasInstalledPlugin: true,
+            alsoRemoveRelated: sCount > 0,
+          });
+          break;
+        }
+        case "cancel-delete-modal":
+          closeDeleteModal();
+          break;
+        case "execute-delete-modal": {
+          if (!deleteModal || deleteModal.countdown > 0) return;
+          const target = { ...deleteModal };
+          closeDeleteModal();
+          setBusy(`正在彻底删除「${target.title}」...`);
+          let next: VaultState | null = null;
+          if (target.kind === "pack") {
+            next = await callServer<VaultState>("app_remove_pack", {
+              packId: target.id,
+              uninstallPlugin: target.alsoRemoveRelated,
+              workspacePath: state!.activeWorkspace || undefined,
+            });
+          } else {
+            next = await callServer<VaultState>("app_uninstall_extension", {
+              pluginName: target.id,
+              alsoRemoveVaultPack: target.alsoRemoveRelated,
+              workspacePath: state!.activeWorkspace || undefined,
+            });
+          }
           setBusy("");
-          confirmDeleteSkill = "";
           if (next) {
             applyState(next);
-            showToast(`已从统一仓库移除 ${s}`, "ok");
+            showToast(`已彻底删除「${target.title}」`, "ok");
           }
           break;
         }
@@ -1355,31 +1497,11 @@ function bindEvents() {
           }
           break;
         }
-        case "export-pick-ws": {
-          const expSet = getExportableSkillSet(state!);
-          exportSelectedSkills = new Set(state!.enabledSkills.filter((s) => expSet.has(s)));
-          render();
-          break;
-        }
-        case "export-pick-global": {
-          const expSet = getExportableSkillSet(state!);
-          exportSelectedSkills = new Set(state!.globalSkills.filter((s) => expSet.has(s)));
-          render();
-          break;
-        }
-        case "export-pick-clear":
-          exportSelectedSkills = new Set();
-          render();
-          break;
         case "toggle-export-pack": {
-          const pack = state!.packs.find((p) => p.id === el.dataset.pack);
-          if (!pack || !pack.exportable) return;
-          const avail = pack.skills.filter((s) => s.exportable);
-          const allOn = avail.every((s) => exportSelectedSkills.has(s.dirName));
-          for (const s of avail) {
-            if (allOn) exportSelectedSkills.delete(s.dirName);
-            else exportSelectedSkills.add(s.dirName);
-          }
+          const packId = el.dataset.pack || "";
+          if (!packId) return;
+          if (exportSelectedPackIds.has(packId)) exportSelectedPackIds.delete(packId);
+          else exportSelectedPackIds.add(packId);
           render();
           break;
         }
@@ -1387,71 +1509,24 @@ function bindEvents() {
           exportPlatform = (el.dataset.val as ExportPlatform) || "deepseek";
           render();
           break;
-        case "export-copy-prompt": {
-          setBusy("正在合并生成跨平台提示词包...");
-          const res = await callServer<{
-            markdown: string;
-            skillCount: number;
-            skippedCount?: number;
-            charCount: number;
-            estTokens: number;
-          }>("app_export_cross_ai", {
-            mode: "prompt",
-            skillNames: Array.from(exportSelectedSkills),
+        case "export-skill-zip": {
+          if (exportSelectedPackIds.size === 0) return;
+          setBusy("正在打包标准 Skill 压缩包（.zip）...");
+          const res = await callServer<ExportZipResult>("app_export_skill_zip", {
+            packIds: Array.from(exportSelectedPackIds),
             targetPlatform: exportPlatform,
           });
           setBusy("");
-          if (res) {
-            exportPreviewText = res.markdown;
-            exportPreviewMeta = `已合并 ${res.skillCount} 个通用技能 · 共 ${res.charCount} 字 · 约 ${res.estTokens} Tokens`;
-            const copied = await copyText(res.markdown);
+          if (res?.zipPath) {
+            lastExportZip = res;
             render();
-            showToast(
-              copied
-                ? "已复制到剪贴板！可直接粘贴到 DeepSeek / 豆包使用"
-                : "已生成提示词，请在下方预览框全选复制",
-              "ok"
-            );
+            showToast(`Skill 打包成功：${res.zipFileName}（共 ${res.skillCount} 个技能）`, "ok");
           }
           break;
         }
-        case "copy-preview": {
-          const ok = await copyText(exportPreviewText);
-          showToast(ok ? "已再次复制到剪贴板" : "复制失败，请手动全选复制", ok ? "ok" : "err");
-          break;
-        }
-        case "export-save-file": {
-          setBusy("正在导出 .md 知识库文件...");
-          const res = await callServer<{ filePath: string; skillCount: number }>(
-            "app_export_cross_ai",
-            {
-              mode: "file",
-              skillNames: Array.from(exportSelectedSkills),
-              targetPlatform: exportPlatform,
-            }
-          );
-          setBusy("");
-          if (res?.filePath) {
-            showToast(`已导出：${res.filePath}（可直接拖进 DeepSeek / 豆包附件）`, "ok");
-          }
-          break;
-        }
-        case "sync-ide": {
-          const ide = el.dataset.ide as "cursor" | "claude";
-          setBusy(`正在同步到 ${ide === "cursor" ? "Cursor" : "Claude Code"}...`);
-          const res = await callServer<{ targetDir: string; count: number }>(
-            "app_export_cross_ai",
-            {
-              mode: "ide",
-              targetIde: ide,
-              workspacePath: state!.activeWorkspace,
-              skillNames: Array.from(exportSelectedSkills),
-            }
-          );
-          setBusy("");
-          if (res) {
-            showToast(`已同步 ${res.count} 个通用技能到 ${res.targetDir}`, "ok");
-          }
+        case "reveal-export-zip": {
+          if (!lastExportZip?.zipPath) return;
+          await callServer("app_reveal_path", { targetPath: lastExportZip.zipPath });
           break;
         }
         case "fill-gh":

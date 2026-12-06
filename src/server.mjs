@@ -141,6 +141,39 @@ regAppOnly(
   z.object({ skillName: z.string(), workspacePath: z.string().optional() })
 );
 regAppOnly(
+  "app_remove_pack",
+  "整包删除套装并可选卸载原扩展",
+  z.object({
+    packId: z.string(),
+    uninstallPlugin: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_uninstall_extension",
+  "卸载已安装的 Antigravity 系统扩展/主题",
+  z.object({
+    pluginName: z.string(),
+    alsoRemoveVaultPack: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_export_skill_zip",
+  "打包导出标准 Skill 压缩包 (.zip)",
+  z.object({
+    packIds: z.array(z.string()).optional(),
+    skillNames: z.array(z.string()).optional(),
+    targetPlatform: z.enum(["deepseek", "claude", "chatgpt", "other"]).optional(),
+    outputDir: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_reveal_path",
+  "在系统文件资源管理器中打开并定位导出文件",
+  z.object({ targetPath: z.string() })
+);
+regAppOnly(
   "app_import_existing",
   "从本机已有插件导入 Skill",
   z.object({

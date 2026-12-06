@@ -1,7 +1,7 @@
 {
   "name": "skill-vault",
   "displayName": "Skill 仓库",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "全中文跨平台 Skill 仓库管理器：所有 Skill 统一存放、多技能插件整包一键开关、支持全局常驻与按工作区挂载，并可一键导出给 DeepSeek / 豆包 / Cursor / Claude Code 使用。",
   "logo": "assets/logo.svg",
   "repository": "https://github.com/dengouxiong-source/skill-vault",

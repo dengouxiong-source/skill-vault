@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { resolveDataDir } from "./vault-core.mjs";
+import { resolveDataDir, loadSettings } from "./vault-core.mjs";
 import { dispatchAppAction } from "./actions.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,6 +77,23 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ ok: false, error: err?.message || "执行失败" }));
     }
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/download") {
+    const fileName = path.basename(url.searchParams.get("file") || "");
+    const settings = loadSettings(DATA_DIR);
+    const full = path.join(settings.vaultDir, "_exports", fileName);
+    if (!fileName.endsWith(".zip") || !fs.existsSync(full)) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("文件不存在");
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    });
+    fs.createReadStream(full).pipe(res);
     return;
   }
 

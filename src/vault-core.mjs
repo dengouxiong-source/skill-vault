@@ -514,6 +514,7 @@ export function scanInstalledExtensions(vaultSkillSet = new Set()) {
       cliName: cliInfo?.name || manifest.name || dirName,
       title: builtin.title || manifest.displayName || manifest.name || dirName,
       description: builtin.description || manifest.description || "",
+      rawDescription: manifest.description || "",
       kind,
       enabled,
       canToggle: Boolean(agyBin) && dirName !== "skill-vault",
@@ -643,6 +644,15 @@ export function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, 
       ext?.description ||
       (packSkills.length === 1 ? packSkills[0].description : `包含 ${packSkills.length} 个 Skill 的技能套件`);
 
+    const originalTitle = ext?.name || ext?.title || sourceId;
+    const originalDisplayTitle = ext?.title || builtin.title || sourceId;
+    const originalDescription =
+      ext?.rawDescription ||
+      ext?.description ||
+      builtin.description ||
+      (packSkills.length === 1 ? packSkills[0].description : "");
+    const isRenamed = Boolean(alias.title && alias.title.trim() && alias.title.trim() !== originalDisplayTitle);
+
     const totalEstTokens = packSkills.reduce((sum, s) => sum + s.estTokens, 0);
     const wsEnabledCount = packSkills.filter((s) => wsSet.has(s.dirName)).length;
     const globalEnabledCount = packSkills.filter((s) => glSet.has(s.dirName)).length;
@@ -662,6 +672,12 @@ export function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, 
       id: sourceId,
       title,
       description,
+      originalTitle,
+      originalDisplayTitle,
+      originalDescription,
+      isRenamed,
+      hasInstalledPlugin: Boolean(ext && ext.dirName !== "skill-vault"),
+      installedPluginCliName: ext?.cliName || "",
       category: builtin.category || (packSkills.length > 1 ? "技能套装" : "独立技能"),
       skillCount: packSkills.length,
       isBundle: packSkills.length > 1,
@@ -1107,6 +1123,223 @@ export function scanImportableSources(vaultDir) {
   }
 
   return candidates.sort((a, b) => a.source.localeCompare(b.source) || a.dirName.localeCompare(b.dirName));
+}
+
+export function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspacePath }) {
+  const safeId = String(packId || "").trim();
+  if (!safeId || safeId === "skill-vault") {
+    throw new Error("不允许删除此套装");
+  }
+
+  const targetVault = normalizeFsPath(vaultDir);
+  const allSkills = scanVaultSkills(targetVault);
+  const toRemove = allSkills.filter((s) => (s.source || "manual") === safeId).map((s) => s.dirName);
+  const removeSet = new Set(toRemove);
+
+  for (const dirName of toRemove) {
+    const targetDir = path.join(targetVault, dirName);
+    if (samePath(path.dirname(targetDir), targetVault) && fs.existsSync(targetDir)) {
+      fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+  }
+
+  const registry = loadVaultRegistry(targetVault);
+  for (const dirName of toRemove) {
+    delete registry.skills[dirName];
+  }
+  delete registry.packAliases[safeId];
+  saveVaultRegistry(targetVault, registry);
+
+  if (workspacePath && fs.existsSync(normalizeFsPath(workspacePath))) {
+    const wsCfg = readWorkspaceSkillsConfig(workspacePath, targetVault);
+    const nextWs = wsCfg.enabledSkills.filter((s) => !removeSet.has(s));
+    if (nextWs.length !== wsCfg.enabledSkills.length) {
+      writeWorkspaceSkillsConfig(workspacePath, nextWs, targetVault);
+    }
+  }
+
+  const glCfg = readGlobalSkillsConfig(targetVault);
+  const nextGl = glCfg.enabledSkills.filter((s) => !removeSet.has(s));
+  if (nextGl.length !== glCfg.enabledSkills.length) {
+    writeGlobalSkillsConfig(nextGl, targetVault);
+  }
+
+  let uninstalledPlugin = false;
+  if (uninstallPlugin) {
+    const extList = scanInstalledExtensions();
+    const matchedExt = extList.find((e) => e.dirName === safeId || e.cliName === safeId || e.name === safeId);
+    if (matchedExt && matchedExt.dirName !== "skill-vault") {
+      uninstallInstalledExtension(matchedExt.cliName || matchedExt.dirName);
+      uninstalledPlugin = true;
+    }
+  }
+
+  return { packId: safeId, removedSkillsCount: toRemove.length, uninstalledPlugin };
+}
+
+export function uninstallInstalledExtension(pluginName) {
+  const safe = String(pluginName || "").trim();
+  if (!safe || safe === "skill-vault" || safe.includes("/") || safe.includes("\\") || safe.includes("..")) {
+    throw new Error("不允许卸载此扩展");
+  }
+  const agyBin = findAgyCliPath();
+  if (agyBin) {
+    try {
+      execFileSync(agyBin, ["plugin", "uninstall", safe], { stdio: "pipe", timeout: 20000 });
+      return { uninstalled: safe, method: "agy-cli" };
+    } catch {
+      // fallback to removing local plugin directory if user-installed
+    }
+  }
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  const candidate = path.join(pluginsRoot, safe);
+  if (samePath(path.dirname(candidate), pluginsRoot) && fs.existsSync(candidate)) {
+    fs.rmSync(candidate, { recursive: true, force: true });
+    return { uninstalled: safe, method: "fs-remove" };
+  }
+  throw new Error(`卸载扩展 ${safe} 失败`);
+}
+
+// 标准 Skill 打包导出（输出完整可移植的 .zip 技能包，非提示词、非 .md 文档）
+export function exportSkillPackageZip({ packIds, skillNames, targetPlatform, outputDir, vaultDir }) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const allSkills = scanVaultSkills(targetVault);
+
+  let matched = [];
+  if (Array.isArray(packIds) && packIds.length > 0) {
+    const packSet = new Set(packIds);
+    matched = allSkills.filter((s) => packSet.has(s.source || "manual"));
+  } else {
+    const wanted = new Set(skillNames || []);
+    matched = allSkills.filter((s) => wanted.has(s.dirName));
+  }
+
+  const selected = matched.filter((s) => s.exportable);
+  const skipped = matched.filter((s) => !s.exportable).map((s) => s.dirName);
+
+  if (selected.length === 0) {
+    if (skipped.length > 0) {
+      throw new Error(`所选套装/技能仅限 Antigravity 使用，已禁止导出（${skipped.join(", ")}）`);
+    }
+    throw new Error("请至少选择 1 个可导出的通用 Skill 套装");
+  }
+
+  const platformKey = ["deepseek", "claude", "chatgpt", "other"].includes(targetPlatform)
+    ? targetPlatform
+    : "other";
+  const platformLabelMap = {
+    deepseek: "DeepSeek",
+    claude: "Claude",
+    chatgpt: "ChatGPT",
+    other: "OtherAI",
+  };
+  const platformLabel = platformLabelMap[platformKey];
+
+  const outBase = outputDir ? normalizeFsPath(outputDir) : path.join(targetVault, "_exports");
+  fs.mkdirSync(outBase, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const zipFileName = `SkillPackage_${platformLabel}_${stamp}.zip`;
+  const zipPath = path.join(outBase, zipFileName);
+
+  const stageBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-pack-"));
+  try {
+    // Claude 原生标准：顶层直接放 <skill-name>/SKILL.md；其余平台放 skills/<skill-name>/SKILL.md
+    const skillsRootInPkg = platformKey === "claude" ? stageBase : path.join(stageBase, "skills");
+    fs.mkdirSync(skillsRootInPkg, { recursive: true });
+
+    const manifestSkills = [];
+    for (const s of selected) {
+      const destSkillDir = path.join(skillsRootInPkg, s.dirName);
+      copyDirFiltered(s.skillDir, destSkillDir);
+      manifestSkills.push({
+        name: s.name,
+        dir: platformKey === "claude" ? s.dirName : `skills/${s.dirName}`,
+        pack: s.source,
+        description: s.description,
+      });
+    }
+
+    const manifest = {
+      format: "agent-skills-package/v1",
+      targetPlatform: platformLabel,
+      exportedAt: new Date().toISOString(),
+      skillCount: manifestSkills.length,
+      skills: manifestSkills,
+    };
+    fs.writeFileSync(path.join(stageBase, "skill-package.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+
+    // 优先使用 Python zipfile（UTF-8 无中文文件名乱码、跨平台且快速）
+    let zipped = false;
+    try {
+      const pyScript = [
+        "import os, sys, zipfile",
+        "src, dst = sys.argv[1], sys.argv[2]",
+        "with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zf:",
+        "  for root, _, files in os.walk(src):",
+        "    for f in files:",
+        "      full = os.path.join(root, f)",
+        "      arc = os.path.relpath(full, src).replace('\\\\', '/')",
+        "      zf.write(full, arc)",
+      ].join("\n");
+      execFileSync("python", ["-c", pyScript, stageBase, zipPath], { stdio: "pipe", timeout: 60000 });
+      zipped = fs.existsSync(zipPath);
+    } catch {
+      zipped = false;
+    }
+
+    if (!zipped && process.platform === "win32") {
+      execFileSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-Command",
+          `Compress-Archive -Path '${stageBase.replace(/'/g, "''")}\\*' -DestinationPath '${zipPath.replace(/'/g, "''")}' -Force`,
+        ],
+        { stdio: "pipe", timeout: 60000 }
+      );
+      zipped = fs.existsSync(zipPath);
+    }
+
+    if (!zipped) {
+      throw new Error("打包 .zip 压缩包失败，请确认系统安装了 Python 或 PowerShell");
+    }
+
+    const sizeBytes = fs.statSync(zipPath).size;
+    return {
+      zipPath,
+      zipFileName,
+      sizeBytes,
+      targetPlatform: platformLabel,
+      skillCount: selected.length,
+      skippedCount: skipped.length,
+      skippedSkills: skipped,
+    };
+  } finally {
+    try {
+      fs.rmSync(stageBase, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function revealPathInExplorer(targetPath) {
+  const norm = normalizeFsPath(targetPath);
+  if (!fs.existsSync(norm)) throw new Error(`路径不存在: ${norm}`);
+  if (process.platform === "win32") {
+    try {
+      execFileSync("explorer.exe", [`/select,${norm}`], { stdio: "ignore" });
+    } catch {
+      // explorer.exe often exits with code 1 even on success
+    }
+    return { opened: norm };
+  }
+  if (process.platform === "darwin") {
+    execFileSync("open", ["-R", norm], { stdio: "ignore" });
+    return { opened: norm };
+  }
+  execFileSync("xdg-open", [path.dirname(norm)], { stdio: "ignore" });
+  return { opened: norm };
 }
 
 // 跨 AI 软件导出：生成 DeepSeek / 豆包 / 通用提示词，或同步写入 Cursor / Claude Code 目录

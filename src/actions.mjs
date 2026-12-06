@@ -18,6 +18,10 @@ import {
   installSkillsFromLocal,
   renamePack,
   removeSkillFromVault,
+  removePackFromVault,
+  uninstallInstalledExtension,
+  exportSkillPackageZip,
+  revealPathInExplorer,
   scanImportableSources,
   loadVaultRegistry,
   saveVaultRegistry,
@@ -141,6 +145,45 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
     case "app_remove_skill": {
       removeSkillFromVault(args.skillName, settings.vaultDir, args.workspacePath);
       return buildFullState(dataDir, args.workspacePath);
+    }
+
+    case "app_remove_pack": {
+      const res = removePackFromVault(args.packId, {
+        uninstallPlugin: args.uninstallPlugin !== false,
+        vaultDir: settings.vaultDir,
+        workspacePath: args.workspacePath,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+
+    case "app_uninstall_extension": {
+      const res = uninstallInstalledExtension(args.pluginName);
+      if (args.alsoRemoveVaultPack) {
+        try {
+          removePackFromVault(args.pluginName, {
+            uninstallPlugin: false,
+            vaultDir: settings.vaultDir,
+            workspacePath: args.workspacePath,
+          });
+        } catch {
+          // ignore if no vault pack
+        }
+      }
+      return { ...buildFullState(dataDir, args.workspacePath), lastAction: res };
+    }
+
+    case "app_export_skill_zip": {
+      return exportSkillPackageZip({
+        packIds: args.packIds,
+        skillNames: args.skillNames,
+        targetPlatform: args.targetPlatform || "deepseek",
+        outputDir: args.outputDir,
+        vaultDir: settings.vaultDir,
+      });
+    }
+
+    case "app_reveal_path": {
+      return revealPathInExplorer(args.targetPath);
     }
 
     case "app_import_existing": {
