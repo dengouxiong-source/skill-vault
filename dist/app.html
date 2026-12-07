@@ -51,12 +51,12 @@
       background: var(--bg);
       color: var(--fg);
       font-family: var(--font);
-      font-size: 15.5px;
-      line-height: 1.6;
+      font-size: 13.5px;
+      line-height: 1.48;
       -webkit-font-smoothing: antialiased;
     }
 
-    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
 
@@ -64,13 +64,13 @@
 
     .app-shell { display: flex; min-height: 100vh; }
 
-    /* 左侧固定导航栏（大字号、按钮组下移留白更舒展） */
+    /* 左侧固定导航栏（紧凑精致比例） */
     .sidebar {
-      width: 236px;
+      width: 204px;
       flex-shrink: 0;
       background: linear-gradient(180deg, color-mix(in srgb, var(--bg-2) 96%, var(--accent) 4%), var(--bg-2));
       border-right: 1px solid var(--border);
-      padding: 18px 14px;
+      padding: 14px 10px;
       display: flex;
       flex-direction: column;
       position: sticky;
@@ -82,50 +82,50 @@
     .sb-brand {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 4px 6px 14px;
+      gap: 9px;
+      padding: 2px 4px 11px;
       border-bottom: 1px solid var(--border-2);
     }
 
     .brand-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       color: #fff;
       font-weight: 700;
-      font-size: 19px;
+      font-size: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 36%, transparent);
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 34%, transparent);
     }
 
     .brand-meta { min-width: 0; }
     .brand-title {
-      font-size: 18px;
+      font-size: 15.5px;
       font-weight: 700;
       letter-spacing: 0.2px;
-      line-height: 1.25;
+      line-height: 1.2;
     }
     .mode-badge {
       display: inline-block;
-      margin-top: 4px;
-      font-size: 12.5px;
+      margin-top: 3px;
+      font-size: 11px;
       font-weight: 500;
-      padding: 2px 9px;
+      padding: 1px 7px;
       border-radius: 999px;
       background: var(--info-bg);
       color: var(--info);
     }
 
-    /* 导航按钮组下移一些，呼吸感更好 */
+    /* 导航按钮组 */
     .sb-nav {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-top: 26px;
+      gap: 5px;
+      margin-top: 18px;
       flex: 1;
     }
 
@@ -133,14 +133,14 @@
       position: relative;
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 9px;
       width: 100%;
-      padding: 12px 14px;
+      padding: 8px 11px;
       border: 1px solid transparent;
-      border-radius: 11px;
+      border-radius: 9px;
       background: transparent;
       color: var(--fg-2);
-      font-size: 15.5px;
+      font-size: 13.5px;
       font-weight: 500;
       font-family: inherit;
       cursor: pointer;
@@ -161,21 +161,21 @@
       content: "";
       position: absolute;
       left: 0;
-      top: 8px;
-      bottom: 8px;
-      width: 4px;
-      border-radius: 0 4px 4px 0;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
       background: linear-gradient(180deg, var(--accent), var(--accent-2));
     }
 
     .nav-ico { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .nav-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nav-count {
-      font-size: 13px;
+      font-size: 11.5px;
       font-weight: 600;
-      min-width: 24px;
+      min-width: 20px;
       text-align: center;
-      padding: 1px 7px;
+      padding: 1px 6px;
       border-radius: 999px;
       background: var(--bg);
       color: var(--fg-2);
@@ -190,9 +190,9 @@
     .sb-footer {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding-top: 14px;
-      margin-bottom: 44px;
+      gap: 8px;
+      padding-top: 10px;
+      margin-bottom: 40px;
       border-top: 1px solid var(--border-2);
     }
 
@@ -201,8 +201,8 @@
       text-align: left;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 14px;
+      border-radius: 10px;
+      padding: 9px 11px;
       color: var(--fg);
       cursor: pointer;
       font-family: inherit;
@@ -215,82 +215,82 @@
     .vault-card-top {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       color: var(--fg-2);
-      font-size: 14.5px;
+      font-size: 12.5px;
       font-weight: 600;
     }
     .vault-ico { display: inline-flex; color: var(--accent); }
     .vault-card-path {
-      margin-top: 6px;
-      font-size: 16px;
+      margin-top: 4px;
+      font-size: 13.5px;
       font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       word-break: break-all;
     }
-    .vault-card-stat { margin-top: 4px; font-size: 14px; color: var(--fg-2); }
+    .vault-card-stat { margin-top: 2px; font-size: 12px; color: var(--fg-2); }
 
     .sb-refresh {
       width: 100%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      padding: 10px 12px !important;
-      font-size: 14.5px !important;
+      gap: 6px;
+      padding: 7px 10px !important;
+      font-size: 13px !important;
     }
 
     /* 右侧主内容区 */
     .content-pane {
       flex: 1;
       min-width: 0;
-      padding: 20px 26px 76px;
-      max-width: 1100px;
+      padding: 14px 18px 54px;
+      max-width: 980px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 11px;
     }
 
-    .page-head { margin-bottom: 2px; }
+    .page-head { margin-bottom: 0; }
     .page-head h2 {
       margin: 0;
-      font-size: 22px;
+      font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.2px;
     }
     .page-sub {
-      margin: 5px 0 0;
-      font-size: 14.5px;
+      margin: 3px 0 0;
+      font-size: 12.5px;
       color: var(--fg-2);
     }
 
     .loading-box, .empty-box {
       text-align: center;
       color: var(--fg-2);
-      padding: 36px 20px;
-      font-size: 15px;
+      padding: 22px 14px;
+      font-size: 13px;
       border: 1px dashed var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
       background: var(--bg-2);
     }
 
     .vault-edit-bar, .inline-form {
       display: flex;
-      gap: 9px;
+      gap: 7px;
       align-items: center;
       flex-wrap: wrap;
-      padding: 11px 13px;
+      padding: 8px 10px;
       background: var(--bg-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 9px;
     }
 
     .busy-bar {
-      padding: 10px 14px;
-      border-radius: 10px;
+      padding: 8px 12px;
+      border-radius: 9px;
       background: var(--warn-bg);
       color: var(--warn);
-      font-size: 14.5px;
+      font-size: 13px;
       font-weight: 500;
     }
     .hidden { display: none !important; }
@@ -298,51 +298,51 @@
     .ws-panel, .card-block {
       background: var(--bg-2);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px 20px;
+      border-radius: 11px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
       box-shadow: var(--shadow);
     }
-    .card-block + .card-block { margin-top: 14px; }
-    .card-block h3 { margin: 0; font-size: 17.5px; font-weight: 650; }
+    .card-block + .card-block { margin-top: 8px; }
+    .card-block h3 { margin: 0; font-size: 14.5px; font-weight: 650; }
     .section-head {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
     }
-    .desc-p { margin: 5px 0 0; font-size: 14.5px; line-height: 1.58; }
+    .desc-p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.48; }
 
     .field-label {
       display: block;
-      font-size: 14.5px;
+      font-size: 12.5px;
       color: var(--fg-2);
-      margin-bottom: 6px;
+      margin-bottom: 4px;
       font-weight: 500;
     }
-    .strong-label { color: var(--fg); font-weight: 650; font-size: 15px; }
-    .ws-select-row { display: flex; gap: 9px; }
+    .strong-label { color: var(--fg); font-weight: 650; font-size: 13px; }
+    .ws-select-row { display: flex; gap: 7px; }
 
     .input, .select {
       width: 100%;
       background: var(--bg);
       color: var(--fg);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 13px;
-      font-size: 15px;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
       font-family: inherit;
       outline: none;
       min-width: 0;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .select-lg { padding: 11px 14px; font-size: 15.5px; font-weight: 500; }
+    .select-lg { padding: 8px 11px; font-size: 13.5px; font-weight: 500; }
     .input:focus, .select:focus {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
     }
 
     /* 按钮 */
@@ -350,13 +350,13 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       background: var(--bg-3);
       color: var(--fg);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px 15px;
-      font-size: 14.5px;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12.5px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
@@ -377,31 +377,32 @@
     .btn-danger:hover:not(:disabled) { background: #ef4444; }
     .btn-ghost-danger { background: transparent; color: var(--danger); border-color: var(--danger-bg); }
     .btn-ghost-danger:hover { background: var(--danger-bg); border-color: var(--danger); }
-    .btn-lg { padding: 11px 20px; font-size: 15.5px; border-radius: 10px; }
-    .btn-md { padding: 9px 16px; font-size: 14.5px; }
-    .btn-sm { padding: 6px 12px; font-size: 13.5px; }
-    .btn-icon-text { gap: 5px; }
+    .btn-lg { padding: 8px 15px; font-size: 13.5px; border-radius: 9px; }
+    .btn-md { padding: 6px 12px; font-size: 13px; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-xs { padding: 2px 7px; font-size: 11.5px; border-radius: 6px; }
+    .btn-icon-text { gap: 4px; }
 
     /* 统计与预设 */
-    .stats-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px; }
-    .stats-left, .stats-right { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .stats-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; }
+    .stats-left, .stats-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .stat-pill {
-      font-size: 14.5px;
+      font-size: 12.5px;
       color: var(--fg-2);
       background: var(--bg);
       border: 1px solid var(--border);
-      padding: 6px 13px;
+      padding: 4px 10px;
       border-radius: 999px;
     }
-    .stat-pill b { font-size: 15.5px; color: var(--fg); margin: 0 2px; }
+    .stat-pill b { font-size: 13.5px; color: var(--fg); margin: 0 2px; }
     .stat-pill.strong { color: var(--fg); }
     .stat-pill.accent-pill {
       background: color-mix(in srgb, var(--accent) 13%, var(--bg));
       border-color: color-mix(in srgb, var(--accent) 38%, transparent);
     }
 
-    .presets-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
-    .label-inline { font-size: 14.5px; color: var(--fg-2); font-weight: 500; }
+    .presets-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .label-inline { font-size: 12.5px; color: var(--fg-2); font-weight: 500; }
     .preset-chip {
       display: inline-flex;
       align-items: center;
@@ -416,47 +417,47 @@
       border: none;
       color: var(--fg);
       cursor: pointer;
-      font-size: 14px;
-      padding: 6px 12px;
+      font-size: 12.5px;
+      padding: 4px 10px;
       font-family: inherit;
     }
     .preset-apply:hover { background: var(--bg-3); }
-    .preset-del { color: var(--fg-3); padding: 6px 10px 6px 2px; font-size: 15px; }
+    .preset-del { color: var(--fg-3); padding: 4px 8px 4px 2px; font-size: 13.5px; }
     .preset-del:hover { color: var(--danger); }
 
-    .ws-hint { font-size: 14px; color: var(--fg-2); word-break: break-all; }
+    .ws-hint { font-size: 12px; color: var(--fg-2); word-break: break-all; }
     .ws-hint.warn { color: var(--warn); }
 
     /* 搜索栏 */
-    .toolbar { display: flex; flex-direction: column; gap: 10px; }
+    .toolbar { display: flex; flex-direction: column; gap: 8px; }
     .search-box { position: relative; }
     .search-ico {
       position: absolute;
-      left: 13px;
+      left: 10px;
       top: 50%;
       transform: translateY(-50%);
       color: var(--fg-3);
       display: inline-flex;
       pointer-events: none;
     }
-    .search-input { padding-left: 40px; }
-    .filter-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px; }
+    .search-input { padding-left: 34px; }
+    .filter-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; }
     .seg-group {
       display: inline-flex;
       background: var(--bg-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-      gap: 3px;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
       flex-wrap: wrap;
     }
     .seg {
       background: transparent;
       border: none;
       color: var(--fg-2);
-      font-size: 14px;
-      padding: 6px 14px;
-      border-radius: 7px;
+      font-size: 12.5px;
+      padding: 4px 11px;
+      border-radius: 6px;
       cursor: pointer;
       font-family: inherit;
       font-weight: 500;
@@ -464,12 +465,12 @@
     .seg.active { background: var(--bg-3); color: var(--fg); font-weight: 650; }
 
     /* 套装卡片 */
-    .pack-list { display: flex; flex-direction: column; gap: 11px; }
+    .pack-list { display: flex; flex-direction: column; gap: 8px; }
     .pack-card {
       background: var(--bg-2);
       border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 15px 17px;
+      border-radius: 10px;
+      padding: 10px 12px;
       transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
     }
     .export-pack-card { cursor: pointer; }
@@ -481,34 +482,34 @@
     }
     .pack-card.state-partial { border-color: var(--warn); }
 
-    .pack-top { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
-    .pack-main { flex: 1 1 280px; min-width: 0; cursor: pointer; }
-    .pack-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-    .pack-title { font-weight: 650; font-size: 16.5px; }
-    .pack-desc { margin-top: 5px; font-size: 14.5px; color: var(--fg-2); word-break: break-word; }
-    .pack-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-left: auto; flex-shrink: 0; }
-    .pack-rename-form { margin-top: 11px; }
+    .pack-top { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+    .pack-main { flex: 1 1 240px; min-width: 0; cursor: pointer; }
+    .pack-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .pack-title { font-weight: 650; font-size: 14px; }
+    .pack-desc { margin-top: 3px; font-size: 12.5px; color: var(--fg-2); word-break: break-word; line-height: 1.42; }
+    .pack-right { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-left: auto; flex-shrink: 0; }
+    .pack-rename-form { margin-top: 8px; }
 
     /* 改名后展开显示的原始插件元信息框 */
     .origin-meta-box {
       background: color-mix(in srgb, var(--info) 8%, var(--bg));
       border: 1px solid color-mix(in srgb, var(--info) 28%, var(--border));
-      border-radius: 9px;
-      padding: 10px 13px;
-      margin-bottom: 4px;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 3px;
       display: flex;
       flex-direction: column;
       gap: 4px;
-      font-size: 13.5px;
+      font-size: 12px;
     }
-    .origin-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+    .origin-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
     .origin-label { color: var(--fg-2); font-weight: 600; flex-shrink: 0; }
     .origin-val { color: var(--fg); font-weight: 600; }
     .origin-desc { color: var(--fg-2); word-break: break-word; }
 
     /* 开关 */
-    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; margin-top: 2px; }
-    .switch-sm { width: 36px; height: 20px; }
+    .switch { position: relative; display: inline-block; width: 36px; height: 20px; flex-shrink: 0; margin-top: 2px; }
+    .switch-sm { width: 30px; height: 17px; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
       position: absolute; cursor: pointer; inset: 0;
@@ -516,20 +517,20 @@
       border-radius: 999px; transition: 0.18s;
     }
     .slider:before {
-      position: absolute; content: ""; height: 18px; width: 18px; left: 2px; top: 2px;
+      position: absolute; content: ""; height: 14px; width: 14px; left: 2px; top: 2px;
       background: var(--fg-2); border-radius: 50%; transition: 0.18s;
     }
-    .switch-sm .slider:before { height: 14px; width: 14px; }
+    .switch-sm .slider:before { height: 11px; width: 11px; }
     .switch input:checked + .slider { background: var(--accent); border-color: var(--accent); }
-    .switch input:checked + .slider:before { transform: translateX(20px); background: #fff; }
-    .switch-sm input:checked + .slider:before { transform: translateX(16px); }
+    .switch input:checked + .slider:before { transform: translateX(16px); background: #fff; }
+    .switch-sm input:checked + .slider:before { transform: translateX(13px); }
     .slider.partial { background: var(--warn-bg); border-color: var(--warn); }
-    .slider.partial:before { transform: translateX(10px); background: var(--warn); }
+    .slider.partial:before { transform: translateX(8px); background: var(--warn); }
 
     .badge {
-      font-size: 13px;
+      font-size: 11.5px;
       font-weight: 500;
-      padding: 2px 9px;
+      padding: 1px 7px;
       border-radius: 999px;
       background: var(--bg-3);
       color: var(--fg-2);
@@ -552,49 +553,49 @@
 
     /* 子技能列表 */
     .sub-list, .flat-box {
-      margin-top: 12px;
-      padding-top: 11px;
+      margin-top: 9px;
+      padding-top: 8px;
       border-top: 1px solid var(--border-2);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
     .flat-box { margin-top: 0; padding-top: 0; border-top: none; }
     .sub-item {
       display: flex;
       align-items: flex-start;
-      gap: 11px;
+      gap: 9px;
       background: var(--bg);
       border: 1px solid var(--border-2);
-      border-radius: 10px;
-      padding: 10px 12px;
+      border-radius: 8px;
+      padding: 7px 10px;
     }
     .sub-item.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
     .sub-info { flex: 1; min-width: 0; }
-    .sub-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-    .sub-name { font-weight: 600; font-size: 15px; }
-    .sub-desc { font-size: 14px; color: var(--fg-2); margin-top: 3px; word-break: break-word; }
+    .sub-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .sub-name { font-weight: 600; font-size: 13px; }
+    .sub-desc { font-size: 12px; color: var(--fg-2); margin-top: 2px; word-break: break-word; line-height: 1.4; }
 
-    /* 折叠分组头（系统扩展与主题 / 用户安装 / 官方插件） */
+    /* 折叠分组头（扩展与主题 / 用户安装 / 官方插件） */
     .fold-section-head {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       background: transparent;
       border: none;
-      padding: 2px 0;
+      padding: 1px 0;
       color: var(--fg);
       cursor: pointer;
       font-family: inherit;
       text-align: left;
     }
     .fold-section-head:hover .fold-toggle-txt { color: var(--accent); }
-    .fold-groups-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .fold-groups-wrap { display: flex; flex-direction: column; gap: 8px; }
     .fold-group {
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
       background: color-mix(in srgb, var(--bg) 55%, var(--bg-2));
       overflow: hidden;
     }
@@ -603,8 +604,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 15px;
+      gap: 8px;
+      padding: 9px 12px;
       background: var(--bg-2);
       border: none;
       color: var(--fg);
@@ -614,102 +615,106 @@
       transition: background 0.15s;
     }
     .fold-head:hover { background: var(--bg-3); }
-    .fold-head-left { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .fold-caret { font-size: 16px; color: var(--fg-2); width: 14px; text-align: center; }
-    .fold-title { font-size: 16px; font-weight: 650; }
-    .fold-toggle-txt { font-size: 13.5px; color: var(--fg-2); font-weight: 500; flex-shrink: 0; }
-    .fold-body { padding: 12px; border-top: 1px solid var(--border-2); }
+    .fold-head-left { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .fold-caret { font-size: 14px; color: var(--fg-2); width: 12px; text-align: center; }
+    .fold-title { font-size: 13.5px; font-weight: 650; }
+    .fold-toggle-txt { font-size: 12px; color: var(--fg-2); font-weight: 500; flex-shrink: 0; }
+    .fold-body { padding: 9px; border-top: 1px solid var(--border-2); }
 
-    /* 系统扩展 */
-    .ext-list { display: flex; flex-direction: column; gap: 10px; }
+    /* 系统扩展（紧凑单卡片，卸载按钮右侧同行） */
+    .ext-list { display: flex; flex-direction: column; gap: 7px; }
     .ext-card {
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 13px 15px;
+      border-radius: 9px;
+      padding: 9px 11px;
     }
     .ext-card.ext-on { border-color: color-mix(in srgb, var(--ok) 48%, var(--border)); }
-    .ext-row { display: flex; align-items: flex-start; gap: 13px; }
-    .ext-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-    .ext-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-    .ext-title { font-weight: 650; font-size: 16px; }
-    .ext-desc { font-size: 14.5px; color: var(--fg-2); }
-    .ext-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
-    .archived-wrap { margin-top: 6px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+    .ext-row { display: flex; align-items: flex-start; gap: 10px; }
+    .ext-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .ext-top-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .ext-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+    .ext-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto; }
+    .ext-title { font-weight: 650; font-size: 14px; }
+    .ext-desc { font-size: 12.5px; color: var(--fg-2); line-height: 1.4; }
+    .ext-gh-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 2px; font-size: 12px; }
+    .ext-gh-row code { font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .ext-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+    .archived-wrap { margin-top: 4px; display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
     .archived-list { width: 100%; }
-    .small-note { font-size: 14px; }
+    .small-note { font-size: 12.5px; }
 
     /* 导出页 */
     .notice-banner {
       display: flex;
       align-items: flex-start;
-      gap: 13px;
-      padding: 14px 16px;
-      border-radius: 12px;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 10px;
       background: color-mix(in srgb, var(--warn) 12%, var(--bg-2));
       border: 1px solid color-mix(in srgb, var(--warn) 42%, transparent);
     }
-    .notice-ico { color: var(--warn); flex-shrink: 0; margin-top: 2px; }
-    .notice-title { font-size: 15.5px; font-weight: 650; color: var(--warn); }
-    .notice-text { margin-top: 4px; font-size: 14.5px; color: var(--fg); line-height: 1.58; }
+    .notice-ico { color: var(--warn); flex-shrink: 0; margin-top: 1px; }
+    .notice-title { font-size: 13.5px; font-weight: 650; color: var(--warn); }
+    .notice-text { margin-top: 3px; font-size: 12.5px; color: var(--fg); line-height: 1.48; }
 
     .export-footer-bar {
-      margin-top: 6px;
-      padding-top: 14px;
+      margin-top: 4px;
+      padding-top: 10px;
       border-top: 1px solid var(--border-2);
       display: flex;
       flex-direction: column;
-      gap: 13px;
+      gap: 10px;
     }
-    .platform-row, .export-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .platform-row, .export-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
     .export-result-box {
-      margin-top: 4px;
-      padding: 14px 16px;
-      border-radius: 11px;
+      margin-top: 2px;
+      padding: 10px 12px;
+      border-radius: 9px;
       background: color-mix(in srgb, var(--ok) 10%, var(--bg));
       border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
-    .export-result-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .export-result-name { font-weight: 650; font-size: 15px; }
-    .export-result-path { font-size: 14px; word-break: break-all; }
-    .export-result-ops { display: flex; gap: 9px; flex-wrap: wrap; }
+    .export-result-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .export-result-name { font-weight: 650; font-size: 13.5px; }
+    .export-result-path { font-size: 12.5px; word-break: break-all; }
+    .export-result-ops { display: flex; gap: 7px; flex-wrap: wrap; }
 
     .blocked-section { opacity: 0.92; }
-    .blocked-list { display: flex; flex-direction: column; gap: 9px; }
+    .blocked-list { display: flex; flex-direction: column; gap: 7px; }
     .blocked-item {
       display: flex;
       align-items: flex-start;
-      gap: 11px;
-      padding: 11px 13px;
-      border-radius: 10px;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
       background: var(--bg);
       border: 1px dashed var(--border);
     }
-    .blocked-ico { color: var(--fg-3); margin-top: 3px; flex-shrink: 0; }
+    .blocked-ico { color: var(--fg-3); margin-top: 2px; flex-shrink: 0; }
     .blocked-main { flex: 1; min-width: 0; }
-    .blocked-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-    .blocked-title { font-size: 15px; font-weight: 600; color: var(--fg-2); }
-    .blocked-reason { margin-top: 3px; font-size: 14px; color: var(--fg-3); }
+    .blocked-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .blocked-title { font-size: 13px; font-weight: 600; color: var(--fg-2); }
+    .blocked-reason { margin-top: 2px; font-size: 12px; color: var(--fg-3); }
 
-    .form-col { display: flex; flex-direction: column; gap: 11px; }
-    .quick-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+    .form-col { display: flex; flex-direction: column; gap: 8px; }
+    .quick-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; }
     .link-btn {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--accent);
-      border-radius: 7px;
-      padding: 4px 10px;
-      font-size: 13.5px;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
       cursor: pointer;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     }
     .link-btn:hover { border-color: var(--accent); }
-    .check-row { display: flex; align-items: center; gap: 9px; font-size: 14.5px; cursor: pointer; }
-    .check-row input { width: 17px; height: 17px; }
+    .check-row { display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+    .check-row input { width: 15px; height: 15px; }
 
     /* 3 秒倒计时删除确认弹窗 */
     .modal-backdrop {
@@ -720,52 +725,52 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 200;
     }
     .modal-box {
       width: 100%;
-      max-width: 480px;
+      max-width: 440px;
       background: var(--bg-2);
       border: 1px solid var(--border);
-      border-radius: 15px;
-      padding: 20px 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      border-radius: 13px;
+      padding: 16px 18px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 11px;
     }
-    .modal-title { font-size: 18px; font-weight: 700; color: var(--danger); }
-    .modal-body { font-size: 15px; line-height: 1.6; display: flex; flex-direction: column; gap: 8px; }
+    .modal-title { font-size: 16px; font-weight: 700; color: var(--danger); }
+    .modal-body { font-size: 13.5px; line-height: 1.52; display: flex; flex-direction: column; gap: 7px; }
     .modal-body p { margin: 0; }
     .modal-check {
-      margin-top: 4px;
-      padding: 10px 12px;
+      margin-top: 2px;
+      padding: 8px 10px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 9px;
+      border-radius: 8px;
     }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
 
     .muted { color: var(--fg-2); }
     code {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 13.5px;
+      font-size: 12px;
       background: var(--bg-3);
-      padding: 2px 6px;
-      border-radius: 5px;
+      padding: 1px 5px;
+      border-radius: 4px;
     }
 
     .toast {
       position: fixed;
-      right: 22px;
-      bottom: 20px;
-      max-width: 520px;
-      padding: 12px 17px;
-      border-radius: 11px;
-      font-size: 14.5px;
+      right: 18px;
+      bottom: 16px;
+      max-width: 460px;
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 13px;
       font-weight: 500;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
       z-index: 220;
     }
     .toast.ok { background: #14532d; color: #dcfce7; border: 1px solid #22c55e; }
@@ -780,14 +785,14 @@
         position: static;
         border-right: none;
         border-bottom: 1px solid var(--border);
-        padding: 14px;
+        padding: 10px 12px;
       }
-      .sb-nav { flex-direction: row; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
-      .nav-item { width: auto; flex: 1 1 45%; padding: 10px 12px; }
+      .sb-nav { flex-direction: row; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+      .nav-item { width: auto; flex: 1 1 45%; padding: 7px 10px; }
       .nav-item.active::before { display: none; }
-      .sb-footer { flex-direction: row; align-items: center; }
+      .sb-footer { flex-direction: row; align-items: center; margin-bottom: 0; }
       .sb-refresh { width: auto; }
-      .content-pane { padding: 16px 14px 68px; }
+      .content-pane { padding: 12px 12px 48px; }
     }
   </style>
 </head>
@@ -895,7 +900,7 @@ Boolean requesting whether a visible border and background is provided by the ho
 - omitted: host decides border`)}),YU=p.object({method:p.literal("ui/request-display-mode"),params:p.object({mode:rl.describe("The display mode being requested.")})}),IC=p.object({mode:rl.describe("The display mode that was actually set. May differ from requested if not supported.")}).passthrough(),RC=p.union([p.literal("model"),p.literal("app")]).describe("Tool visibility scope - who can access the tool."),XU=p.object({resourceUri:p.string().optional(),visibility:p.array(RC).optional().describe(`Who can access this tool. Default: ["model", "app"]
 - "model": Tool visible to and callable by the agent
 - "app": Tool callable by the app from this server only`),csp:p.never().optional(),permissions:p.never().optional()}),QU=p.object({mimeTypes:p.array(p.string()).optional().describe('Array of supported MIME types for UI resources.\nMust include `"text/html;profile=mcp-app"` for MCP Apps support.')}),eD=p.object({method:p.literal("ui/download-file"),params:p.object({contents:p.array(p.union([Mr,Lr])).describe("Resource contents to download \u2014 embedded (inline data) or linked (host fetches). Uses standard MCP resource types.")})}),tD=p.object({method:p.literal("ui/message"),params:p.object({role:p.literal("user").describe('Message role, currently only "user" is supported.'),content:p.array(on).describe("Message content blocks (text, image, etc.).")})}),nD=p.object({method:p.literal("ui/notifications/sandbox-resource-ready"),params:p.object({html:p.string().describe("HTML content to load into the inner iframe."),sandbox:p.string().optional().describe("Optional override for the inner iframe's sandbox attribute."),csp:Eb.optional().describe("CSP configuration from resource metadata."),permissions:Cb.optional().describe("Sandbox permissions from resource metadata.")})}),PC=p.object({method:p.literal("ui/notifications/tool-result"),params:Kn.describe("Standard MCP tool execution result.")}),dw=p.object({toolInfo:p.object({id:jt.optional().describe("JSON-RPC id of the tools/call request."),tool:Wn.describe("Tool definition including name, inputSchema, etc.")}).optional().describe("Metadata of the tool call that instantiated this App."),theme:mC.optional().describe("Current color theme preference."),styles:$C.optional().describe("Style configuration for theming the app."),displayMode:rl.optional().describe("How the UI is currently displayed."),availableDisplayModes:p.array(rl).optional().describe("Display modes the host supports."),containerDimensions:p.union([p.object({height:p.number().describe("Fixed container height in pixels.")}),p.object({maxHeight:p.union([p.number(),p.undefined()]).optional().describe("Maximum container height in pixels.")})]).and(p.union([p.object({width:p.number().describe("Fixed container width in pixels.")}),p.object({maxWidth:p.union([p.number(),p.undefined()]).optional().describe("Maximum container width in pixels.")})])).optional().describe(`Container dimensions. Represents the dimensions of the iframe or other
-container holding the app. Specify either width or maxWidth, and either height or maxHeight.`),locale:p.string().optional().describe("User's language and region preference in BCP 47 format."),timeZone:p.string().optional().describe("User's timezone in IANA format."),userAgent:p.string().optional().describe("Host application identifier."),platform:p.union([p.literal("web"),p.literal("desktop"),p.literal("mobile")]).optional().describe("Platform type for responsive design decisions."),deviceCapabilities:p.object({touch:p.boolean().optional().describe("Whether the device supports touch input."),hover:p.boolean().optional().describe("Whether the device supports hover interactions.")}).optional().describe("Device input capabilities."),safeAreaInsets:p.object({top:p.number().describe("Top safe area inset in pixels."),right:p.number().describe("Right safe area inset in pixels."),bottom:p.number().describe("Bottom safe area inset in pixels."),left:p.number().describe("Left safe area inset in pixels.")}).optional().describe("Mobile safe area boundaries in pixels.")}).passthrough(),TC=p.object({method:p.literal("ui/notifications/host-context-changed"),params:dw.describe("Partial context update containing only changed fields.")}),rD=p.object({method:p.literal("ui/update-model-context"),params:p.object({content:p.array(on).optional().describe("Context content blocks (text, image, etc.)."),structuredContent:p.record(p.string(),p.unknown().describe("Structured content for machine-readable context data.")).optional().describe("Structured content for machine-readable context data.")})}),iD=p.object({method:p.literal("ui/initialize"),params:p.object({appInfo:nn.describe("App identification (name and version)."),appCapabilities:xC.describe("Features and capabilities this app provides."),protocolVersion:p.string().describe("Protocol version this app supports.")})}),EC=p.object({protocolVersion:p.string().describe('Negotiated protocol version string (e.g., "2025-11-21").'),hostInfo:nn.describe("Host application identification and version."),hostCapabilities:zC.describe("Features and capabilities provided by the host."),hostContext:dw.describe("Rich context about the host environment.")}).passthrough(),CC={target:"draft-2020-12"};async function lw(e,t){let r=e["~standard"];if(r.jsonSchema)return r.jsonSchema[t](CC);throw Error(`Schema (vendor: ${r.vendor}) does not implement Standard JSON Schema (~standard.jsonSchema). Use a library that does (zod v4, ArkType, Valibot) or wrap your schema accordingly.`)}async function uw(e,t,r=""){let o=await e["~standard"].validate(t);if(o.issues){let n=o.issues.map(i=>{let a=i.path?.map(s=>typeof s=="object"?s.key:s).join(".");return a?`${a}: ${i.message}`:i.message}).join("; ");throw Error(r+n)}return o.value}function Ob(e){let t=document.documentElement;t.setAttribute("data-theme",e),t.style.colorScheme=e}function Nb(e,t=document.documentElement){for(let[r,o]of Object.entries(e))o!==void 0&&t.style.setProperty(r,o)}function OC(e,t){let r={...e,...t};return t.experimental!==void 0&&(r.experimental={...e.experimental,...t.experimental}),t.tools!==void 0&&(r.tools={...e.tools,...t.tools}),r}var hm=class e extends tl{_appInfo;_appCapabilities;options;_hostCapabilities;_hostInfo;_hostContext;_registeredTools={};_initializedSent=!1;_registeredEvents=new Set;_events=new Rb;_methods=new Pb;setRequestHandler=(...t)=>{let[r,...o]=sw("request",t)??t;this._methods.claim(r,"setRequestHandler"),super.setRequestHandler.call(this,r,...o)};setNotificationHandler=(...t)=>{let[r,...o]=sw("notification",t)??t;this._methods.claim(r,"setNotificationHandler"),super.setNotificationHandler.call(this,r,...o)};removeRequestHandler=t=>{this._methods.release(t),super.removeRequestHandler(t)};removeNotificationHandler=t=>{this._methods.release(t),super.removeNotificationHandler(t)};replaceRequestHandler=(t,...r)=>{this._methods.replace(t),super.setRequestHandler.call(this,t,...r)};_assertInitialized(t){if(this._initializedSent)return;let r=`[ext-apps] App.${t}() called before connect() completed the ui/initialize handshake. Await app.connect() before calling this method, or move data loading to an ontoolresult handler.`;if(this.options?.strict)throw Error(r);console.warn(`${r}. This will throw in a future release.`)}eventSchemas={toolinput:bC,toolinputpartial:SC,toolresult:PC,toolcancelled:_C,hostcontextchanged:TC};static ONE_SHOT_EVENTS=new Set(["toolinput","toolinputpartial","toolresult","toolcancelled"]);_everHadListener=new Set;_assertHandlerTiming(t){if(!e.ONE_SHOT_EVENTS.has(t)||this._everHadListener.has(t)||(this._everHadListener.add(t),!this._initializedSent))return;let r=`[ext-apps] "${String(t)}" handler registered after connect() completed the ui/initialize handshake. The host may have already sent this notification. Register handlers before calling app.connect().`;if(this.options?.strict)throw Error(r);console.warn(r)}setEventHandler(t,r){r&&this._assertHandlerTiming(t),this._ensureEventSlot(t),this._events.setHandler(t,r)}addEventListener(t,r){this._assertHandlerTiming(t),this._ensureEventSlot(t),this._events.addEventListener(t,r)}removeEventListener(t,r){this._events.removeEventListener(t,r)}_ensureEventSlot(t){if(this._registeredEvents.has(t))return;let r=this.eventSchemas[t];if(!r)throw Error(`Unknown event: ${String(t)}`);this.setNotificationHandler(r.shape.method.value,{params:r.shape.params},o=>{let n=o;t==="hostcontextchanged"&&(this._hostContext={...this._hostContext,...n}),this._events.dispatch(t,n)}),this._registeredEvents.add(t)}getEventHandler(t){return this._events.getHandler(t)}warnIfRequestHandlerReplaced(t,r,o){r&&o&&console.warn(`[MCP Apps] ${t} handler replaced. Previous handler will no longer be called.`)}constructor(t,r={},o={autoResize:!0}){super(o),this._appInfo=t,this._appCapabilities=r,this.options=o,this._methods.replace("notifications/cancelled"),this._methods.replace("notifications/progress"),!o.allowUnsafeEval&&p.config({jitless:!0}),this.replaceRequestHandler("ping",n=>(console.log("Received ping:",n.params),{})),this.setEventHandler("hostcontextchanged",void 0)}buildContext(t){return t}registerAppCapabilities(t){if(this.transport)throw Error("Cannot register capabilities after transport is established");this._appCapabilities=OC(this._appCapabilities,t)}registerTool(t,r,o){if(this._registeredTools[t])throw Error(`Tool ${t} is already registered`);let n=this,i=()=>{n._initializedSent&&n._appCapabilities.tools?.listChanged&&n.sendToolListChanged()},a=r.inputSchema!==void 0,s={title:r.title,description:r.description,inputSchema:r.inputSchema,outputSchema:r.outputSchema,annotations:r.annotations,_meta:r._meta,enabled:!0,enable(){this.enabled=!0,i()},disable(){this.enabled=!1,i()},update(c){Object.assign(this,c),i()},remove(){n._registeredTools[t]===s&&(delete n._registeredTools[t],i())},handler:async(c,l)=>{if(!s.enabled)throw Error(`Tool ${t} is disabled`);let d;if(a){let m=s.inputSchema,f=m?await uw(m,c??{},`Invalid input for tool ${t}: `):c??{};d=await o(f,l)}else d=await o(l);return s.outputSchema&&!d.isError&&(d.structuredContent=await uw(s.outputSchema,d.structuredContent,`Invalid output for tool ${t}: `)),d}};return this._registeredTools[t]=s,!this._appCapabilities.tools&&!this.transport&&this.registerAppCapabilities({tools:{listChanged:!0}}),this.ensureToolHandlersInitialized(),i(),s}_toolHandlersInitialized=!1;ensureToolHandlersInitialized(){this._toolHandlersInitialized||(this._toolHandlersInitialized=!0,this.oncalltool=async(t,r)=>{let o=this._registeredTools[t.name];if(!o)throw Error(`Tool ${t.name} not found`);return o.handler(t.arguments,r)},this.onlisttools=async(t,r)=>({tools:await Promise.all(Object.entries(this._registeredTools).filter(([o,n])=>n.enabled).map(async([o,n])=>{let i={name:o,title:n.title,description:n.description,inputSchema:n.inputSchema?await lw(n.inputSchema,"input"):{type:"object",properties:{}}};return n.outputSchema&&(i.outputSchema=await lw(n.outputSchema,"output")),n.annotations&&(i.annotations=n.annotations),n._meta&&(i._meta=n._meta),i}))}))}async sendToolListChanged(t={}){this._assertInitialized("sendToolListChanged"),await this.notification({method:"notifications/tools/list_changed",params:t})}getHostCapabilities(){return this._hostCapabilities}getHostVersion(){return this._hostInfo}getHostContext(){return this._hostContext}get ontoolinput(){return this.getEventHandler("toolinput")}set ontoolinput(t){this.setEventHandler("toolinput",t)}get ontoolinputpartial(){return this.getEventHandler("toolinputpartial")}set ontoolinputpartial(t){this.setEventHandler("toolinputpartial",t)}get ontoolresult(){return this.getEventHandler("toolresult")}set ontoolresult(t){this.setEventHandler("toolresult",t)}get ontoolcancelled(){return this.getEventHandler("toolcancelled")}set ontoolcancelled(t){this.setEventHandler("toolcancelled",t)}get onhostcontextchanged(){return this.getEventHandler("hostcontextchanged")}set onhostcontextchanged(t){this.setEventHandler("hostcontextchanged",t)}_onteardown;get onteardown(){return this._onteardown}set onteardown(t){this.warnIfRequestHandlerReplaced("onteardown",this._onteardown,t),this._onteardown=t,this.replaceRequestHandler("ui/resource-teardown",{params:kC.shape.params,result:wC},(r,o)=>{if(!this._onteardown)throw Error("No onteardown handler set");return this._onteardown(r,o)})}_oncalltool;get oncalltool(){return this._oncalltool}set oncalltool(t){this.warnIfRequestHandlerReplaced("oncalltool",this._oncalltool,t),this._oncalltool=t,this.replaceRequestHandler("tools/call",(r,o)=>{if(!this._oncalltool)throw Error("No oncalltool handler set");return this._oncalltool(r.params,o)})}_onlisttools;get onlisttools(){return this._onlisttools}set onlisttools(t){this.warnIfRequestHandlerReplaced("onlisttools",this._onlisttools,t),this._onlisttools=t,this.replaceRequestHandler("tools/list",(r,o)=>{if(!this._onlisttools)throw Error("No onlisttools handler set");return this._onlisttools(r.params,o)})}assertCapabilityForMethod(t){switch(t){case"sampling/createMessage":if(!this._hostCapabilities?.sampling)throw Error(`Host does not support sampling (required for ${t})`);break}}assertRequestHandlerCapability(t){switch(t){case"tools/call":case"tools/list":if(!this._appCapabilities.tools)throw Error(`Client does not support tool capability (required for ${t})`);return;default:return}}assertNotificationCapability(t){}async callServerTool(t,r){if(this._assertInitialized("callServerTool"),typeof t=="string")throw Error(`callServerTool() expects an object as its first argument, but received a string ("${t}"). Did you mean: callServerTool({ name: "${t}", arguments: { ... } })?`);return await this.request({method:"tools/call",params:t},{onprogress:()=>{},resetTimeoutOnProgress:!0,...r})}async readServerResource(t,r){return this._assertInitialized("readServerResource"),await this.request({method:"resources/read",params:t},r)}async listServerResources(t,r){return this._assertInitialized("listServerResources"),await this.request({method:"resources/list",params:t},r)}async createSamplingMessage(t,r){return this._assertInitialized("createSamplingMessage"),await this.request({method:"sampling/createMessage",params:t},r)}sendMessage(t,r){return this._assertInitialized("sendMessage"),this.request({method:"ui/message",params:t},vC,r)}sendLog(t){return this.notification({method:"notifications/message",params:t})}updateModelContext(t,r){return this._assertInitialized("updateModelContext"),this.request({method:"ui/update-model-context",params:t},Bn,r)}openLink(t,r){return this._assertInitialized("openLink"),this.request({method:"ui/open-link",params:t},hC,r)}sendOpenLink=this.openLink;downloadFile(t,r){return this._assertInitialized("downloadFile"),this.request({method:"ui/download-file",params:t},gC,r)}requestTeardown(t={}){return this.notification({method:"ui/notifications/request-teardown",params:t})}requestDisplayMode(t,r){return this._assertInitialized("requestDisplayMode"),this.request({method:"ui/request-display-mode",params:t},IC,r)}sendSizeChanged(t){return this.notification({method:"ui/notifications/size-changed",params:t})}setupSizeChangedNotifications(){let t=!1,r=0,o=0,n=()=>{t||(t=!0,requestAnimationFrame(()=>{t=!1;let a=document.documentElement,s=a.style.height;a.style.height="max-content";let c=Math.ceil(a.getBoundingClientRect().height);a.style.height=s;let l=Math.ceil(window.innerWidth);(l!==r||c!==o)&&(r=l,o=c,this.sendSizeChanged({width:l,height:c}))}))};n();let i=new ResizeObserver(n);return i.observe(document.documentElement),i.observe(document.body),()=>i.disconnect()}async connect(t=new Tb(window.parent,window.parent),r){if(this.transport)throw Error("App is already connected. Call close() before connecting again.");this._initializedSent=!1;try{await super.connect(t);let o=await this.request({method:"ui/initialize",params:{appCapabilities:this._appCapabilities,appInfo:this._appInfo,protocolVersion:uC}},EC,r);if(o===void 0)throw Error(`Server sent invalid initialize result: ${o}`);this._hostCapabilities=o.hostCapabilities,this._hostInfo=o.hostInfo,this._hostContext=o.hostContext,await this.notification({method:"ui/notifications/initialized"}),this._initializedSent=!0,this.options?.autoResize&&this.setupSizeChangedNotifications()}catch(o){throw this.close(),o}}};var ut={global:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>',workspace:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M9 13l2 2 4-4"/></svg>',export:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>',install:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',sync:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="M8 16l4-4 4 4"/><path d="M12 12v9"/></svg>',refresh:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>',folder:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',shieldWarn:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8.3-8 9-4.6-.7-8-4.2-8-9V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>',lock:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',search:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',trash:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',zip:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l7 5z"/><path d="M14 3v5h7"/><path d="M10 12h4M10 16h4"/></svg>'},Eo=typeof window<"u"&&window.location.protocol.startsWith("http")&&window.self===window.top,Qn=Eo?null:new hm({name:"Skill \u4ED3\u5E93",version:"2.3.0"},{}),I=null,Rt="global",er="all",gm="packs",Em="",ko=new Set,Hr=new Set,vm="",bm="",Sm="",_m=!1,ym=!1,$m=!1,cl=!1,Po=!1,il=!0,ol=!0,km=!0,wm=!0,Ab="",Cm="",hw="info",jb=null,_e=null,zm=null,wo="",Io="",al="",zo="",xm="",Im="",Ub=!0,Db=!0,Mb=!1,sl="",Rm="",Lb=!0,Ro="deepseek",Ut=new Set,sn=null,zn="",Jr="",Pm=!1,To="current",xo="",qb="",It=null;function C(e){return String(e??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function NC(e){return!e||e<1024?`${e||0} B`:e<1024*1024?`${(e/1024).toFixed(1)} KB`:`${(e/(1024*1024)).toFixed(2)} MB`}function ue(e,t="ok"){Cm=e,hw=t;let r=document.getElementById("toast");r&&(r.className=`toast ${t}`,r.textContent=e),jb&&window.clearTimeout(jb),jb=window.setTimeout(()=>{Cm="";let o=document.getElementById("toast");o&&(o.className="toast hidden",o.textContent="")},4500)}function he(e){Ab=e;let t=document.getElementById("busy-bar");t&&(t.className=e?"busy-bar":"busy-bar hidden",t.textContent=e)}function Tm(){zm&&(window.clearInterval(zm),zm=null)}function mw(e){Tm(),_e={...e,countdown:3},le(),zm=window.setInterval(()=>{if(!_e){Tm();return}_e.countdown>1?(_e.countdown-=1,pw()):(_e.countdown=0,Tm(),pw())},1e3)}function pw(){let e=document.getElementById("confirm-delete-modal-btn");!e||!_e||(_e.countdown>0?(e.disabled=!0,e.textContent=`\u8BF7\u7B49\u5F85 ${_e.countdown} \u79D2\u540E\u53EF\u5220\u9664...`):(e.disabled=!1,e.textContent="\u786E\u8BA4\u5F7B\u5E95\u5220\u9664"))}function fw(){Tm(),_e=null,le()}async function be(e,t){try{if(Eo){let o=await fetch("/api/call",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:e,arguments:t})}),n=await o.json();return!o.ok||!n.ok?(ue(n.error||"\u64CD\u4F5C\u5931\u8D25","err"),null):n.structuredContent}let r=await Qn.callServerTool({name:e,arguments:t});if(r?.isError){let o=(r.content||[]).map(n=>n.type==="text"?n.text:"").join(" ")||"\u64CD\u4F5C\u5931\u8D25";return ue(o,"err"),null}return r?.structuredContent||null}catch(r){return ue(r?.message||"\u8BF7\u6C42\u5931\u8D25","err"),null}}function Ee(e){if(!e)return;I=e,Io=e.vaultDir,!zn&&e.syncInfo?.gitRemote&&(zn=e.syncInfo.gitRemote),Jr||(Jr=e.vaultDir),e.syncSnapshot?.savedDir&&(qb=e.syncSnapshot.savedDir),e.syncReport&&(It=e.syncReport);let t=new Set(e.packs.filter(r=>r.exportable).map(r=>r.id));Ut=new Set(Array.from(Ut).filter(r=>t.has(r))),le()}async function Om(e){he("\u6B63\u5728\u540C\u6B65\u4ED3\u5E93\u3001\u5957\u88C5\u4E0E\u5DE5\u4F5C\u533A\u72B6\u6001...");let t=await be("app_get_state",{workspacePath:e??I?.activeWorkspace??void 0});he(""),t&&Ee(t)}async function Nm(e,t){if(!I?.activeWorkspace){ue("\u8BF7\u5148\u9009\u62E9\u6216\u6DFB\u52A0\u4E00\u4E2A\u5DE5\u4F5C\u533A\u76EE\u5F55","err");return}let r=Array.from(new Set(e)).sort(),o=await be("app_set_workspace_skills",{workspacePath:I.activeWorkspace,enabledSkills:r});o&&(Ee(o),ue(t||`\u5DF2\u4FDD\u5B58\uFF1A\u5F53\u524D\u5DE5\u4F5C\u533A\u5DF2\u5F00\u542F ${o.enabledSkills.length} \u4E2A\u6280\u80FD`,"ok"))}async function Vb(e,t){if(!I)return;let r=Array.from(new Set(e)).sort(),o=await be("app_set_global_skills",{globalSkills:r,workspacePath:I.activeWorkspace||void 0});o&&(Ee(o),ue(t||`\u5DF2\u4FDD\u5B58\u5168\u5C40\u5E38\u9A7B\uFF1A\u5171 ${o.globalSkills.length} \u4E2A\u6280\u80FD`,"ok"))}function jC(e){if(!I)return;let t=new Set(I.enabledSkills),r=e.wsState!=="all";for(let o of e.skills)r?t.add(o.dirName):t.delete(o.dirName);Nm(Array.from(t),r?`\u5DF2\u4E00\u952E\u5F00\u542F\u5957\u88C5\u300C${e.title}\u300D\uFF08${e.skillCount} \u4E2A\u6280\u80FD\uFF09`:`\u5DF2\u4E00\u952E\u5173\u95ED\u5957\u88C5\u300C${e.title}\u300D`)}function AC(e){if(!I)return;let t=new Set(I.globalSkills),r=e.globalState!=="all";for(let o of e.skills)r?t.add(o.dirName):t.delete(o.dirName);Vb(Array.from(t),r?`\u5DF2\u5C06\u5957\u88C5\u300C${e.title}\u300D\u8BBE\u4E3A\u5168\u5C40\u5E38\u9A7B`:`\u5DF2\u53D6\u6D88\u5957\u88C5\u300C${e.title}\u300D\u7684\u5168\u5C40\u5E38\u9A7B`)}function UC(e){if(!I)return;let t=new Set(I.enabledSkills),r=!t.has(e);r?t.add(e):t.delete(e),Nm(Array.from(t),r?`\u5DF2\u5F00\u542F ${e}`:`\u5DF2\u5173\u95ED ${e}`)}function DC(e){if(!I)return;let t=new Set(I.globalSkills),r=!t.has(e);r?t.add(e):t.delete(e),Vb(Array.from(t),r?`\u5DF2\u5C06 ${e} \u8BBE\u4E3A\u5168\u5C40\u5E38\u9A7B`:`\u5DF2\u53D6\u6D88 ${e} \u5168\u5C40\u5E38\u9A7B`)}function MC(e,t){let r=Em.trim().toLowerCase();return e.filter(o=>{let n=t==="workspace"?o.wsEnabledCount:o.globalEnabledCount;return er==="enabled"&&n===0||er==="disabled"&&n===o.skillCount?!1:!r||o.title.toLowerCase().includes(r)||o.originalDisplayTitle.toLowerCase().includes(r)||o.id.toLowerCase().includes(r)||o.description.toLowerCase().includes(r)?!0:o.skills.some(i=>i.dirName.toLowerCase().includes(r)||i.description.toLowerCase().includes(r))})}function LC(e,t){if(!I)return"";let r=t==="workspace",o=r?e.wsState:e.globalState,n=r?e.wsEnabledCount:e.globalEnabledCount,i=new Set(r?I.enabledSkills:I.globalSkills),a=new Set(I.globalSkills),c=(r?ko:Hr).has(e.id),l=vm===e.id,d=r&&!I.activeWorkspace?"disabled":"",m=o==="all"?`<span class="badge ok">${e.isBundle?"\u6574\u5305\u5DF2\u5F00":"\u5DF2\u5F00\u542F"}</span>`:o==="partial"?`<span class="badge warn">\u5DF2\u5F00 ${n}/${e.skillCount}</span>`:'<span class="badge">\u672A\u5F00\u542F</span>',f=c?`<div class="origin-meta-box">
+container holding the app. Specify either width or maxWidth, and either height or maxHeight.`),locale:p.string().optional().describe("User's language and region preference in BCP 47 format."),timeZone:p.string().optional().describe("User's timezone in IANA format."),userAgent:p.string().optional().describe("Host application identifier."),platform:p.union([p.literal("web"),p.literal("desktop"),p.literal("mobile")]).optional().describe("Platform type for responsive design decisions."),deviceCapabilities:p.object({touch:p.boolean().optional().describe("Whether the device supports touch input."),hover:p.boolean().optional().describe("Whether the device supports hover interactions.")}).optional().describe("Device input capabilities."),safeAreaInsets:p.object({top:p.number().describe("Top safe area inset in pixels."),right:p.number().describe("Right safe area inset in pixels."),bottom:p.number().describe("Bottom safe area inset in pixels."),left:p.number().describe("Left safe area inset in pixels.")}).optional().describe("Mobile safe area boundaries in pixels.")}).passthrough(),TC=p.object({method:p.literal("ui/notifications/host-context-changed"),params:dw.describe("Partial context update containing only changed fields.")}),rD=p.object({method:p.literal("ui/update-model-context"),params:p.object({content:p.array(on).optional().describe("Context content blocks (text, image, etc.)."),structuredContent:p.record(p.string(),p.unknown().describe("Structured content for machine-readable context data.")).optional().describe("Structured content for machine-readable context data.")})}),iD=p.object({method:p.literal("ui/initialize"),params:p.object({appInfo:nn.describe("App identification (name and version)."),appCapabilities:xC.describe("Features and capabilities this app provides."),protocolVersion:p.string().describe("Protocol version this app supports.")})}),EC=p.object({protocolVersion:p.string().describe('Negotiated protocol version string (e.g., "2025-11-21").'),hostInfo:nn.describe("Host application identification and version."),hostCapabilities:zC.describe("Features and capabilities provided by the host."),hostContext:dw.describe("Rich context about the host environment.")}).passthrough(),CC={target:"draft-2020-12"};async function lw(e,t){let r=e["~standard"];if(r.jsonSchema)return r.jsonSchema[t](CC);throw Error(`Schema (vendor: ${r.vendor}) does not implement Standard JSON Schema (~standard.jsonSchema). Use a library that does (zod v4, ArkType, Valibot) or wrap your schema accordingly.`)}async function uw(e,t,r=""){let o=await e["~standard"].validate(t);if(o.issues){let n=o.issues.map(i=>{let a=i.path?.map(s=>typeof s=="object"?s.key:s).join(".");return a?`${a}: ${i.message}`:i.message}).join("; ");throw Error(r+n)}return o.value}function Ob(e){let t=document.documentElement;t.setAttribute("data-theme",e),t.style.colorScheme=e}function Nb(e,t=document.documentElement){for(let[r,o]of Object.entries(e))o!==void 0&&t.style.setProperty(r,o)}function OC(e,t){let r={...e,...t};return t.experimental!==void 0&&(r.experimental={...e.experimental,...t.experimental}),t.tools!==void 0&&(r.tools={...e.tools,...t.tools}),r}var hm=class e extends tl{_appInfo;_appCapabilities;options;_hostCapabilities;_hostInfo;_hostContext;_registeredTools={};_initializedSent=!1;_registeredEvents=new Set;_events=new Rb;_methods=new Pb;setRequestHandler=(...t)=>{let[r,...o]=sw("request",t)??t;this._methods.claim(r,"setRequestHandler"),super.setRequestHandler.call(this,r,...o)};setNotificationHandler=(...t)=>{let[r,...o]=sw("notification",t)??t;this._methods.claim(r,"setNotificationHandler"),super.setNotificationHandler.call(this,r,...o)};removeRequestHandler=t=>{this._methods.release(t),super.removeRequestHandler(t)};removeNotificationHandler=t=>{this._methods.release(t),super.removeNotificationHandler(t)};replaceRequestHandler=(t,...r)=>{this._methods.replace(t),super.setRequestHandler.call(this,t,...r)};_assertInitialized(t){if(this._initializedSent)return;let r=`[ext-apps] App.${t}() called before connect() completed the ui/initialize handshake. Await app.connect() before calling this method, or move data loading to an ontoolresult handler.`;if(this.options?.strict)throw Error(r);console.warn(`${r}. This will throw in a future release.`)}eventSchemas={toolinput:bC,toolinputpartial:SC,toolresult:PC,toolcancelled:_C,hostcontextchanged:TC};static ONE_SHOT_EVENTS=new Set(["toolinput","toolinputpartial","toolresult","toolcancelled"]);_everHadListener=new Set;_assertHandlerTiming(t){if(!e.ONE_SHOT_EVENTS.has(t)||this._everHadListener.has(t)||(this._everHadListener.add(t),!this._initializedSent))return;let r=`[ext-apps] "${String(t)}" handler registered after connect() completed the ui/initialize handshake. The host may have already sent this notification. Register handlers before calling app.connect().`;if(this.options?.strict)throw Error(r);console.warn(r)}setEventHandler(t,r){r&&this._assertHandlerTiming(t),this._ensureEventSlot(t),this._events.setHandler(t,r)}addEventListener(t,r){this._assertHandlerTiming(t),this._ensureEventSlot(t),this._events.addEventListener(t,r)}removeEventListener(t,r){this._events.removeEventListener(t,r)}_ensureEventSlot(t){if(this._registeredEvents.has(t))return;let r=this.eventSchemas[t];if(!r)throw Error(`Unknown event: ${String(t)}`);this.setNotificationHandler(r.shape.method.value,{params:r.shape.params},o=>{let n=o;t==="hostcontextchanged"&&(this._hostContext={...this._hostContext,...n}),this._events.dispatch(t,n)}),this._registeredEvents.add(t)}getEventHandler(t){return this._events.getHandler(t)}warnIfRequestHandlerReplaced(t,r,o){r&&o&&console.warn(`[MCP Apps] ${t} handler replaced. Previous handler will no longer be called.`)}constructor(t,r={},o={autoResize:!0}){super(o),this._appInfo=t,this._appCapabilities=r,this.options=o,this._methods.replace("notifications/cancelled"),this._methods.replace("notifications/progress"),!o.allowUnsafeEval&&p.config({jitless:!0}),this.replaceRequestHandler("ping",n=>(console.log("Received ping:",n.params),{})),this.setEventHandler("hostcontextchanged",void 0)}buildContext(t){return t}registerAppCapabilities(t){if(this.transport)throw Error("Cannot register capabilities after transport is established");this._appCapabilities=OC(this._appCapabilities,t)}registerTool(t,r,o){if(this._registeredTools[t])throw Error(`Tool ${t} is already registered`);let n=this,i=()=>{n._initializedSent&&n._appCapabilities.tools?.listChanged&&n.sendToolListChanged()},a=r.inputSchema!==void 0,s={title:r.title,description:r.description,inputSchema:r.inputSchema,outputSchema:r.outputSchema,annotations:r.annotations,_meta:r._meta,enabled:!0,enable(){this.enabled=!0,i()},disable(){this.enabled=!1,i()},update(c){Object.assign(this,c),i()},remove(){n._registeredTools[t]===s&&(delete n._registeredTools[t],i())},handler:async(c,l)=>{if(!s.enabled)throw Error(`Tool ${t} is disabled`);let d;if(a){let m=s.inputSchema,f=m?await uw(m,c??{},`Invalid input for tool ${t}: `):c??{};d=await o(f,l)}else d=await o(l);return s.outputSchema&&!d.isError&&(d.structuredContent=await uw(s.outputSchema,d.structuredContent,`Invalid output for tool ${t}: `)),d}};return this._registeredTools[t]=s,!this._appCapabilities.tools&&!this.transport&&this.registerAppCapabilities({tools:{listChanged:!0}}),this.ensureToolHandlersInitialized(),i(),s}_toolHandlersInitialized=!1;ensureToolHandlersInitialized(){this._toolHandlersInitialized||(this._toolHandlersInitialized=!0,this.oncalltool=async(t,r)=>{let o=this._registeredTools[t.name];if(!o)throw Error(`Tool ${t.name} not found`);return o.handler(t.arguments,r)},this.onlisttools=async(t,r)=>({tools:await Promise.all(Object.entries(this._registeredTools).filter(([o,n])=>n.enabled).map(async([o,n])=>{let i={name:o,title:n.title,description:n.description,inputSchema:n.inputSchema?await lw(n.inputSchema,"input"):{type:"object",properties:{}}};return n.outputSchema&&(i.outputSchema=await lw(n.outputSchema,"output")),n.annotations&&(i.annotations=n.annotations),n._meta&&(i._meta=n._meta),i}))}))}async sendToolListChanged(t={}){this._assertInitialized("sendToolListChanged"),await this.notification({method:"notifications/tools/list_changed",params:t})}getHostCapabilities(){return this._hostCapabilities}getHostVersion(){return this._hostInfo}getHostContext(){return this._hostContext}get ontoolinput(){return this.getEventHandler("toolinput")}set ontoolinput(t){this.setEventHandler("toolinput",t)}get ontoolinputpartial(){return this.getEventHandler("toolinputpartial")}set ontoolinputpartial(t){this.setEventHandler("toolinputpartial",t)}get ontoolresult(){return this.getEventHandler("toolresult")}set ontoolresult(t){this.setEventHandler("toolresult",t)}get ontoolcancelled(){return this.getEventHandler("toolcancelled")}set ontoolcancelled(t){this.setEventHandler("toolcancelled",t)}get onhostcontextchanged(){return this.getEventHandler("hostcontextchanged")}set onhostcontextchanged(t){this.setEventHandler("hostcontextchanged",t)}_onteardown;get onteardown(){return this._onteardown}set onteardown(t){this.warnIfRequestHandlerReplaced("onteardown",this._onteardown,t),this._onteardown=t,this.replaceRequestHandler("ui/resource-teardown",{params:kC.shape.params,result:wC},(r,o)=>{if(!this._onteardown)throw Error("No onteardown handler set");return this._onteardown(r,o)})}_oncalltool;get oncalltool(){return this._oncalltool}set oncalltool(t){this.warnIfRequestHandlerReplaced("oncalltool",this._oncalltool,t),this._oncalltool=t,this.replaceRequestHandler("tools/call",(r,o)=>{if(!this._oncalltool)throw Error("No oncalltool handler set");return this._oncalltool(r.params,o)})}_onlisttools;get onlisttools(){return this._onlisttools}set onlisttools(t){this.warnIfRequestHandlerReplaced("onlisttools",this._onlisttools,t),this._onlisttools=t,this.replaceRequestHandler("tools/list",(r,o)=>{if(!this._onlisttools)throw Error("No onlisttools handler set");return this._onlisttools(r.params,o)})}assertCapabilityForMethod(t){switch(t){case"sampling/createMessage":if(!this._hostCapabilities?.sampling)throw Error(`Host does not support sampling (required for ${t})`);break}}assertRequestHandlerCapability(t){switch(t){case"tools/call":case"tools/list":if(!this._appCapabilities.tools)throw Error(`Client does not support tool capability (required for ${t})`);return;default:return}}assertNotificationCapability(t){}async callServerTool(t,r){if(this._assertInitialized("callServerTool"),typeof t=="string")throw Error(`callServerTool() expects an object as its first argument, but received a string ("${t}"). Did you mean: callServerTool({ name: "${t}", arguments: { ... } })?`);return await this.request({method:"tools/call",params:t},{onprogress:()=>{},resetTimeoutOnProgress:!0,...r})}async readServerResource(t,r){return this._assertInitialized("readServerResource"),await this.request({method:"resources/read",params:t},r)}async listServerResources(t,r){return this._assertInitialized("listServerResources"),await this.request({method:"resources/list",params:t},r)}async createSamplingMessage(t,r){return this._assertInitialized("createSamplingMessage"),await this.request({method:"sampling/createMessage",params:t},r)}sendMessage(t,r){return this._assertInitialized("sendMessage"),this.request({method:"ui/message",params:t},vC,r)}sendLog(t){return this.notification({method:"notifications/message",params:t})}updateModelContext(t,r){return this._assertInitialized("updateModelContext"),this.request({method:"ui/update-model-context",params:t},Bn,r)}openLink(t,r){return this._assertInitialized("openLink"),this.request({method:"ui/open-link",params:t},hC,r)}sendOpenLink=this.openLink;downloadFile(t,r){return this._assertInitialized("downloadFile"),this.request({method:"ui/download-file",params:t},gC,r)}requestTeardown(t={}){return this.notification({method:"ui/notifications/request-teardown",params:t})}requestDisplayMode(t,r){return this._assertInitialized("requestDisplayMode"),this.request({method:"ui/request-display-mode",params:t},IC,r)}sendSizeChanged(t){return this.notification({method:"ui/notifications/size-changed",params:t})}setupSizeChangedNotifications(){let t=!1,r=0,o=0,n=()=>{t||(t=!0,requestAnimationFrame(()=>{t=!1;let a=document.documentElement,s=a.style.height;a.style.height="max-content";let c=Math.ceil(a.getBoundingClientRect().height);a.style.height=s;let l=Math.ceil(window.innerWidth);(l!==r||c!==o)&&(r=l,o=c,this.sendSizeChanged({width:l,height:c}))}))};n();let i=new ResizeObserver(n);return i.observe(document.documentElement),i.observe(document.body),()=>i.disconnect()}async connect(t=new Tb(window.parent,window.parent),r){if(this.transport)throw Error("App is already connected. Call close() before connecting again.");this._initializedSent=!1;try{await super.connect(t);let o=await this.request({method:"ui/initialize",params:{appCapabilities:this._appCapabilities,appInfo:this._appInfo,protocolVersion:uC}},EC,r);if(o===void 0)throw Error(`Server sent invalid initialize result: ${o}`);this._hostCapabilities=o.hostCapabilities,this._hostInfo=o.hostInfo,this._hostContext=o.hostContext,await this.notification({method:"ui/notifications/initialized"}),this._initializedSent=!0,this.options?.autoResize&&this.setupSizeChangedNotifications()}catch(o){throw this.close(),o}}};var ut={global:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>',workspace:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M9 13l2 2 4-4"/></svg>',export:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>',install:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',sync:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="M8 16l4-4 4 4"/><path d="M12 12v9"/></svg>',refresh:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>',folder:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',shieldWarn:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8.3-8 9-4.6-.7-8-4.2-8-9V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>',lock:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',search:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',trash:'<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',zip:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l7 5z"/><path d="M14 3v5h7"/><path d="M10 12h4M10 16h4"/></svg>'},Eo=typeof window<"u"&&window.location.protocol.startsWith("http")&&window.self===window.top,Qn=Eo?null:new hm({name:"Skill \u4ED3\u5E93",version:"2.3.0"},{}),I=null,Rt="global",er="all",gm="packs",Em="",ko=new Set,Hr=new Set,vm="",bm="",Sm="",_m=!1,ym=!1,$m=!1,cl=!1,Po=!1,il=!0,ol=!0,km=!0,wm=!0,Ab="",Cm="",hw="info",jb=null,_e=null,zm=null,wo="",Io="",al="",zo="",xm="",Im="",Ub=!0,Db=!0,Mb=!1,sl="",Rm="",Lb=!0,Ro="deepseek",Ut=new Set,sn=null,zn="",Jr="",Pm=!1,To="current",xo="",qb="",It=null;function C(e){return String(e??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function NC(e){return!e||e<1024?`${e||0} B`:e<1024*1024?`${(e/1024).toFixed(1)} KB`:`${(e/(1024*1024)).toFixed(2)} MB`}function ue(e,t="ok"){Cm=e,hw=t;let r=document.getElementById("toast");r&&(r.className=`toast ${t}`,r.textContent=e),jb&&window.clearTimeout(jb),jb=window.setTimeout(()=>{Cm="";let o=document.getElementById("toast");o&&(o.className="toast hidden",o.textContent="")},4500)}function he(e){Ab=e;let t=document.getElementById("busy-bar");t&&(t.className=e?"busy-bar":"busy-bar hidden",t.textContent=e)}function Tm(){zm&&(window.clearInterval(zm),zm=null)}function mw(e){Tm(),_e={...e,countdown:3},le(),zm=window.setInterval(()=>{if(!_e){Tm();return}_e.countdown>1?(_e.countdown-=1,pw()):(_e.countdown=0,Tm(),pw())},1e3)}function pw(){let e=document.getElementById("confirm-delete-modal-btn");!e||!_e||(_e.countdown>0?(e.disabled=!0,e.textContent=`\u8BF7\u7B49\u5F85 ${_e.countdown} \u79D2\u540E\u53EF\u5220\u9664...`):(e.disabled=!1,e.textContent="\u786E\u8BA4\u5F7B\u5E95\u5220\u9664"))}function fw(){Tm(),_e=null,le()}async function be(e,t){try{if(Eo){let o=await fetch("/api/call",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:e,arguments:t})}),n=await o.json();return!o.ok||!n.ok?(ue(n.error||"\u64CD\u4F5C\u5931\u8D25","err"),null):n.structuredContent}let r=await Qn.callServerTool({name:e,arguments:t});if(r?.isError){let o=(r.content||[]).map(n=>n.type==="text"?n.text:"").join(" ")||"\u64CD\u4F5C\u5931\u8D25";return ue(o,"err"),null}return r?.structuredContent||null}catch(r){return ue(r?.message||"\u8BF7\u6C42\u5931\u8D25","err"),null}}function Ee(e){if(!e)return;I=e,Io=e.vaultDir,!zn&&e.syncInfo?.gitRemote&&(zn=e.syncInfo.gitRemote),Jr||(Jr=e.vaultDir),e.syncSnapshot?.savedDir&&(qb=e.syncSnapshot.savedDir),e.syncReport&&(It=e.syncReport);let t=new Set(e.packs.filter(r=>r.exportable).map(r=>r.id));Ut=new Set(Array.from(Ut).filter(r=>t.has(r))),le()}async function Om(e){he("\u6B63\u5728\u540C\u6B65\u4ED3\u5E93\u3001\u5957\u88C5\u4E0E\u5DE5\u4F5C\u533A\u72B6\u6001...");let t=await be("app_get_state",{workspacePath:e??I?.activeWorkspace??void 0});he(""),t&&Ee(t)}async function Nm(e,t){if(!I?.activeWorkspace){ue("\u8BF7\u5148\u9009\u62E9\u6216\u6DFB\u52A0\u4E00\u4E2A\u5DE5\u4F5C\u533A\u76EE\u5F55","err");return}let r=Array.from(new Set(e)).sort(),o=await be("app_set_workspace_skills",{workspacePath:I.activeWorkspace,enabledSkills:r});o&&(Ee(o),ue(t||`\u5DF2\u4FDD\u5B58\uFF1A\u5F53\u524D\u5DE5\u4F5C\u533A\u5DF2\u5F00\u542F ${o.enabledSkills.length} \u4E2A\u6280\u80FD`,"ok"))}async function Vb(e,t){if(!I)return;let r=Array.from(new Set(e)).sort(),o=await be("app_set_global_skills",{globalSkills:r,workspacePath:I.activeWorkspace||void 0});o&&(Ee(o),ue(t||`\u5DF2\u4FDD\u5B58\u5168\u5C40\u5E38\u9A7B\uFF1A\u5171 ${o.globalSkills.length} \u4E2A\u6280\u80FD`,"ok"))}function jC(e){if(!I)return;let t=new Set(I.enabledSkills),r=e.wsState!=="all";for(let o of e.skills)r?t.add(o.dirName):t.delete(o.dirName);Nm(Array.from(t),r?`\u5DF2\u4E00\u952E\u5F00\u542F\u5957\u88C5\u300C${e.title}\u300D\uFF08${e.skillCount} \u4E2A\u6280\u80FD\uFF09`:`\u5DF2\u4E00\u952E\u5173\u95ED\u5957\u88C5\u300C${e.title}\u300D`)}function AC(e){if(!I)return;let t=new Set(I.globalSkills),r=e.globalState!=="all";for(let o of e.skills)r?t.add(o.dirName):t.delete(o.dirName);Vb(Array.from(t),r?`\u5DF2\u5C06\u5957\u88C5\u300C${e.title}\u300D\u8BBE\u4E3A\u5168\u5C40\u5E38\u9A7B`:`\u5DF2\u53D6\u6D88\u5957\u88C5\u300C${e.title}\u300D\u7684\u5168\u5C40\u5E38\u9A7B`)}function UC(e){if(!I)return;let t=new Set(I.enabledSkills),r=!t.has(e);r?t.add(e):t.delete(e),Nm(Array.from(t),r?`\u5DF2\u5F00\u542F ${e}`:`\u5DF2\u5173\u95ED ${e}`)}function DC(e){if(!I)return;let t=new Set(I.globalSkills),r=!t.has(e);r?t.add(e):t.delete(e),Vb(Array.from(t),r?`\u5DF2\u5C06 ${e} \u8BBE\u4E3A\u5168\u5C40\u5E38\u9A7B`:`\u5DF2\u53D6\u6D88 ${e} \u5168\u5C40\u5E38\u9A7B`)}function MC(e,t){let r=Em.trim().toLowerCase();return e.filter(o=>{let n=t==="workspace"?o.wsEnabledCount:o.globalEnabledCount;return er==="enabled"&&n===0||er==="disabled"&&n===o.skillCount?!1:!r||o.title.toLowerCase().includes(r)||o.originalDisplayTitle.toLowerCase().includes(r)||o.id.toLowerCase().includes(r)||o.description.toLowerCase().includes(r)?!0:o.skills.some(i=>i.dirName.toLowerCase().includes(r)||i.description.toLowerCase().includes(r))})}function LC(e,t){if(!I)return"";let r=t==="workspace",o=r?e.wsState:e.globalState,n=r?e.wsEnabledCount:e.globalEnabledCount,i=new Set(r?I.enabledSkills:I.globalSkills),a=new Set(I.globalSkills),c=(r?ko:Hr).has(e.id),l=vm===e.id,d=r&&!I.activeWorkspace?"disabled":"",m=o==="all"?`<span class="badge ok">${e.isBundle?"\u6574\u5305\u5DF2\u5F00":"\u5DF2\u5F00\u542F"}</span>`:o==="partial"?`<span class="badge warn">\u5DF2\u5F00 ${n}/${e.skillCount}</span>`:'<span class="badge">\u672A\u5F00\u542F</span>',f=c?`<div class="origin-meta-box">
         <div class="origin-row">
           <span class="origin-label">\u539F\u59CB\u63D2\u4EF6 / \u5957\u88C5\u540D\u79F0\uFF1A</span>
           <span class="origin-val">${C(e.originalDisplayTitle)}</span>
@@ -985,26 +990,28 @@ container holding the app. Specify either width or maxWidth, and either height o
           <span class="slider"></span>
         </label>
         <div class="ext-main">
-          <div class="ext-head">
-            <span class="ext-title">${C(e.title)}</span>
-            ${e.isOfficial?'<span class="badge official">\u5B98\u65B9\u63D2\u4EF6</span>':""}
-            <span class="badge ${e.enabled?"ok":""}">${e.enabled?"\u5DF2\u5F00\u542F":"\u5DF2\u5173\u95ED"}</span>
-            ${e.hasMcp?'<span class="badge info">\u542B MCP \u5DE5\u5177</span>':""}
-            ${e.allSkillsInVault?'<span class="badge">\u6280\u80FD\u5DF2\u5165\u5E93</span>':""}
+          <div class="ext-top-line">
+            <div class="ext-head">
+              <span class="ext-title">${C(e.title)}</span>
+              ${e.isOfficial?'<span class="badge official">\u5B98\u65B9\u63D2\u4EF6</span>':""}
+              <span class="badge ${e.enabled?"ok":""}">${e.enabled?"\u5DF2\u5F00\u542F":"\u5DF2\u5173\u95ED"}</span>
+              ${e.hasMcp?'<span class="badge info">\u542B MCP \u5DE5\u5177</span>':""}
+              ${e.allSkillsInVault?'<span class="badge">\u6280\u80FD\u5DF2\u5165\u5E93</span>':""}
+            </div>
+            <div class="ext-right">
+              ${t?`<button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${C(e.dirName)}" title="\u91CD\u65B0\u540C\u6B65\u6574\u5305\u8FDB\u4ED3\u5E93\uFF08${e.skillCount} \u6280\u80FD\uFF09">\u540C\u6B65 (${e.skillCount})</button>`:""}
+              ${e.dirName!=="skill-vault"?`<button class="btn btn-ghost-danger btn-xs btn-icon-text" data-action="ask-delete-ext" data-ext="${C(e.cliName||e.name)}" data-title="${C(e.title)}" data-skills="${e.skillCount}" title="\u5378\u8F7D\u6574\u4E2A\u63D2\u4EF6">
+                      ${ut.trash}<span>\u5378\u8F7D</span>
+                    </button>`:""}
+            </div>
           </div>
           <div class="ext-desc">${C(e.description||e.dirName)}</div>
-          ${e.githubUrl?`<div class="origin-row" style="margin-top:3px;font-size:13.5px;">
-                  <span class="muted">GitHub \u5730\u5740\uFF1A</span>
+          ${e.githubUrl?`<div class="ext-gh-row">
+                  <span class="muted">GitHub\uFF1A</span>
                   <code>${C(e.githubUrl)}</code>
-                  <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="open-external-url" data-url="${C(e.githubUrl)}">\u6253\u5F00</button>
-                  <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="copy-url" data-url="${C(e.githubUrl)}">\u590D\u5236</button>
+                  <button class="btn btn-xs" data-action="open-external-url" data-url="${C(e.githubUrl)}">\u6253\u5F00</button>
+                  <button class="btn btn-xs" data-action="copy-url" data-url="${C(e.githubUrl)}">\u590D\u5236</button>
                 </div>`:""}
-          <div class="ext-actions">
-            ${t?`<button class="btn btn-sm" data-action="sync-ext-pack" data-dir="${C(e.dirName)}">\u91CD\u65B0\u540C\u6B65\u6574\u5305\u8FDB\u4ED3\u5E93\uFF08${e.skillCount} \u6280\u80FD\uFF09</button>`:""}
-            ${e.dirName!=="skill-vault"?`<button class="btn btn-ghost-danger btn-sm btn-icon-text" data-action="ask-delete-ext" data-ext="${C(e.cliName||e.name)}" data-title="${C(e.title)}" data-skills="${e.skillCount}">
-                    ${ut.trash}<span>\u5378\u8F7D\u6574\u4E2A\u63D2\u4EF6</span>
-                  </button>`:""}
-          </div>
         </div>
       </div>
     </div>`}function gw(e,t){if(e.length===0)return'<div class="empty-box">\u6CA1\u6709\u5339\u914D\u7684\u5957\u88C5\u6216\u6280\u80FD</div>';let r=e.filter(a=>a.isOfficial),o=e.filter(a=>!a.isOfficial),n=t==="workspace",i=(a,s,c,l,d)=>{if(s.length===0)return"";let m=s.filter(f=>n?f.wsEnabledCount>0:f.globalEnabledCount>0).length;return`
