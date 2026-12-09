@@ -98,6 +98,10 @@ interface SyncInfo {
   deletedPluginsCount: number;
   isGitRepo: boolean;
   gitRemote: string;
+  gitInstalled?: boolean;
+  gitUserName?: string;
+  gitUserEmail?: string;
+  gitIdentityConfigured?: boolean;
 }
 
 interface SyncReport {
@@ -127,8 +131,29 @@ interface VaultState {
   syncInfo?: SyncInfo;
   syncSnapshot?: { savedDir: string; pluginsCount: number; globalSkillsCount: number; updatedAt: string } | null;
   syncReport?: SyncReport | null;
+  gitConfigResult?: { userName: string; userEmail: string; commands: string[] } | null;
+  syncPush?: {
+    pushed: boolean;
+    hadChanges: boolean;
+    remoteUrl: string;
+    userName: string;
+    userEmail: string;
+    pushedAt: string;
+    snapshot: { savedDir: string; pluginsCount: number; globalSkillsCount: number };
+  } | null;
   installed?: string[];
   packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
+}
+
+interface SelfUpdateInfo {
+  currentVersion: string;
+  localCommit: string;
+  remoteCommit: string;
+  hasUpdate: boolean;
+  isGitInstall: boolean;
+  repoUrl: string;
+  checkedAt: string;
+  error?: string;
 }
 
 interface ExportZipResult {
@@ -169,6 +194,7 @@ const ICONS = {
   search: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
   trash: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`,
   zip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l7 5z"/><path d="M14 3v5h7"/><path d="M10 12h4M10 16h4"/></svg>`,
+  brand: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L4 7.5 12 12l8-4.5L12 3z"/><path d="M4 12.5L12 17l8-4.5"/><path d="M4 17.5L12 22l8-4.5"/></svg>`,
 };
 
 const isStandaloneWeb =
@@ -193,10 +219,6 @@ let showEditVaultDir = false;
 let showSavePreset = false;
 let foldSystemExts = false;
 let foldGlobalPacks = false;
-let foldGlobalOfficial = true;
-let foldGlobalUser = true;
-let foldWsOfficial = true;
-let foldWsUser = true;
 let busyMessage = "";
 let toastText = "";
 let toastKind: "ok" | "err" | "info" = "info";
@@ -228,11 +250,21 @@ let lastExportZip: ExportZipResult | null = null;
 // 换机同步表单与报告状态
 let syncRemoteUrl = "";
 let syncLocalFolderInput = "";
+let gitUserNameInput = "";
+let gitUserEmailInput = "";
+let gitIdentityDirty = false;
+let foldGitConfig: boolean | null = null;
+let gitConfigFeedback: { ok: boolean; title: string; detail: string; commands?: string[] } | null = null;
+let syncPushFeedback: { ok: boolean; title: string; detail: string; time: string } | null = null;
+let syncPullFeedback: { ok: boolean; title: string; detail: string; time: string } | null = null;
 let showSnapshotPicker = false;
 let snapshotSaveMode: "current" | "custom" = "current";
 let snapshotCustomDir = "";
 let lastSnapshotSavedDir = "";
 let lastSyncReport: SyncReport | null = null;
+let selfUpdateInfo: SelfUpdateInfo | null = null;
+let checkingSelfUpdate = false;
+let selfUpdateCheckedOnce = false;
 
 function escapeHtml(s: string): string {
   return String(s ?? "")
@@ -258,6 +290,7 @@ function showToast(msg: string, kind: "ok" | "err" | "info" = "ok") {
     el.textContent = msg;
   }
   if (toastTimer) window.clearTimeout(toastTimer);
+  const duration = kind === "err" ? 7000 : 4500;
   toastTimer = window.setTimeout(() => {
     toastText = "";
     const t = document.getElementById("toast");
@@ -265,7 +298,7 @@ function showToast(msg: string, kind: "ok" | "err" | "info" = "ok") {
       t.className = "toast hidden";
       t.textContent = "";
     }
-  }, 4500);
+  }, duration);
 }
 
 function setBusy(msg: string) {
@@ -322,10 +355,10 @@ function closeDeleteModal() {
   render();
 }
 
-async function callServer<T = VaultState>(
+async function callServerResult<T = VaultState>(
   name: string,
   args: Record<string, unknown>
-): Promise<T | null> {
+): Promise<{ data: T | null; error: string }> {
   try {
     if (isStandaloneWeb) {
       const resp = await fetch("/api/call", {
@@ -335,10 +368,11 @@ async function callServer<T = VaultState>(
       });
       const json = await resp.json();
       if (!resp.ok || !json.ok) {
-        showToast(json.error || "操作失败", "err");
-        return null;
+        const errText = json.error || "操作失败";
+        showToast(errText, "err");
+        return { data: null, error: errText };
       }
-      return json.structuredContent as T;
+      return { data: json.structuredContent as T, error: "" };
     }
 
     const res = await mcpApp!.callServerTool({ name, arguments: args });
@@ -346,15 +380,25 @@ async function callServer<T = VaultState>(
       const txt =
         (res.content || [])
           .map((c: any) => (c.type === "text" ? c.text : ""))
-          .join(" ") || "操作失败";
+          .join(" ")
+          .trim() || "操作失败";
       showToast(txt, "err");
-      return null;
+      return { data: null, error: txt };
     }
-    return (res?.structuredContent as unknown as T) || null;
+    return { data: (res?.structuredContent as unknown as T) || null, error: "" };
   } catch (err: any) {
-    showToast(err?.message || "请求失败", "err");
-    return null;
+    const msg = err?.message || "请求失败";
+    showToast(msg, "err");
+    return { data: null, error: msg };
   }
+}
+
+async function callServer<T = VaultState>(
+  name: string,
+  args: Record<string, unknown>
+): Promise<T | null> {
+  const res = await callServerResult<T>(name, args);
+  return res.data;
 }
 
 function applyState(next: VaultState | null) {
@@ -363,6 +407,10 @@ function applyState(next: VaultState | null) {
   editVaultInput = next.vaultDir;
   if (!syncRemoteUrl && next.syncInfo?.gitRemote) syncRemoteUrl = next.syncInfo.gitRemote;
   if (!syncLocalFolderInput) syncLocalFolderInput = next.vaultDir;
+  if (!gitIdentityDirty && next.syncInfo) {
+    gitUserNameInput = next.syncInfo.gitUserName || "";
+    gitUserEmailInput = next.syncInfo.gitUserEmail || "";
+  }
   if (next.syncSnapshot?.savedDir) lastSnapshotSavedDir = next.syncSnapshot.savedDir;
   if (next.syncReport) lastSyncReport = next.syncReport;
   const exportablePackIds = new Set(next.packs.filter((p) => p.exportable).map((p) => p.id));
@@ -370,6 +418,24 @@ function applyState(next: VaultState | null) {
     Array.from(exportSelectedPackIds).filter((id) => exportablePackIds.has(id))
   );
   render();
+  if (!selfUpdateCheckedOnce) {
+    selfUpdateCheckedOnce = true;
+    void checkSelfUpdateSilent();
+  }
+}
+
+async function checkSelfUpdateSilent() {
+  if (checkingSelfUpdate) return;
+  checkingSelfUpdate = true;
+  try {
+    const res = await callServerResult<SelfUpdateInfo>("app_check_self_update", { force: false });
+    if (res.data) {
+      selfUpdateInfo = res.data;
+      render();
+    }
+  } finally {
+    checkingSelfUpdate = false;
+  }
 }
 
 async function refreshState(workspacePath?: string) {
@@ -495,10 +561,10 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
 
   const stateBadge =
     packState === "all"
-      ? `<span class="badge ok">${pack.isBundle ? "整包已开" : "已开启"}</span>`
+      ? `<span class="status-dot ok"><i class="dot"></i>${pack.isBundle ? "整包已开" : "已开启"}</span>`
       : packState === "partial"
-      ? `<span class="badge warn">已开 ${enabledCount}/${pack.skillCount}</span>`
-      : `<span class="badge">未开启</span>`;
+      ? `<span class="status-dot warn"><i class="dot"></i>已开 ${enabledCount}/${pack.skillCount}</span>`
+      : "";
 
   const originMetaHtml = isExpanded
     ? `<div class="origin-meta-box">
@@ -574,16 +640,16 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
           <div class="pack-head">
             <span class="pack-title">${escapeHtml(pack.title)}</span>
             ${pack.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
-            ${pack.isBundle ? `<span class="badge bundle">套装 · ${pack.skillCount} 技能</span>` : ""}
+            ${pack.isBundle ? `<span class="meta-sep">· ${pack.skillCount} 技能</span>` : ""}
             ${stateBadge}
-            ${!pack.exportable ? `<span class="badge agy-only" title="${escapeHtml(pack.exportBlockReason)}">仅 Antigravity</span>` : ""}
+            ${!pack.exportable ? `<span class="meta-warn" title="${escapeHtml(pack.exportBlockReason)}">· 仅 Antigravity</span>` : ""}
           </div>
           <div class="pack-desc">${escapeHtml(pack.description)}</div>
         </div>
 
         <div class="pack-right">
-          <button class="btn btn-sm" data-action="start-rename-pack" data-pack="${escapeHtml(pack.id)}" title="自定义中文名称与备注">改名</button>
-          <button class="btn btn-sm" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
+          <button class="btn btn-ghost btn-sm" data-action="start-rename-pack" data-pack="${escapeHtml(pack.id)}" title="自定义中文名称与备注">改名</button>
+          <button class="btn btn-ghost btn-sm" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
             ${isExpanded ? "收起 ▴" : `展开 (${pack.skillCount}) ▾`}
           </button>
           <button class="btn btn-ghost-danger btn-sm btn-icon-text" data-action="ask-delete-pack" data-pack="${escapeHtml(pack.id)}" title="整包删除该套装（含 3 秒确认）">
@@ -633,9 +699,9 @@ function renderExtensionCard(ext: ExtensionItem): string {
             <div class="ext-head">
               <span class="ext-title">${escapeHtml(ext.title)}</span>
               ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
-              <span class="badge ${ext.enabled ? "ok" : ""}">${ext.enabled ? "已开启" : "已关闭"}</span>
-              ${ext.hasMcp ? `<span class="badge info">含 MCP 工具</span>` : ""}
-              ${ext.allSkillsInVault ? `<span class="badge">技能已入库</span>` : ""}
+              ${ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`}
+              ${ext.hasMcp ? `<span class="meta-sep">· 含 MCP</span>` : ""}
+              ${ext.allSkillsInVault ? `<span class="meta-sep">· 已入库</span>` : ""}
             </div>
             <div class="ext-right">
               ${
@@ -675,60 +741,7 @@ function renderGroupedPacks(
   if (packs.length === 0) {
     return `<div class="empty-box">没有匹配的套装或技能</div>`;
   }
-  const officialPacks = packs.filter((p) => p.isOfficial);
-  const userPacks = packs.filter((p) => !p.isOfficial);
-  const isWs = scope === "workspace";
-
-  const renderGroup = (
-    title: string,
-    list: PackItem[],
-    folded: boolean,
-    foldAction: string,
-    isOfficialGroup: boolean
-  ) => {
-    if (list.length === 0) return "";
-    const activePacksCount = list.filter((p) =>
-      isWs ? p.wsEnabledCount > 0 : p.globalEnabledCount > 0
-    ).length;
-    return `
-      <div class="fold-group">
-        <button class="fold-head" data-action="${foldAction}">
-          <div class="fold-head-left">
-            <span class="fold-caret">${folded ? "▸" : "▾"}</span>
-            <span class="fold-title">${escapeHtml(title)}</span>
-            ${isOfficialGroup ? `<span class="badge official">官方</span>` : ""}
-            <span class="badge">${list.length} 套装</span>
-            <span class="badge ${activePacksCount > 0 ? "ok" : ""}">已开 ${activePacksCount}</span>
-          </div>
-          <span class="fold-toggle-txt">${folded ? "展开" : "收起"}</span>
-        </button>
-        ${
-          folded
-            ? ""
-            : `<div class="pack-list fold-body">${list.map((p) => renderPackCard(p, scope)).join("")}</div>`
-        }
-      </div>
-    `;
-  };
-
-  return `
-    <div class="fold-groups-wrap">
-      ${renderGroup(
-        "用户安装",
-        userPacks,
-        isWs ? foldWsUser : foldGlobalUser,
-        isWs ? "toggle-fold-ws-user" : "toggle-fold-global-user",
-        false
-      )}
-      ${renderGroup(
-        "官方插件",
-        officialPacks,
-        isWs ? foldWsOfficial : foldGlobalOfficial,
-        isWs ? "toggle-fold-ws-official" : "toggle-fold-global-official",
-        true
-      )}
-    </div>
-  `;
+  return `<div class="pack-list">${packs.map((p) => renderPackCard(p, scope)).join("")}</div>`;
 }
 
 function renderGlobalTab(): string {
@@ -939,7 +952,7 @@ function renderWorkspaceTab(): string {
       </div>
     </section>
 
-    <section class="pack-list">${listHtml}</section>
+    <section class="packs-stage">${listHtml}</section>
   `;
 }
 
@@ -1131,7 +1144,10 @@ function renderInstallTab(): string {
       <p class="muted desc-p">支持单个包含 <code>SKILL.md</code> 的目录，或包含多个 Skill 子目录的套装父文件夹（自动跳过 <code>node_modules</code> 和 <code>.git</code>）。</p>
       <div class="form-col">
         <label class="field-label">本地文件夹绝对路径</label>
-        <input id="local-input" class="input" placeholder="例如：D:\\my-skills\\my-pack" value="${escapeHtml(localInput)}" />
+        <div class="ws-select-row">
+          <input id="local-input" class="input" placeholder="例如：D:\\my-skills\\my-pack" value="${escapeHtml(localInput)}" />
+          <button class="btn btn-md" data-action="browse-local-install">浏览</button>
+        </div>
         <label class="field-label">中文套装名称（可选）</label>
         <input id="local-pack-name" class="input" placeholder="例如：我的自定义文案套装" value="${escapeHtml(localPackName)}" />
         <label class="check-row">
@@ -1146,10 +1162,20 @@ function renderInstallTab(): string {
   `;
 }
 
+function buildGitConfigCmdPreview(name: string, email: string): string {
+  const safeName = (name.trim() || "<你的用户名>").replace(/"/g, '\\"');
+  const safeEmail = (email.trim() || "<你的邮箱>").replace(/"/g, '\\"');
+  return `git config --global user.name "${safeName}" && git config --global user.email "${safeEmail}"`;
+}
+
 function renderSyncTab(): string {
   if (!state) return "";
   const info = state.syncInfo;
   const timeText = info?.updatedAt ? new Date(info.updatedAt).toLocaleString("zh-CN") : "尚未生成";
+  const gitInstalled = info?.gitInstalled !== false;
+  const gitIdentityReady = Boolean(info?.gitIdentityConfigured);
+  const isGitConfigFolded = foldGitConfig !== null ? foldGitConfig : gitIdentityReady;
+  const cmdPreview = buildGitConfigCmdPreview(gitUserNameInput, gitUserEmailInput);
 
   return `
     <div class="page-head">
@@ -1165,6 +1191,7 @@ function renderSyncTab(): string {
           <span class="stat-pill">已记录插件 <b>${info?.pluginsCount ?? 0}</b> 个</span>
           <span class="stat-pill">全局常驻 <b>${info?.globalSkillsCount ?? 0}</b> 项</span>
           <span class="stat-pill">同步删除记录 <b>${info?.deletedPluginsCount ?? 0}</b> 条</span>
+          <span class="stat-pill">全局 Git 身份：<b>${!gitInstalled ? "未安装 Git" : gitIdentityReady ? escapeHtml(info?.gitUserName || "已配置") : "未配置"}</b></span>
         </div>
       </div>
       <div class="ws-hint">最近快照时间：<code>${escapeHtml(timeText)}</code>${info?.sourceHost ? ` · 来源设备：<code>${escapeHtml(info.sourceHost)}</code>` : ""}${info?.gitRemote ? ` · Git 远端：<code>${escapeHtml(info.gitRemote)}</code>` : ""}</div>
@@ -1211,11 +1238,92 @@ function renderSyncTab(): string {
             : ""
         }
 
-        <label class="field-label" style="margin-top:6px;">或推送到你自己的私有 Git 仓库（如 <code>用户名/my-skills-backup</code>）</label>
+        <div class="git-config-box">
+          <button class="fold-section-head" data-action="toggle-fold-git-config">
+            <div class="fold-head-left">
+              <span class="fold-caret">${isGitConfigFolded ? "▸" : "▾"}</span>
+              <span class="strong-label">配置全局 Git 身份（推送到 GitHub 必备，请自行填写）</span>
+              ${
+                !gitInstalled
+                  ? `<span class="badge warn">本机未检测到 Git</span>`
+                  : gitIdentityReady
+                    ? `<span class="badge ok">已配置：${escapeHtml(info?.gitUserName || "")}</span>`
+                    : `<span class="badge warn">未配置 · 需先填写</span>`
+              }
+            </div>
+            <span class="fold-toggle-txt">${isGitConfigFolded ? "展开" : "收起"}</span>
+          </button>
+          ${
+            isGitConfigFolded
+              ? ""
+              : `<p class="muted small-note">提交并推送备份到 GitHub 需要本机全局 <code>user.name</code> 与 <code>user.email</code>。填写后点击「执行全局 Git 身份配置」，将直接写入本机 <code>~/.gitconfig</code>。</p>
+                 <div class="git-form-grid">
+                   <div class="git-field">
+                     <label class="field-label" for="git-user-name">Git 用户名（<code>user.name</code>）</label>
+                     <input id="git-user-name" class="input" placeholder="请自行填写，例如：zhangsan 或 GitHub 用户名" value="${escapeHtml(gitUserNameInput)}" />
+                   </div>
+                   <div class="git-field">
+                     <label class="field-label" for="git-user-email">Git 邮箱（<code>user.email</code>）</label>
+                     <input id="git-user-email" class="input" placeholder="请自行填写，例如：you@example.com（建议填写 GitHub 邮箱）" value="${escapeHtml(gitUserEmailInput)}" />
+                   </div>
+                 </div>
+                 <div class="git-cmd-preview">
+                   <span class="muted">对应命令：</span>
+                   <code id="git-cmd-code">${escapeHtml(cmdPreview)}</code>
+                 </div>
+                 <div class="export-actions">
+                   <button class="btn btn-md" data-action="save-git-identity">执行全局 Git 身份配置</button>
+                   <button class="btn btn-sm" data-action="copy-git-config-cmd">复制配置命令</button>
+                 </div>
+                 ${
+                   gitConfigFeedback
+                     ? gitConfigFeedback.ok
+                       ? `<div class="export-result-box">
+                           <div class="export-result-head">
+                             <span class="badge ok">配置成功</span>
+                             <span class="export-result-name">${escapeHtml(gitConfigFeedback.title)}</span>
+                           </div>
+                           <div class="export-result-path">${escapeHtml(gitConfigFeedback.detail)}</div>
+                         </div>`
+                       : `<div class="sync-error-box">
+                           <div class="sync-error-head">
+                             <span class="badge err">配置失败</span>
+                             <span class="sync-error-title">${escapeHtml(gitConfigFeedback.title)}</span>
+                           </div>
+                           <div class="sync-error-detail">${escapeHtml(gitConfigFeedback.detail)}</div>
+                         </div>`
+                     : ""
+                 }`
+          }
+        </div>
+
+        <label class="field-label" style="margin-top:6px;">推送到你自己的 GitHub 私有仓库（如 <code>用户名/my-skills-backup</code>，需本机已登录 Git 凭据 / PAT）</label>
         <div class="ws-select-row">
           <input id="sync-remote-input" class="input" placeholder="例如：dengouxiong-source/my-skills-backup 或完整 https://github.com/..." value="${escapeHtml(syncRemoteUrl)}" />
-          <button class="btn btn-md" data-action="sync-git-push">快照并推送到 Git</button>
+          <button class="btn btn-primary btn-md" data-action="sync-git-push">快照并推送到 GitHub</button>
         </div>
+
+        ${
+          syncPushFeedback
+            ? syncPushFeedback.ok
+              ? `<div class="export-result-box">
+                  <div class="export-result-head">
+                    <span class="badge ok">推送成功</span>
+                    <span class="export-result-name">${escapeHtml(syncPushFeedback.title)}</span>
+                  </div>
+                  <div class="export-result-path">${escapeHtml(syncPushFeedback.detail)}</div>
+                  <div class="muted small-note">完成时间：${escapeHtml(syncPushFeedback.time)}</div>
+                </div>`
+              : `<div class="sync-error-box">
+                  <div class="sync-error-head">
+                    <span class="badge err">推送失败</span>
+                    <span class="sync-error-title">${escapeHtml(syncPushFeedback.title)}</span>
+                  </div>
+                  <div class="sync-error-detail">${escapeHtml(syncPushFeedback.detail)}</div>
+                  <div class="sync-error-tips">排查建议：① 确认上方全局 Git 用户名与邮箱已配置正确；② 确认 GitHub 仓库已创建且地址无误；③ 确认本机已通过 Git 凭据管理器 / Token (PAT) 或 SSH 完成 GitHub 授权。</div>
+                </div>`
+            : ""
+        }
       </div>
     </section>
 
@@ -1237,6 +1345,18 @@ function renderSyncTab(): string {
           <button class="btn btn-primary btn-md" data-action="sync-git-pull">从 Git 拉取并一键恢复</button>
         </div>
       </div>
+
+      ${
+        syncPullFeedback && !syncPullFeedback.ok
+          ? `<div class="sync-error-box" style="margin-top:10px;">
+              <div class="sync-error-head">
+                <span class="badge err">拉取失败</span>
+                <span class="sync-error-title">${escapeHtml(syncPullFeedback.title)}</span>
+              </div>
+              <div class="sync-error-detail">${escapeHtml(syncPullFeedback.detail)}</div>
+            </div>`
+          : ""
+      }
 
       ${
         lastSyncReport
@@ -1306,82 +1426,101 @@ function render() {
 
   root.innerHTML = `
     <div class="app-shell">
-      <aside class="sidebar">
-        <div class="sb-brand">
-          <div class="brand-icon">仓</div>
-          <div class="brand-meta">
-            <div class="brand-title">Skill 仓库</div>
-            <div class="mode-badge">${isStandaloneWeb ? "独立 Web 版" : "Antigravity 面板"}</div>
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-brand">
+            <div class="brand-icon">${ICONS.brand}</div>
+            <div class="brand-meta">
+              <div class="brand-title">Skill 仓库</div>
+              <div class="mode-badge">${state.packs.length} 套装 · ${state.skills.length} 技能</div>
+            </div>
+          </div>
+
+          <div class="topbar-update">
+            ${
+              selfUpdateInfo?.hasUpdate
+                ? `<button class="update-pill has-update" data-action="run-self-update" title="发现远端新提交（${escapeHtml(selfUpdateInfo.localCommit || "本地")} → ${escapeHtml(selfUpdateInfo.remoteCommit)}），点击一键更新本地插件">
+                    <span class="update-dot"></span>
+                    <span>发现新版本 · 一键更新</span>
+                  </button>`
+                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.11.0")}）">
+                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.11.0")}</span>
+                    <span class="update-sep">·</span>
+                    <span>${checkingSelfUpdate ? "检测中..." : "检查更新"}</span>
+                  </button>`
+            }
           </div>
         </div>
+      </header>
 
-        <nav class="sb-nav">
-          <button class="nav-item ${currentTab === "global" ? "active" : ""}" data-action="switch-tab" data-tab="global">
-            <span class="nav-ico">${ICONS.global}</span>
-            <span class="nav-label">全局常驻</span>
-            <span class="nav-count">${state.globalSkills.length}</span>
-          </button>
-          <button class="nav-item ${currentTab === "workspace" ? "active" : ""}" data-action="switch-tab" data-tab="workspace">
-            <span class="nav-ico">${ICONS.workspace}</span>
-            <span class="nav-label">工作区套装</span>
-            <span class="nav-count">${state.enabledSkills.length}</span>
-          </button>
-          <button class="nav-item ${currentTab === "export" ? "active" : ""}" data-action="switch-tab" data-tab="export">
-            <span class="nav-ico">${ICONS.export}</span>
-            <span class="nav-label">Skill 导出</span>
-            <span class="nav-count">${exportablePackCount}</span>
-          </button>
-          <button class="nav-item ${currentTab === "install" ? "active" : ""}" data-action="switch-tab" data-tab="install">
-            <span class="nav-ico">${ICONS.install}</span>
-            <span class="nav-label">安装新skill</span>
-          </button>
-          <button class="nav-item ${currentTab === "sync" ? "active" : ""}" data-action="switch-tab" data-tab="sync">
-            <span class="nav-ico">${ICONS.sync}</span>
-            <span class="nav-label">换机同步</span>
-          </button>
-        </nav>
+      <div class="body-shell">
+        <aside class="left-dock-rail" aria-label="主导航">
+          <nav class="left-dock">
+            <button class="nav-item ${currentTab === "global" ? "active" : ""}" data-action="switch-tab" data-tab="global">
+              <span class="nav-count">${state.globalSkills.length}</span>
+              <span class="nav-ico">${ICONS.global}</span>
+              <span class="nav-label">全局常驻</span>
+            </button>
+            <button class="nav-item ${currentTab === "workspace" ? "active" : ""}" data-action="switch-tab" data-tab="workspace">
+              <span class="nav-count">${state.enabledSkills.length}</span>
+              <span class="nav-ico">${ICONS.workspace}</span>
+              <span class="nav-label">工作区套装</span>
+            </button>
+            <button class="nav-item ${currentTab === "export" ? "active" : ""}" data-action="switch-tab" data-tab="export">
+              <span class="nav-count">${exportablePackCount}</span>
+              <span class="nav-ico">${ICONS.export}</span>
+              <span class="nav-label">Skill 导出</span>
+            </button>
+            <button class="nav-item ${currentTab === "install" ? "active" : ""}" data-action="switch-tab" data-tab="install">
+              <span class="nav-ico">${ICONS.install}</span>
+              <span class="nav-label">安装新skill</span>
+            </button>
+            <button class="nav-item ${currentTab === "sync" ? "active" : ""}" data-action="switch-tab" data-tab="sync">
+              <span class="nav-ico">${ICONS.sync}</span>
+              <span class="nav-label">换机同步</span>
+            </button>
 
-        <div class="sb-footer">
-          <button class="vault-card" data-action="pick-vault-folder" title="点击弹出系统文件夹选择框，切换本机 Skill 统一仓库路径">
-            <div class="vault-card-top">
-              <span class="vault-ico">${ICONS.folder}</span>
-              <span class="vault-card-title">统一仓库路径</span>
-            </div>
-            <div class="vault-card-path">${escapeHtml(state.vaultDir)}</div>
-            <div class="vault-card-stat">${state.packs.length} 个套装 · ${state.skills.length} 个技能</div>
-          </button>
-          <button class="btn btn-sm sb-refresh" data-action="refresh">
-            ${ICONS.refresh}<span>刷新同步</span>
-          </button>
-        </div>
-      </aside>
+            <div class="dock-sep"></div>
 
-      <div class="content-pane">
-        ${
-          showEditVaultDir
-            ? `<div class="vault-edit-bar">
-                <input id="vault-dir-input" class="input" placeholder="统一仓库目录，例如 H:\\skill" value="${escapeHtml(editVaultInput)}" />
-                <button class="btn btn-primary btn-sm" data-action="save-vault-dir">保存路径</button>
-                <button class="btn btn-sm" data-action="toggle-edit-vault">取消</button>
-              </div>`
-            : ""
-        }
+            <button class="nav-item dock-vault-btn" data-action="pick-vault-folder" title="当前本地仓库：${escapeHtml(state.vaultDir)}（点击弹出系统文件夹选择框切换）">
+              <span class="nav-ico">${ICONS.folder}</span>
+              <span class="nav-label">本地仓库</span>
+              <span class="dock-vault-path">${escapeHtml(state.vaultDir)}</span>
+            </button>
 
-        <div id="busy-bar" class="busy-bar ${busyMessage ? "" : "hidden"}">${escapeHtml(busyMessage)}</div>
+            <button class="dock-refresh-btn" data-action="refresh" title="刷新同步状态">
+              ${ICONS.refresh}<span>刷新</span>
+            </button>
+          </nav>
+        </aside>
 
-        <main class="main-body">
+        <div class="content-pane">
           ${
-            currentTab === "global"
-              ? renderGlobalTab()
-              : currentTab === "workspace"
-              ? renderWorkspaceTab()
-              : currentTab === "export"
-              ? renderExportTab()
-              : currentTab === "install"
-              ? renderInstallTab()
-              : renderSyncTab()
+            showEditVaultDir
+              ? `<div class="vault-edit-bar">
+                  <input id="vault-dir-input" class="input" placeholder="统一仓库目录，例如 H:\\skill" value="${escapeHtml(editVaultInput)}" />
+                  <button class="btn btn-primary btn-sm" data-action="save-vault-dir">保存路径</button>
+                  <button class="btn btn-sm" data-action="toggle-edit-vault">取消</button>
+                </div>`
+              : ""
           }
-        </main>
+
+          <div id="busy-bar" class="busy-bar ${busyMessage ? "" : "hidden"}">${escapeHtml(busyMessage)}</div>
+
+          <main class="main-body">
+            ${
+              currentTab === "global"
+                ? renderGlobalTab()
+                : currentTab === "workspace"
+                ? renderWorkspaceTab()
+                : currentTab === "export"
+                ? renderExportTab()
+                : currentTab === "install"
+                ? renderInstallTab()
+                : renderSyncTab()
+            }
+          </main>
+        </div>
       </div>
     </div>
 
@@ -1431,10 +1570,32 @@ function bindEvents() {
   bindInput("gh-filter", (v) => (ghFilter = v));
   bindInput("local-input", (v) => (localInput = v));
   bindInput("local-pack-name", (v) => (localPackName = v));
-  bindInput("sync-remote-input", (v) => (syncRemoteUrl = v));
-  bindInput("sync-pull-remote", (v) => (syncRemoteUrl = v));
+  bindInput("sync-remote-input", (v) => {
+    syncRemoteUrl = v;
+    const other = document.getElementById("sync-pull-remote") as HTMLInputElement | null;
+    if (other && other.value !== v) other.value = v;
+  });
+  bindInput("sync-pull-remote", (v) => {
+    syncRemoteUrl = v;
+    const other = document.getElementById("sync-remote-input") as HTMLInputElement | null;
+    if (other && other.value !== v) other.value = v;
+  });
   bindInput("sync-local-folder", (v) => (syncLocalFolderInput = v));
   bindInput("snapshot-custom-dir", (v) => (snapshotCustomDir = v));
+  const updateGitPreview = () => {
+    const codeEl = document.getElementById("git-cmd-code");
+    if (codeEl) codeEl.textContent = buildGitConfigCmdPreview(gitUserNameInput, gitUserEmailInput);
+  };
+  bindInput("git-user-name", (v) => {
+    gitUserNameInput = v;
+    gitIdentityDirty = true;
+    updateGitPreview();
+  });
+  bindInput("git-user-email", (v) => {
+    gitUserEmailInput = v;
+    gitIdentityDirty = true;
+    updateGitPreview();
+  });
 
   root.querySelectorAll<HTMLInputElement>('input[type="radio"][data-action="set-snap-mode"]').forEach((el) => {
     el.onchange = () => {
@@ -1506,9 +1667,53 @@ function bindEvents() {
           await refreshState();
           showToast("已刷新仓库与工作区状态", "info");
           break;
+        case "check-self-update": {
+          if (checkingSelfUpdate) return;
+          checkingSelfUpdate = true;
+          render();
+          const res = await callServerResult<SelfUpdateInfo>("app_check_self_update", { force: true });
+          checkingSelfUpdate = false;
+          if (res.data) {
+            selfUpdateInfo = res.data;
+            render();
+            if (res.data.error) {
+              showToast(res.data.error, "err");
+            } else if (res.data.hasUpdate) {
+              showToast(`发现新版本（${res.data.remoteCommit}），点击右上角「一键更新」即可更新本地插件！`, "info");
+            } else {
+              showToast(`当前已是最新版本（v${res.data.currentVersion}${res.data.localCommit ? ` · ${res.data.localCommit}` : ""}）`, "ok");
+            }
+          } else {
+            render();
+          }
+          break;
+        }
+        case "run-self-update": {
+          setBusy("正在从 GitHub 拉取并自动更新本地 Skill 仓库插件...");
+          const res = await callServerResult<VaultState & { selfUpdateResult?: { newVersion: string; newCommit: string; updateInfo?: SelfUpdateInfo } }>(
+            "app_run_self_update",
+            { workspacePath: state!.activeWorkspace || undefined }
+          );
+          setBusy("");
+          if (res.data) {
+            if (res.data.selfUpdateResult?.updateInfo) {
+              selfUpdateInfo = res.data.selfUpdateResult.updateInfo;
+            }
+            applyState(res.data);
+            const ver = res.data.selfUpdateResult?.newVersion || selfUpdateInfo?.currentVersion || "";
+            if (isStandaloneWeb) {
+              showToast(`已更新至最新版（v${ver}），即将自动刷新页面...`, "ok");
+              window.setTimeout(() => window.location.reload(), 1400);
+            } else {
+              showToast(`已更新至最新版（v${ver}）！重新打开面板或重启 Antigravity 即可完整生效。`, "ok");
+            }
+          }
+          break;
+        }
         case "switch-tab":
           currentTab = (el.dataset.tab as TabKey) || "global";
           render();
+          window.scrollTo(0, 0);
           break;
         case "set-filter":
           filterMode = (el.dataset.val as FilterMode) || "all";
@@ -1695,6 +1900,17 @@ function bindEvents() {
           }
           break;
         }
+        case "browse-local-install": {
+          const picked = await callServer<{ cancelled: boolean; path: string }>("app_pick_folder", {
+            title: "请选择要导入的本地 Skill 文件夹",
+            initialDir: localInput || state!.vaultDir,
+          });
+          if (picked && !picked.cancelled && picked.path) {
+            localInput = picked.path;
+            render();
+          }
+          break;
+        }
         case "toggle-edit-vault":
           showEditVaultDir = !showEditVaultDir;
           if (state) editVaultInput = state.vaultDir;
@@ -1772,38 +1988,7 @@ function bindEvents() {
         case "toggle-fold-global-packs":
           foldGlobalPacks = !foldGlobalPacks;
           if (foldGlobalPacks) {
-            // 折叠大区块时，把下面所有子标题和子技能一并收起
-            foldGlobalOfficial = true;
-            foldGlobalUser = true;
             expandedGlobalPacks.clear();
-          }
-          render();
-          break;
-        case "toggle-fold-global-official":
-          foldGlobalOfficial = !foldGlobalOfficial;
-          if (foldGlobalOfficial && state) {
-            for (const p of state.packs) if (p.isOfficial) expandedGlobalPacks.delete(p.id);
-          }
-          render();
-          break;
-        case "toggle-fold-global-user":
-          foldGlobalUser = !foldGlobalUser;
-          if (foldGlobalUser && state) {
-            for (const p of state.packs) if (!p.isOfficial) expandedGlobalPacks.delete(p.id);
-          }
-          render();
-          break;
-        case "toggle-fold-ws-official":
-          foldWsOfficial = !foldWsOfficial;
-          if (foldWsOfficial && state) {
-            for (const p of state.packs) if (p.isOfficial) expandedPacks.delete(p.id);
-          }
-          render();
-          break;
-        case "toggle-fold-ws-user":
-          foldWsUser = !foldWsUser;
-          if (foldWsUser && state) {
-            for (const p of state.packs) if (!p.isOfficial) expandedPacks.delete(p.id);
           }
           render();
           break;
@@ -1903,35 +2088,140 @@ function bindEvents() {
           }
           break;
         }
-        case "sync-git-push": {
-          setBusy("正在生成快照并推送整个 Skill 仓库到私有 Git 备份库...");
-          const next = await callServer<VaultState>("app_sync_git_push", {
-            remoteUrl: syncRemoteUrl.trim() || undefined,
+        case "toggle-fold-git-config": {
+          const currentlyFolded = foldGitConfig !== null ? foldGitConfig : Boolean(state!.syncInfo?.gitIdentityConfigured);
+          foldGitConfig = !currentlyFolded;
+          render();
+          break;
+        }
+        case "save-git-identity": {
+          const userName = gitUserNameInput.trim();
+          const userEmail = gitUserEmailInput.trim();
+          if (!userName || !userEmail) {
+            const msg = "请先自行填写全局 Git 用户名（user.name）和邮箱（user.email）";
+            gitConfigFeedback = { ok: false, title: "参数未填写完整", detail: msg };
+            showToast(msg, "err");
+            render();
+            return;
+          }
+          setBusy("正在执行全局 Git 身份配置...");
+          const res = await callServerResult<VaultState>("app_sync_git_config", {
+            userName,
+            userEmail,
             workspacePath: state!.activeWorkspace || undefined,
           });
           setBusy("");
-          if (next) {
-            applyState(next);
-            showToast("已成功生成快照并推送到 Git 备份库！", "ok");
+          if (res.data) {
+            gitIdentityDirty = false;
+            const cfg = res.data.gitConfigResult;
+            gitConfigFeedback = {
+              ok: true,
+              title: "已写入本机全局 Git 配置（~/.gitconfig）",
+              detail: `当前身份：${cfg?.userName || userName} <${cfg?.userEmail || userEmail}>`,
+              commands: cfg?.commands,
+            };
+            applyState(res.data);
+            showToast("全局 Git 身份配置成功！", "ok");
+          } else {
+            const rawErr = res.error || "未知错误，请检查本机 Git 安装与 ~/.gitconfig 权限。";
+            const detail = /not found on mcp server/i.test(rawErr)
+              ? `${rawErr}\n提示：Antigravity 后台的 skill-vault MCP 服务尚未重启加载新工具，请在插件管理中重载/重启 skill-vault（或重启 Antigravity）后重试，也可先点击上方「复制配置命令」在终端执行。`
+              : rawErr;
+            gitConfigFeedback = {
+              ok: false,
+              title: "全局 Git 身份配置失败",
+              detail,
+            };
+            render();
+          }
+          break;
+        }
+        case "copy-git-config-cmd": {
+          const cmd = buildGitConfigCmdPreview(gitUserNameInput, gitUserEmailInput);
+          try {
+            await navigator.clipboard.writeText(cmd);
+            showToast("已复制全局 Git 配置命令", "ok");
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = cmd;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            showToast("已复制全局 Git 配置命令", "ok");
+          }
+          break;
+        }
+        case "sync-git-push": {
+          const remoteTrimmed = syncRemoteUrl.trim();
+          if (!remoteTrimmed && !state!.syncInfo?.gitRemote) {
+            const msg = "请先填写你的 GitHub 私有备份仓库地址（如 用户名/my-skills-backup）";
+            syncPushFeedback = { ok: false, title: "缺少 Git 仓库地址", detail: msg, time: new Date().toLocaleTimeString("zh-CN") };
+            showToast(msg, "err");
+            render();
+            return;
+          }
+          setBusy("正在生成快照并推送整个 Skill 仓库到 GitHub...");
+          const res = await callServerResult<VaultState>("app_sync_git_push", {
+            remoteUrl: remoteTrimmed || undefined,
+            userName: gitUserNameInput.trim() || undefined,
+            userEmail: gitUserEmailInput.trim() || undefined,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          const nowStr = new Date().toLocaleTimeString("zh-CN");
+          if (res.data) {
+            gitIdentityDirty = false;
+            const pushInfo = res.data.syncPush;
+            syncPushFeedback = {
+              ok: true,
+              title: pushInfo?.hadChanges ? "已生成快照提交并推送到 GitHub" : "本地与远端已是最新状态，推送完成",
+              detail: `目标仓库：${pushInfo?.remoteUrl || remoteTrimmed || state!.syncInfo?.gitRemote || "origin"} · 提交身份：${pushInfo?.userName || gitUserNameInput} <${pushInfo?.userEmail || gitUserEmailInput}>`,
+              time: nowStr,
+            };
+            applyState(res.data);
+            showToast("已成功生成快照并推送到 GitHub 备份库！", "ok");
+          } else {
+            syncPushFeedback = {
+              ok: false,
+              title: "推送到 GitHub 失败",
+              detail: res.error || "推送失败，请检查 Git 身份、仓库地址及 GitHub 授权凭据。",
+              time: nowStr,
+            };
+            render();
           }
           break;
         }
         case "sync-git-pull": {
           if (!syncRemoteUrl.trim()) {
-            showToast("请填写你的私有 Git 备份库地址", "err");
+            const msg = "请填写你的私有 Git 备份库地址";
+            syncPullFeedback = { ok: false, title: "缺少 Git 仓库地址", detail: msg, time: new Date().toLocaleTimeString("zh-CN") };
+            showToast(msg, "err");
+            render();
             return;
           }
           setBusy(`正在从 Git 拉取到 ${state!.vaultDir} 并一键恢复到本机 Antigravity...`);
-          const next = await callServer<VaultState>("app_sync_git_pull", {
+          const res = await callServerResult<VaultState>("app_sync_git_pull", {
             remoteUrl: syncRemoteUrl.trim(),
             targetDir: state!.vaultDir,
             autoRestore: true,
             workspacePath: state!.activeWorkspace || undefined,
           });
           setBusy("");
-          if (next) {
-            applyState(next);
+          if (res.data) {
+            syncPullFeedback = null;
+            applyState(res.data);
             showToast("已从 Git 拉取完成并一键同步恢复到本机 Antigravity！", "ok");
+          } else {
+            syncPullFeedback = {
+              ok: false,
+              title: "从 Git 拉取或同步恢复失败",
+              detail: res.error || "拉取失败，请检查仓库地址、网络连接或 GitHub 授权凭据。",
+              time: new Date().toLocaleTimeString("zh-CN"),
+            };
+            render();
           }
           break;
         }

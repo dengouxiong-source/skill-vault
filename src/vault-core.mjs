@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 export const VAULT_LINK_DIR_NAME = "skill-vault-link";
@@ -1468,6 +1469,114 @@ export function uninstallExtensionAndVaultSync(pluginName, { vaultDir, workspace
 
 // === 跨电脑换机同步引擎 ===
 
+function formatGitError(err, actionLabel = "Git 操作") {
+  if (err?.code === "ENOENT") {
+    return `${actionLabel}失败：未检测到 Git 命令，请先在本机安装 Git 并重启面板。`;
+  }
+  const stderr = Buffer.isBuffer(err?.stderr) ? err.stderr.toString("utf8") : String(err?.stderr || "");
+  const stdout = Buffer.isBuffer(err?.stdout) ? err.stdout.toString("utf8") : String(err?.stdout || "");
+  const rawMsg = [stderr, stdout]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join("\n") || String(err?.message || "").replace(/^Command failed:[^\n]*\n?/i, "").trim();
+
+  let reason = `${actionLabel}失败`;
+  if (/Author identity unknown|unable to auto-detect email address|Please tell me who you are/i.test(rawMsg)) {
+    reason = `${actionLabel}失败：未配置全局 Git 身份（user.name / user.email），请先在上方填写并保存全局 Git 身份后再推送。`;
+  } else if (
+    /Authentication failed|Invalid username or token|Logon failed|could not read Username|Permission denied \(publickey\)|403|terminal prompts disabled/i.test(
+      rawMsg
+    )
+  ) {
+    reason = `${actionLabel}失败：GitHub 身份认证失败，请确认本机已登录 Git 凭据管理器 / 配置有效的 Personal Access Token (PAT) 或 SSH 密钥，且对该仓库有写入权限。`;
+  } else if (/Repository not found|does not appear to be a git repository|404/i.test(rawMsg)) {
+    reason = `${actionLabel}失败：未找到目标 Git 仓库，请检查仓库地址是否正确、是否已在 GitHub 创建且当前账号有权限访问。`;
+  } else if (/non-fast-forward|fetch first|rejected|failed to push some refs/i.test(rawMsg)) {
+    reason = `${actionLabel}失败：远端分支存在本地没有的新提交，推送被 GitHub 拒绝；请先拉取合并或确认目标仓库分支状态。`;
+  } else if (/Could not resolve host|Failed to connect|timed out|ETIMEDOUT|Connection reset|Recv failure|SSL/i.test(rawMsg)) {
+    reason = `${actionLabel}失败：连接 GitHub 网络超时或失败，请检查网络连接或代理设置后重试。`;
+  } else if (/src refspec .* does not match any/i.test(rawMsg)) {
+    reason = `${actionLabel}失败：本地仓库暂无有效分支提交，无法推送到远端 main 分支。`;
+  } else if (err?.killed || /ETIMEDOUT/i.test(String(err?.code || ""))) {
+    reason = `${actionLabel}超时：Git 执行时间过长，请检查网络连接或凭据弹窗后重试。`;
+  }
+
+  return rawMsg ? `${reason}\n详情：${rawMsg}` : reason;
+}
+
+function runGit(args, { actionLabel = "Git 操作", timeout = 30000, nonInteractive = false } = {}) {
+  try {
+    const env = nonInteractive ? { ...process.env, GIT_TERMINAL_PROMPT: "0" } : process.env;
+    return execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout,
+      env,
+    }).trim();
+  } catch (err) {
+    throw new Error(formatGitError(err, actionLabel));
+  }
+}
+
+export function getGlobalGitIdentity() {
+  let gitInstalled = true;
+  try {
+    execFileSync("git", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 4000 });
+  } catch (err) {
+    if (err?.code === "ENOENT") gitInstalled = false;
+  }
+  if (!gitInstalled) {
+    return { gitInstalled: false, userName: "", userEmail: "", configured: false };
+  }
+  const readGlobalKey = (key) => {
+    try {
+      return execFileSync("git", ["config", "--global", "--get", key], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4000,
+      }).trim();
+    } catch {
+      return "";
+    }
+  };
+  const userName = readGlobalKey("user.name");
+  const userEmail = readGlobalKey("user.email");
+  return {
+    gitInstalled: true,
+    userName,
+    userEmail,
+    configured: Boolean(userName && userEmail),
+  };
+}
+
+export function setGlobalGitIdentity({ userName, userEmail }) {
+  const name = String(userName || "").trim();
+  const email = String(userEmail || "").trim();
+  if (!name) {
+    throw new Error("请填写全局 Git 用户名（user.name）");
+  }
+  if (!email) {
+    throw new Error("请填写全局 Git 邮箱（user.email）");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("请输入有效的 Git 邮箱地址（例如 name@example.com）");
+  }
+  runGit(["config", "--global", "user.name", name], { actionLabel: "配置全局 Git 用户名", timeout: 10000 });
+  runGit(["config", "--global", "user.email", email], { actionLabel: "配置全局 Git 邮箱", timeout: 10000 });
+  const saved = getGlobalGitIdentity();
+  if (!saved.userName || !saved.userEmail) {
+    throw new Error("全局 Git 身份写入后校验失败，请检查本机 ~/.gitconfig 权限");
+  }
+  return {
+    userName: saved.userName,
+    userEmail: saved.userEmail,
+    commands: [
+      `git config --global user.name "${saved.userName}"`,
+      `git config --global user.email "${saved.userEmail}"`,
+    ],
+  };
+}
+
 export function getSyncInfo(vaultDir) {
   const targetVault = normalizeFsPath(vaultDir);
   const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
@@ -1485,6 +1594,7 @@ export function getSyncInfo(vaultDir) {
       gitRemote = "";
     }
   }
+  const identity = getGlobalGitIdentity();
   return {
     hasSnapshot: Boolean(manifest),
     updatedAt: manifest?.updatedAt || "",
@@ -1494,6 +1604,10 @@ export function getSyncInfo(vaultDir) {
     deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
     isGitRepo,
     gitRemote,
+    gitInstalled: identity.gitInstalled,
+    gitUserName: identity.userName,
+    gitUserEmail: identity.userEmail,
+    gitIdentityConfigured: identity.configured,
   };
 }
 
@@ -1702,68 +1816,148 @@ export function restoreVaultSyncToMachine(vaultDir, dataDir) {
   return report;
 }
 
-export function gitPushVaultBackup({ vaultDir, remoteUrl }) {
+function resolveGitRemoteUrl(input) {
+  const trimmed = String(input || "").trim();
+  if (!trimmed) return "";
+  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+    return `https://github.com/${trimmed}.git`;
+  }
+  return trimmed;
+}
+
+export function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
+  const currentIdentity = getGlobalGitIdentity();
+  if (!currentIdentity.gitInstalled) {
+    throw new Error("未检测到 Git 命令，请先在本机安装 Git 并重启面板后再推送。");
+  }
+
+  const inputName = String(userName || "").trim();
+  const inputEmail = String(userEmail || "").trim();
+  if (inputName || inputEmail) {
+    if (!inputName || !inputEmail) {
+      throw new Error("全局 Git 用户名（user.name）和邮箱（user.email）需同时填写完整后再配置或推送。");
+    }
+    if (inputName !== currentIdentity.userName || inputEmail !== currentIdentity.userEmail) {
+      setGlobalGitIdentity({ userName: inputName, userEmail: inputEmail });
+    }
+  }
+
+  const verifiedIdentity = getGlobalGitIdentity();
+  if (!verifiedIdentity.configured) {
+    throw new Error("尚未配置全局 Git 身份（user.name 和 user.email），请先在上方填写并执行配置后再推送到 GitHub。");
+  }
+
   const targetVault = normalizeFsPath(vaultDir);
   const snapshot = createVaultSyncSnapshot(targetVault);
 
   if (!fs.existsSync(path.join(targetVault, ".git"))) {
-    execFileSync("git", ["-C", targetVault, "init", "-b", "main"], { stdio: "pipe", timeout: 15000 });
+    runGit(["-C", targetVault, "init", "-b", "main"], { actionLabel: "初始化 Git 仓库", timeout: 15000 });
   }
 
-  const trimmedRemote = String(remoteUrl || "").trim();
-  if (trimmedRemote) {
-    let resolvedUrl = trimmedRemote;
-    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
-      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
-    }
+  const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
+  if (resolvedUrl) {
     try {
-      execFileSync("git", ["-C", targetVault, "remote", "set-url", "origin", resolvedUrl], { stdio: "pipe" });
+      runGit(["-C", targetVault, "remote", "set-url", "origin", resolvedUrl], {
+        actionLabel: "更新 Git 远程仓库地址",
+        timeout: 10000,
+      });
     } catch {
-      execFileSync("git", ["-C", targetVault, "remote", "add", "origin", resolvedUrl], { stdio: "pipe" });
+      runGit(["-C", targetVault, "remote", "add", "origin", resolvedUrl], {
+        actionLabel: "绑定 Git 远程仓库地址",
+        timeout: 10000,
+      });
     }
   }
 
-  let hasOrigin = false;
+  let actualRemote = "";
   try {
-    const u = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], { encoding: "utf8" }).trim();
-    hasOrigin = Boolean(u);
+    actualRemote = runGit(["-C", targetVault, "remote", "get-url", "origin"], {
+      actionLabel: "读取远程仓库地址",
+      timeout: 5000,
+    });
   } catch {
-    hasOrigin = false;
+    actualRemote = "";
   }
-  if (!hasOrigin) {
-    throw new Error("请先填写你的私有 Git 备份仓库地址（如 用户名/my-skill-backup）");
+  if (!actualRemote) {
+    throw new Error("请先填写你的 GitHub 私有备份仓库地址（如 用户名/my-skills-backup 或完整仓库 URL）。");
   }
 
-  execFileSync("git", ["-C", targetVault, "add", "-A"], { stdio: "pipe", timeout: 30000 });
-  const status = execFileSync("git", ["-C", targetVault, "status", "--short"], { encoding: "utf8" }).trim();
+  runGit(["-C", targetVault, "add", "-A"], { actionLabel: "暂存仓库文件", timeout: 30000 });
+  const status = runGit(["-C", targetVault, "status", "--short"], { actionLabel: "检查仓库变更", timeout: 15000 });
   if (status) {
     const msg = `sync: backup skills & plugins (${new Date().toISOString().slice(0, 19)})`;
-    execFileSync("git", ["-C", targetVault, "commit", "-m", msg], { stdio: "pipe", timeout: 30000 });
+    runGit(["-C", targetVault, "commit", "-m", msg], { actionLabel: "提交备份快照", timeout: 30000 });
   }
-  execFileSync("git", ["-C", targetVault, "push", "-u", "origin", "main"], { stdio: "pipe", timeout: 90000 });
-  return { pushed: true, snapshot, hadChanges: Boolean(status) };
+
+  let hasHead = false;
+  try {
+    execFileSync("git", ["-C", targetVault, "rev-parse", "--verify", "HEAD"], {
+      stdio: "ignore",
+      timeout: 5000,
+    });
+    hasHead = true;
+  } catch {
+    hasHead = false;
+  }
+  if (!hasHead) {
+    throw new Error("本地仓库没有任何可提交的备份文件，无法推送到远端。");
+  }
+
+  runGit(["-C", targetVault, "branch", "-M", "main"], { actionLabel: "切换本地主分支为 main", timeout: 10000 });
+  runGit(["-C", targetVault, "push", "-u", "origin", "main"], {
+    actionLabel: "推送到 GitHub",
+    timeout: 90000,
+    nonInteractive: true,
+  });
+
+  return {
+    pushed: true,
+    snapshot,
+    hadChanges: Boolean(status),
+    remoteUrl: actualRemote,
+    userName: verifiedIdentity.userName,
+    userEmail: verifiedIdentity.userEmail,
+    pushedAt: new Date().toISOString(),
+  };
 }
 
 export function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore = true }) {
   const dest = normalizeFsPath(targetDir);
-  const trimmedRemote = String(remoteUrl || "").trim();
+  const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
 
   if (fs.existsSync(path.join(dest, ".git"))) {
-    execFileSync("git", ["-C", dest, "pull", "--rebase", "origin", "main"], { stdio: "pipe", timeout: 90000 });
-  } else {
-    if (!trimmedRemote) {
-      throw new Error("请输入 Git 备份仓库地址");
+    if (resolvedUrl) {
+      try {
+        runGit(["-C", dest, "remote", "set-url", "origin", resolvedUrl], {
+          actionLabel: "更新远程仓库地址",
+          timeout: 10000,
+        });
+      } catch {
+        runGit(["-C", dest, "remote", "add", "origin", resolvedUrl], {
+          actionLabel: "绑定远程仓库地址",
+          timeout: 10000,
+        });
+      }
     }
-    let resolvedUrl = trimmedRemote;
-    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
-      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
+    runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
+      actionLabel: "从 Git 拉取最新备份",
+      timeout: 90000,
+      nonInteractive: true,
+    });
+  } else {
+    if (!resolvedUrl) {
+      throw new Error("请输入 Git 备份仓库地址");
     }
     if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
       // 若当前统一仓库已有本地文件但尚未绑定 Git，先拉到临时目录再合并同步到目标目录
       const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-pull-"));
       const cloneTmp = path.join(tmpBase, "repo");
       try {
-        execFileSync("git", ["clone", resolvedUrl, cloneTmp], { stdio: "pipe", timeout: 120000 });
+        runGit(["clone", resolvedUrl, cloneTmp], {
+          actionLabel: "克隆 Git 备份仓库",
+          timeout: 120000,
+          nonInteractive: true,
+        });
         for (const e of fs.readdirSync(cloneTmp, { withFileTypes: true })) {
           const srcPath = path.join(cloneTmp, e.name);
           const dstPath = path.join(dest, e.name);
@@ -1783,7 +1977,11 @@ export function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore 
       }
     } else {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 120000 });
+      runGit(["clone", resolvedUrl, dest], {
+        actionLabel: "克隆 Git 备份仓库",
+        timeout: 120000,
+        nonInteractive: true,
+      });
     }
   }
 
@@ -2100,4 +2298,205 @@ export function syncToExternalIde({ workspacePath, skillNames, targetIde, vaultD
   }
 
   throw new Error(`不支持的目标工具: ${targetIde}`);
+}
+
+// === 插件自动检测更新与一键本地自更新 ===
+
+const DEFAULT_PLUGIN_REPO_URL = "https://github.com/dengouxiong-source/skill-vault.git";
+const UPDATE_CACHE_TTL_MS = 30 * 60 * 1000;
+
+export function getPluginRootDir() {
+  const selfDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidate = path.resolve(selfDir, "..");
+  if (fs.existsSync(path.join(candidate, "plugin.json")) || fs.existsSync(path.join(candidate, "package.json"))) {
+    return candidate;
+  }
+  return path.join(getHomeGeminiDir(), "config", "plugins", "skill-vault");
+}
+
+function readPluginManifestMeta(pluginRoot) {
+  const pj = readJsonSafe(path.join(pluginRoot, "plugin.json"), {});
+  const pkg = readJsonSafe(path.join(pluginRoot, "package.json"), {});
+  const rawRepo = String(pj.repository || pkg.repository?.url || pkg.repository || DEFAULT_PLUGIN_REPO_URL).trim();
+  const repoUrl = rawRepo.endsWith(".git") ? rawRepo : `${rawRepo.replace(/\/+$/, "")}.git`;
+  return {
+    version: String(pj.version || pkg.version || "2.11.0"),
+    repoUrl,
+  };
+}
+
+export function checkPluginSelfUpdate({ force = false } = {}) {
+  const pluginRoot = getPluginRootDir();
+  const { version: currentVersion, repoUrl } = readPluginManifestMeta(pluginRoot);
+  const cachePath = path.join(pluginRoot, ".update-check-cache.json");
+  const isGitInstall = fs.existsSync(path.join(pluginRoot, ".git"));
+
+  let localFull = "";
+  let localCommit = "";
+  if (isGitInstall) {
+    try {
+      localFull = execFileSync("git", ["-C", pluginRoot, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4000,
+      }).trim();
+      localCommit = localFull.slice(0, 7);
+    } catch {
+      localFull = "";
+    }
+  }
+
+  if (!force) {
+    const cached = readJsonSafe(cachePath, null);
+    if (
+      cached &&
+      cached.checkedAt &&
+      Date.now() - new Date(cached.checkedAt).getTime() < UPDATE_CACHE_TTL_MS &&
+      cached.localFull === localFull &&
+      cached.currentVersion === currentVersion
+    ) {
+      return cached;
+    }
+  }
+
+  let remoteFull = "";
+  let remoteCommit = "";
+  let error = "";
+  try {
+    const out = execFileSync("git", ["ls-remote", repoUrl, "refs/heads/main"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 10000,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    }).trim();
+    const firstToken = out.split(/\s+/)[0] || "";
+    if (/^[0-9a-f]{40}$/i.test(firstToken)) {
+      remoteFull = firstToken;
+      remoteCommit = firstToken.slice(0, 7);
+    }
+  } catch (err) {
+    error = formatGitError(err, "检查插件更新");
+  }
+
+  const hasUpdate = Boolean(remoteFull && (!localFull || remoteFull !== localFull));
+  const result = {
+    currentVersion,
+    localFull,
+    localCommit,
+    remoteFull,
+    remoteCommit,
+    hasUpdate,
+    isGitInstall,
+    repoUrl,
+    checkedAt: new Date().toISOString(),
+    error,
+  };
+
+  if (!error) {
+    try {
+      fs.writeFileSync(cachePath, JSON.stringify(result, null, 2) + "\n", "utf8");
+    } catch {
+      // ignore cache write failure
+    }
+  }
+  return result;
+}
+
+export function runPluginSelfUpdate() {
+  const pluginRoot = getPluginRootDir();
+  const { version: prevVersion, repoUrl } = readPluginManifestMeta(pluginRoot);
+  const isGitInstall = fs.existsSync(path.join(pluginRoot, ".git"));
+  let previousCommit = "";
+  let newCommit = "";
+
+  if (isGitInstall) {
+    try {
+      previousCommit = execFileSync("git", ["-C", pluginRoot, "rev-parse", "--short", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4000,
+      }).trim();
+    } catch {
+      previousCommit = "";
+    }
+
+    const dirty = runGit(["-C", pluginRoot, "status", "--porcelain"], {
+      actionLabel: "检查插件本地修改",
+      timeout: 8000,
+    });
+    if (dirty) {
+      throw new Error("检测到插件目录存在未提交的本地修改，为避免覆盖你的改动，请先提交或清理后再执行自动更新。");
+    }
+
+    runGit(["-C", pluginRoot, "fetch", "origin", "main"], {
+      actionLabel: "获取远端最新版本",
+      timeout: 45000,
+      nonInteractive: true,
+    });
+    runGit(["-C", pluginRoot, "pull", "--ff-only", "origin", "main"], {
+      actionLabel: "更新本地 Skill 仓库插件",
+      timeout: 60000,
+      nonInteractive: true,
+    });
+
+    try {
+      newCommit = execFileSync("git", ["-C", pluginRoot, "rev-parse", "--short", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4000,
+      }).trim();
+    } catch {
+      newCommit = "";
+    }
+  } else {
+    // 非 Git 克隆安装：克隆最新仓库到临时目录并覆盖更新核心文件与预构建产物
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-self-update-"));
+    const cloneTmp = path.join(tmpBase, "repo");
+    try {
+      runGit(["clone", "--depth", "1", "--branch", "main", repoUrl, cloneTmp], {
+        actionLabel: "下载最新插件版本",
+        timeout: 90000,
+        nonInteractive: true,
+      });
+      const copyEntries = ["dist", "src", "assets", "skills", "plugin.json", "package.json", "README.md", "mcp_config.json", "hooks.json", "start-web.sh", "启动Skill仓库面板.bat"];
+      for (const rel of copyEntries) {
+        const srcPath = path.join(cloneTmp, rel);
+        const dstPath = path.join(pluginRoot, rel);
+        if (!fs.existsSync(srcPath)) continue;
+        const st = fs.statSync(srcPath);
+        if (st.isDirectory()) {
+          if (fs.existsSync(dstPath)) fs.rmSync(dstPath, { recursive: true, force: true });
+          copyDirFiltered(srcPath, dstPath);
+        } else {
+          fs.copyFileSync(srcPath, dstPath);
+        }
+      }
+      try {
+        newCommit = execFileSync("git", ["-C", cloneTmp, "rev-parse", "--short", "HEAD"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 4000,
+        }).trim();
+      } catch {
+        newCommit = "";
+      }
+    } finally {
+      try {
+        fs.rmSync(tmpBase, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  const afterMeta = readPluginManifestMeta(pluginRoot);
+  const refreshed = checkPluginSelfUpdate({ force: true });
+  return {
+    updated: true,
+    previousVersion: prevVersion,
+    newVersion: afterMeta.version,
+    previousCommit,
+    newCommit: newCommit || refreshed.localCommit,
+    updateInfo: refreshed,
+  };
 }

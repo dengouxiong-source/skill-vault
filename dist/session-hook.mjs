@@ -1,8 +1,8 @@
-// src/session-hook.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/session-hook.mjs
 import fs2 from "node:fs";
 import path2 from "node:path";
 
-// src/vault-core.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/vault-core.mjs
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -196,8 +196,9 @@ function getGlobalSkillsJsonPath() {
 function readGlobalSkillsConfig(vaultDir) {
   return readSkillsJsonAt(getGlobalSkillsJsonPath(), vaultDir);
 }
+var UPDATE_CACHE_TTL_MS = 30 * 60 * 1e3;
 
-// src/session-hook.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/session-hook.mjs
 function readStdin() {
   try {
     return fs2.readFileSync(0, "utf8");

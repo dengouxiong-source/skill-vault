@@ -86,8 +86,15 @@ const APP_ONLY_META = { ui: { visibility: ["app"] } };
 
 function regAppOnly(name, title, schema) {
   registerAppTool(server, name, { title, inputSchema: schema, _meta: APP_ONLY_META }, async (args) => {
-    const data = await dispatchAppAction(DATA_DIR, name, args);
-    return { content: [{ type: "text", text: "ok" }], structuredContent: data };
+    try {
+      const data = await dispatchAppAction(DATA_DIR, name, args);
+      return { content: [{ type: "text", text: "ok" }], structuredContent: data };
+    } catch (err) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: err?.message || "执行失败" }],
+      };
+    }
   });
 }
 
@@ -170,9 +177,23 @@ regAppOnly(
   z.object({ vaultDir: z.string().optional(), workspacePath: z.string().optional() })
 );
 regAppOnly(
+  "app_sync_git_config",
+  "配置本机全局 Git 身份（user.name 与 user.email）",
+  z.object({
+    userName: z.string(),
+    userEmail: z.string(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
   "app_sync_git_push",
   "生成同步快照并推送整个 Skill 仓库到私有 Git 备份库",
-  z.object({ remoteUrl: z.string().optional(), workspacePath: z.string().optional() })
+  z.object({
+    remoteUrl: z.string().optional(),
+    userName: z.string().optional(),
+    userEmail: z.string().optional(),
+    workspacePath: z.string().optional(),
+  })
 );
 regAppOnly(
   "app_sync_git_pull",
@@ -247,6 +268,16 @@ regAppOnly(
     outputDir: z.string().optional(),
     workspacePath: z.string().optional(),
   })
+);
+regAppOnly(
+  "app_check_self_update",
+  "检查 Skill 仓库插件是否有新版本",
+  z.object({ force: z.boolean().optional() })
+);
+regAppOnly(
+  "app_run_self_update",
+  "从 GitHub 自动拉取并更新本地 Skill 仓库插件",
+  z.object({ workspacePath: z.string().optional() })
 );
 
 const transport = new StdioServerTransport();

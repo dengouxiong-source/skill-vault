@@ -1,16 +1,17 @@
 import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);
 
-// src/web-server.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/web-server.mjs
 import http from "node:http";
 import fs3 from "node:fs";
 import path2 from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { spawn } from "node:child_process";
 
-// src/vault-core.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/vault-core.mjs
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 var VAULT_LINK_DIR_NAME = "skill-vault-link";
 var VAULT_LINK_TILDE_PATH = `~/.gemini/${VAULT_LINK_DIR_NAME}`;
@@ -1232,6 +1233,104 @@ function uninstallExtensionAndVaultSync(pluginName, { vaultDir, workspacePath })
   removeBackupAndRecordTombstone(targetVault, [dirName, cliName, matched?.name]);
   return { uninstalled: cliName, removedVaultSkills: toRemove.length };
 }
+function formatGitError(err, actionLabel = "Git \u64CD\u4F5C") {
+  if (err?.code === "ENOENT") {
+    return `${actionLabel}\u5931\u8D25\uFF1A\u672A\u68C0\u6D4B\u5230 Git \u547D\u4EE4\uFF0C\u8BF7\u5148\u5728\u672C\u673A\u5B89\u88C5 Git \u5E76\u91CD\u542F\u9762\u677F\u3002`;
+  }
+  const stderr = Buffer.isBuffer(err?.stderr) ? err.stderr.toString("utf8") : String(err?.stderr || "");
+  const stdout = Buffer.isBuffer(err?.stdout) ? err.stdout.toString("utf8") : String(err?.stdout || "");
+  const rawMsg = [stderr, stdout].map((s) => s.trim()).filter(Boolean).join("\n") || String(err?.message || "").replace(/^Command failed:[^\n]*\n?/i, "").trim();
+  let reason = `${actionLabel}\u5931\u8D25`;
+  if (/Author identity unknown|unable to auto-detect email address|Please tell me who you are/i.test(rawMsg)) {
+    reason = `${actionLabel}\u5931\u8D25\uFF1A\u672A\u914D\u7F6E\u5168\u5C40 Git \u8EAB\u4EFD\uFF08user.name / user.email\uFF09\uFF0C\u8BF7\u5148\u5728\u4E0A\u65B9\u586B\u5199\u5E76\u4FDD\u5B58\u5168\u5C40 Git \u8EAB\u4EFD\u540E\u518D\u63A8\u9001\u3002`;
+  } else if (/Authentication failed|Invalid username or token|Logon failed|could not read Username|Permission denied \(publickey\)|403|terminal prompts disabled/i.test(
+    rawMsg
+  )) {
+    reason = `${actionLabel}\u5931\u8D25\uFF1AGitHub \u8EAB\u4EFD\u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u786E\u8BA4\u672C\u673A\u5DF2\u767B\u5F55 Git \u51ED\u636E\u7BA1\u7406\u5668 / \u914D\u7F6E\u6709\u6548\u7684 Personal Access Token (PAT) \u6216 SSH \u5BC6\u94A5\uFF0C\u4E14\u5BF9\u8BE5\u4ED3\u5E93\u6709\u5199\u5165\u6743\u9650\u3002`;
+  } else if (/Repository not found|does not appear to be a git repository|404/i.test(rawMsg)) {
+    reason = `${actionLabel}\u5931\u8D25\uFF1A\u672A\u627E\u5230\u76EE\u6807 Git \u4ED3\u5E93\uFF0C\u8BF7\u68C0\u67E5\u4ED3\u5E93\u5730\u5740\u662F\u5426\u6B63\u786E\u3001\u662F\u5426\u5DF2\u5728 GitHub \u521B\u5EFA\u4E14\u5F53\u524D\u8D26\u53F7\u6709\u6743\u9650\u8BBF\u95EE\u3002`;
+  } else if (/non-fast-forward|fetch first|rejected|failed to push some refs/i.test(rawMsg)) {
+    reason = `${actionLabel}\u5931\u8D25\uFF1A\u8FDC\u7AEF\u5206\u652F\u5B58\u5728\u672C\u5730\u6CA1\u6709\u7684\u65B0\u63D0\u4EA4\uFF0C\u63A8\u9001\u88AB GitHub \u62D2\u7EDD\uFF1B\u8BF7\u5148\u62C9\u53D6\u5408\u5E76\u6216\u786E\u8BA4\u76EE\u6807\u4ED3\u5E93\u5206\u652F\u72B6\u6001\u3002`;
+  } else if (/Could not resolve host|Failed to connect|timed out|ETIMEDOUT|Connection reset|Recv failure|SSL/i.test(rawMsg)) {
+    reason = `${actionLabel}\u5931\u8D25\uFF1A\u8FDE\u63A5 GitHub \u7F51\u7EDC\u8D85\u65F6\u6216\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u8FDE\u63A5\u6216\u4EE3\u7406\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002`;
+  } else if (/src refspec .* does not match any/i.test(rawMsg)) {
+    reason = `${actionLabel}\u5931\u8D25\uFF1A\u672C\u5730\u4ED3\u5E93\u6682\u65E0\u6709\u6548\u5206\u652F\u63D0\u4EA4\uFF0C\u65E0\u6CD5\u63A8\u9001\u5230\u8FDC\u7AEF main \u5206\u652F\u3002`;
+  } else if (err?.killed || /ETIMEDOUT/i.test(String(err?.code || ""))) {
+    reason = `${actionLabel}\u8D85\u65F6\uFF1AGit \u6267\u884C\u65F6\u95F4\u8FC7\u957F\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u8FDE\u63A5\u6216\u51ED\u636E\u5F39\u7A97\u540E\u91CD\u8BD5\u3002`;
+  }
+  return rawMsg ? `${reason}
+\u8BE6\u60C5\uFF1A${rawMsg}` : reason;
+}
+function runGit(args, { actionLabel = "Git \u64CD\u4F5C", timeout = 3e4, nonInteractive = false } = {}) {
+  try {
+    const env = nonInteractive ? { ...process.env, GIT_TERMINAL_PROMPT: "0" } : process.env;
+    return execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout,
+      env
+    }).trim();
+  } catch (err) {
+    throw new Error(formatGitError(err, actionLabel));
+  }
+}
+function getGlobalGitIdentity() {
+  let gitInstalled = true;
+  try {
+    execFileSync("git", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 4e3 });
+  } catch (err) {
+    if (err?.code === "ENOENT") gitInstalled = false;
+  }
+  if (!gitInstalled) {
+    return { gitInstalled: false, userName: "", userEmail: "", configured: false };
+  }
+  const readGlobalKey = (key) => {
+    try {
+      return execFileSync("git", ["config", "--global", "--get", key], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4e3
+      }).trim();
+    } catch {
+      return "";
+    }
+  };
+  const userName = readGlobalKey("user.name");
+  const userEmail = readGlobalKey("user.email");
+  return {
+    gitInstalled: true,
+    userName,
+    userEmail,
+    configured: Boolean(userName && userEmail)
+  };
+}
+function setGlobalGitIdentity({ userName, userEmail }) {
+  const name = String(userName || "").trim();
+  const email = String(userEmail || "").trim();
+  if (!name) {
+    throw new Error("\u8BF7\u586B\u5199\u5168\u5C40 Git \u7528\u6237\u540D\uFF08user.name\uFF09");
+  }
+  if (!email) {
+    throw new Error("\u8BF7\u586B\u5199\u5168\u5C40 Git \u90AE\u7BB1\uFF08user.email\uFF09");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("\u8BF7\u8F93\u5165\u6709\u6548\u7684 Git \u90AE\u7BB1\u5730\u5740\uFF08\u4F8B\u5982 name@example.com\uFF09");
+  }
+  runGit(["config", "--global", "user.name", name], { actionLabel: "\u914D\u7F6E\u5168\u5C40 Git \u7528\u6237\u540D", timeout: 1e4 });
+  runGit(["config", "--global", "user.email", email], { actionLabel: "\u914D\u7F6E\u5168\u5C40 Git \u90AE\u7BB1", timeout: 1e4 });
+  const saved = getGlobalGitIdentity();
+  if (!saved.userName || !saved.userEmail) {
+    throw new Error("\u5168\u5C40 Git \u8EAB\u4EFD\u5199\u5165\u540E\u6821\u9A8C\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A ~/.gitconfig \u6743\u9650");
+  }
+  return {
+    userName: saved.userName,
+    userEmail: saved.userEmail,
+    commands: [
+      `git config --global user.name "${saved.userName}"`,
+      `git config --global user.email "${saved.userEmail}"`
+    ]
+  };
+}
 function getSyncInfo(vaultDir) {
   const targetVault = normalizeFsPath(vaultDir);
   const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
@@ -1249,6 +1348,7 @@ function getSyncInfo(vaultDir) {
       gitRemote = "";
     }
   }
+  const identity = getGlobalGitIdentity();
   return {
     hasSnapshot: Boolean(manifest),
     updatedAt: manifest?.updatedAt || "",
@@ -1257,7 +1357,11 @@ function getSyncInfo(vaultDir) {
     globalSkillsCount: Array.isArray(manifest?.globalSkills) ? manifest.globalSkills.length : 0,
     deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
     isGitRepo,
-    gitRemote
+    gitRemote,
+    gitInstalled: identity.gitInstalled,
+    gitUserName: identity.userName,
+    gitUserEmail: identity.userEmail,
+    gitIdentityConfigured: identity.configured
   };
 }
 function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
@@ -1435,61 +1539,134 @@ function restoreVaultSyncToMachine(vaultDir, dataDir) {
   report.globalSkillsRestored = validGlobalSkills.length;
   return report;
 }
-function gitPushVaultBackup({ vaultDir, remoteUrl }) {
+function resolveGitRemoteUrl(input) {
+  const trimmed = String(input || "").trim();
+  if (!trimmed) return "";
+  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+    return `https://github.com/${trimmed}.git`;
+  }
+  return trimmed;
+}
+function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
+  const currentIdentity = getGlobalGitIdentity();
+  if (!currentIdentity.gitInstalled) {
+    throw new Error("\u672A\u68C0\u6D4B\u5230 Git \u547D\u4EE4\uFF0C\u8BF7\u5148\u5728\u672C\u673A\u5B89\u88C5 Git \u5E76\u91CD\u542F\u9762\u677F\u540E\u518D\u63A8\u9001\u3002");
+  }
+  const inputName = String(userName || "").trim();
+  const inputEmail = String(userEmail || "").trim();
+  if (inputName || inputEmail) {
+    if (!inputName || !inputEmail) {
+      throw new Error("\u5168\u5C40 Git \u7528\u6237\u540D\uFF08user.name\uFF09\u548C\u90AE\u7BB1\uFF08user.email\uFF09\u9700\u540C\u65F6\u586B\u5199\u5B8C\u6574\u540E\u518D\u914D\u7F6E\u6216\u63A8\u9001\u3002");
+    }
+    if (inputName !== currentIdentity.userName || inputEmail !== currentIdentity.userEmail) {
+      setGlobalGitIdentity({ userName: inputName, userEmail: inputEmail });
+    }
+  }
+  const verifiedIdentity = getGlobalGitIdentity();
+  if (!verifiedIdentity.configured) {
+    throw new Error("\u5C1A\u672A\u914D\u7F6E\u5168\u5C40 Git \u8EAB\u4EFD\uFF08user.name \u548C user.email\uFF09\uFF0C\u8BF7\u5148\u5728\u4E0A\u65B9\u586B\u5199\u5E76\u6267\u884C\u914D\u7F6E\u540E\u518D\u63A8\u9001\u5230 GitHub\u3002");
+  }
   const targetVault = normalizeFsPath(vaultDir);
   const snapshot = createVaultSyncSnapshot(targetVault);
   if (!fs.existsSync(path.join(targetVault, ".git"))) {
-    execFileSync("git", ["-C", targetVault, "init", "-b", "main"], { stdio: "pipe", timeout: 15e3 });
+    runGit(["-C", targetVault, "init", "-b", "main"], { actionLabel: "\u521D\u59CB\u5316 Git \u4ED3\u5E93", timeout: 15e3 });
   }
-  const trimmedRemote = String(remoteUrl || "").trim();
-  if (trimmedRemote) {
-    let resolvedUrl = trimmedRemote;
-    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
-      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
-    }
+  const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
+  if (resolvedUrl) {
     try {
-      execFileSync("git", ["-C", targetVault, "remote", "set-url", "origin", resolvedUrl], { stdio: "pipe" });
+      runGit(["-C", targetVault, "remote", "set-url", "origin", resolvedUrl], {
+        actionLabel: "\u66F4\u65B0 Git \u8FDC\u7A0B\u4ED3\u5E93\u5730\u5740",
+        timeout: 1e4
+      });
     } catch {
-      execFileSync("git", ["-C", targetVault, "remote", "add", "origin", resolvedUrl], { stdio: "pipe" });
+      runGit(["-C", targetVault, "remote", "add", "origin", resolvedUrl], {
+        actionLabel: "\u7ED1\u5B9A Git \u8FDC\u7A0B\u4ED3\u5E93\u5730\u5740",
+        timeout: 1e4
+      });
     }
   }
-  let hasOrigin = false;
+  let actualRemote = "";
   try {
-    const u = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], { encoding: "utf8" }).trim();
-    hasOrigin = Boolean(u);
+    actualRemote = runGit(["-C", targetVault, "remote", "get-url", "origin"], {
+      actionLabel: "\u8BFB\u53D6\u8FDC\u7A0B\u4ED3\u5E93\u5730\u5740",
+      timeout: 5e3
+    });
   } catch {
-    hasOrigin = false;
+    actualRemote = "";
   }
-  if (!hasOrigin) {
-    throw new Error("\u8BF7\u5148\u586B\u5199\u4F60\u7684\u79C1\u6709 Git \u5907\u4EFD\u4ED3\u5E93\u5730\u5740\uFF08\u5982 \u7528\u6237\u540D/my-skill-backup\uFF09");
+  if (!actualRemote) {
+    throw new Error("\u8BF7\u5148\u586B\u5199\u4F60\u7684 GitHub \u79C1\u6709\u5907\u4EFD\u4ED3\u5E93\u5730\u5740\uFF08\u5982 \u7528\u6237\u540D/my-skills-backup \u6216\u5B8C\u6574\u4ED3\u5E93 URL\uFF09\u3002");
   }
-  execFileSync("git", ["-C", targetVault, "add", "-A"], { stdio: "pipe", timeout: 3e4 });
-  const status = execFileSync("git", ["-C", targetVault, "status", "--short"], { encoding: "utf8" }).trim();
+  runGit(["-C", targetVault, "add", "-A"], { actionLabel: "\u6682\u5B58\u4ED3\u5E93\u6587\u4EF6", timeout: 3e4 });
+  const status = runGit(["-C", targetVault, "status", "--short"], { actionLabel: "\u68C0\u67E5\u4ED3\u5E93\u53D8\u66F4", timeout: 15e3 });
   if (status) {
     const msg = `sync: backup skills & plugins (${(/* @__PURE__ */ new Date()).toISOString().slice(0, 19)})`;
-    execFileSync("git", ["-C", targetVault, "commit", "-m", msg], { stdio: "pipe", timeout: 3e4 });
+    runGit(["-C", targetVault, "commit", "-m", msg], { actionLabel: "\u63D0\u4EA4\u5907\u4EFD\u5FEB\u7167", timeout: 3e4 });
   }
-  execFileSync("git", ["-C", targetVault, "push", "-u", "origin", "main"], { stdio: "pipe", timeout: 9e4 });
-  return { pushed: true, snapshot, hadChanges: Boolean(status) };
+  let hasHead = false;
+  try {
+    execFileSync("git", ["-C", targetVault, "rev-parse", "--verify", "HEAD"], {
+      stdio: "ignore",
+      timeout: 5e3
+    });
+    hasHead = true;
+  } catch {
+    hasHead = false;
+  }
+  if (!hasHead) {
+    throw new Error("\u672C\u5730\u4ED3\u5E93\u6CA1\u6709\u4EFB\u4F55\u53EF\u63D0\u4EA4\u7684\u5907\u4EFD\u6587\u4EF6\uFF0C\u65E0\u6CD5\u63A8\u9001\u5230\u8FDC\u7AEF\u3002");
+  }
+  runGit(["-C", targetVault, "branch", "-M", "main"], { actionLabel: "\u5207\u6362\u672C\u5730\u4E3B\u5206\u652F\u4E3A main", timeout: 1e4 });
+  runGit(["-C", targetVault, "push", "-u", "origin", "main"], {
+    actionLabel: "\u63A8\u9001\u5230 GitHub",
+    timeout: 9e4,
+    nonInteractive: true
+  });
+  return {
+    pushed: true,
+    snapshot,
+    hadChanges: Boolean(status),
+    remoteUrl: actualRemote,
+    userName: verifiedIdentity.userName,
+    userEmail: verifiedIdentity.userEmail,
+    pushedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
 }
 function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore = true }) {
   const dest = normalizeFsPath(targetDir);
-  const trimmedRemote = String(remoteUrl || "").trim();
+  const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
   if (fs.existsSync(path.join(dest, ".git"))) {
-    execFileSync("git", ["-C", dest, "pull", "--rebase", "origin", "main"], { stdio: "pipe", timeout: 9e4 });
-  } else {
-    if (!trimmedRemote) {
-      throw new Error("\u8BF7\u8F93\u5165 Git \u5907\u4EFD\u4ED3\u5E93\u5730\u5740");
+    if (resolvedUrl) {
+      try {
+        runGit(["-C", dest, "remote", "set-url", "origin", resolvedUrl], {
+          actionLabel: "\u66F4\u65B0\u8FDC\u7A0B\u4ED3\u5E93\u5730\u5740",
+          timeout: 1e4
+        });
+      } catch {
+        runGit(["-C", dest, "remote", "add", "origin", resolvedUrl], {
+          actionLabel: "\u7ED1\u5B9A\u8FDC\u7A0B\u4ED3\u5E93\u5730\u5740",
+          timeout: 1e4
+        });
+      }
     }
-    let resolvedUrl = trimmedRemote;
-    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmedRemote)) {
-      resolvedUrl = `https://github.com/${trimmedRemote}.git`;
+    runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
+      actionLabel: "\u4ECE Git \u62C9\u53D6\u6700\u65B0\u5907\u4EFD",
+      timeout: 9e4,
+      nonInteractive: true
+    });
+  } else {
+    if (!resolvedUrl) {
+      throw new Error("\u8BF7\u8F93\u5165 Git \u5907\u4EFD\u4ED3\u5E93\u5730\u5740");
     }
     if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0) {
       const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-pull-"));
       const cloneTmp = path.join(tmpBase, "repo");
       try {
-        execFileSync("git", ["clone", resolvedUrl, cloneTmp], { stdio: "pipe", timeout: 12e4 });
+        runGit(["clone", resolvedUrl, cloneTmp], {
+          actionLabel: "\u514B\u9686 Git \u5907\u4EFD\u4ED3\u5E93",
+          timeout: 12e4,
+          nonInteractive: true
+        });
         for (const e of fs.readdirSync(cloneTmp, { withFileTypes: true })) {
           const srcPath = path.join(cloneTmp, e.name);
           const dstPath = path.join(dest, e.name);
@@ -1508,7 +1685,11 @@ function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore = true 
       }
     } else {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      execFileSync("git", ["clone", resolvedUrl, dest], { stdio: "pipe", timeout: 12e4 });
+      runGit(["clone", resolvedUrl, dest], {
+        actionLabel: "\u514B\u9686 Git \u5907\u4EFD\u4ED3\u5E93",
+        timeout: 12e4,
+        nonInteractive: true
+      });
     }
   }
   saveSettings(dataDir, { vaultDir: dest });
@@ -1796,8 +1977,183 @@ ${body}
   }
   throw new Error(`\u4E0D\u652F\u6301\u7684\u76EE\u6807\u5DE5\u5177: ${targetIde}`);
 }
+var DEFAULT_PLUGIN_REPO_URL = "https://github.com/dengouxiong-source/skill-vault.git";
+var UPDATE_CACHE_TTL_MS = 30 * 60 * 1e3;
+function getPluginRootDir() {
+  const selfDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidate = path.resolve(selfDir, "..");
+  if (fs.existsSync(path.join(candidate, "plugin.json")) || fs.existsSync(path.join(candidate, "package.json"))) {
+    return candidate;
+  }
+  return path.join(getHomeGeminiDir(), "config", "plugins", "skill-vault");
+}
+function readPluginManifestMeta(pluginRoot) {
+  const pj = readJsonSafe(path.join(pluginRoot, "plugin.json"), {});
+  const pkg = readJsonSafe(path.join(pluginRoot, "package.json"), {});
+  const rawRepo = String(pj.repository || pkg.repository?.url || pkg.repository || DEFAULT_PLUGIN_REPO_URL).trim();
+  const repoUrl = rawRepo.endsWith(".git") ? rawRepo : `${rawRepo.replace(/\/+$/, "")}.git`;
+  return {
+    version: String(pj.version || pkg.version || "2.11.0"),
+    repoUrl
+  };
+}
+function checkPluginSelfUpdate({ force = false } = {}) {
+  const pluginRoot = getPluginRootDir();
+  const { version: currentVersion, repoUrl } = readPluginManifestMeta(pluginRoot);
+  const cachePath = path.join(pluginRoot, ".update-check-cache.json");
+  const isGitInstall = fs.existsSync(path.join(pluginRoot, ".git"));
+  let localFull = "";
+  let localCommit = "";
+  if (isGitInstall) {
+    try {
+      localFull = execFileSync("git", ["-C", pluginRoot, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4e3
+      }).trim();
+      localCommit = localFull.slice(0, 7);
+    } catch {
+      localFull = "";
+    }
+  }
+  if (!force) {
+    const cached = readJsonSafe(cachePath, null);
+    if (cached && cached.checkedAt && Date.now() - new Date(cached.checkedAt).getTime() < UPDATE_CACHE_TTL_MS && cached.localFull === localFull && cached.currentVersion === currentVersion) {
+      return cached;
+    }
+  }
+  let remoteFull = "";
+  let remoteCommit = "";
+  let error = "";
+  try {
+    const out = execFileSync("git", ["ls-remote", repoUrl, "refs/heads/main"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 1e4,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+    }).trim();
+    const firstToken = out.split(/\s+/)[0] || "";
+    if (/^[0-9a-f]{40}$/i.test(firstToken)) {
+      remoteFull = firstToken;
+      remoteCommit = firstToken.slice(0, 7);
+    }
+  } catch (err) {
+    error = formatGitError(err, "\u68C0\u67E5\u63D2\u4EF6\u66F4\u65B0");
+  }
+  const hasUpdate = Boolean(remoteFull && (!localFull || remoteFull !== localFull));
+  const result = {
+    currentVersion,
+    localFull,
+    localCommit,
+    remoteFull,
+    remoteCommit,
+    hasUpdate,
+    isGitInstall,
+    repoUrl,
+    checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    error
+  };
+  if (!error) {
+    try {
+      fs.writeFileSync(cachePath, JSON.stringify(result, null, 2) + "\n", "utf8");
+    } catch {
+    }
+  }
+  return result;
+}
+function runPluginSelfUpdate() {
+  const pluginRoot = getPluginRootDir();
+  const { version: prevVersion, repoUrl } = readPluginManifestMeta(pluginRoot);
+  const isGitInstall = fs.existsSync(path.join(pluginRoot, ".git"));
+  let previousCommit = "";
+  let newCommit = "";
+  if (isGitInstall) {
+    try {
+      previousCommit = execFileSync("git", ["-C", pluginRoot, "rev-parse", "--short", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4e3
+      }).trim();
+    } catch {
+      previousCommit = "";
+    }
+    const dirty = runGit(["-C", pluginRoot, "status", "--porcelain"], {
+      actionLabel: "\u68C0\u67E5\u63D2\u4EF6\u672C\u5730\u4FEE\u6539",
+      timeout: 8e3
+    });
+    if (dirty) {
+      throw new Error("\u68C0\u6D4B\u5230\u63D2\u4EF6\u76EE\u5F55\u5B58\u5728\u672A\u63D0\u4EA4\u7684\u672C\u5730\u4FEE\u6539\uFF0C\u4E3A\u907F\u514D\u8986\u76D6\u4F60\u7684\u6539\u52A8\uFF0C\u8BF7\u5148\u63D0\u4EA4\u6216\u6E05\u7406\u540E\u518D\u6267\u884C\u81EA\u52A8\u66F4\u65B0\u3002");
+    }
+    runGit(["-C", pluginRoot, "fetch", "origin", "main"], {
+      actionLabel: "\u83B7\u53D6\u8FDC\u7AEF\u6700\u65B0\u7248\u672C",
+      timeout: 45e3,
+      nonInteractive: true
+    });
+    runGit(["-C", pluginRoot, "pull", "--ff-only", "origin", "main"], {
+      actionLabel: "\u66F4\u65B0\u672C\u5730 Skill \u4ED3\u5E93\u63D2\u4EF6",
+      timeout: 6e4,
+      nonInteractive: true
+    });
+    try {
+      newCommit = execFileSync("git", ["-C", pluginRoot, "rev-parse", "--short", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4e3
+      }).trim();
+    } catch {
+      newCommit = "";
+    }
+  } else {
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-self-update-"));
+    const cloneTmp = path.join(tmpBase, "repo");
+    try {
+      runGit(["clone", "--depth", "1", "--branch", "main", repoUrl, cloneTmp], {
+        actionLabel: "\u4E0B\u8F7D\u6700\u65B0\u63D2\u4EF6\u7248\u672C",
+        timeout: 9e4,
+        nonInteractive: true
+      });
+      const copyEntries = ["dist", "src", "assets", "skills", "plugin.json", "package.json", "README.md", "mcp_config.json", "hooks.json", "start-web.sh", "\u542F\u52A8Skill\u4ED3\u5E93\u9762\u677F.bat"];
+      for (const rel of copyEntries) {
+        const srcPath = path.join(cloneTmp, rel);
+        const dstPath = path.join(pluginRoot, rel);
+        if (!fs.existsSync(srcPath)) continue;
+        const st = fs.statSync(srcPath);
+        if (st.isDirectory()) {
+          if (fs.existsSync(dstPath)) fs.rmSync(dstPath, { recursive: true, force: true });
+          copyDirFiltered(srcPath, dstPath);
+        } else {
+          fs.copyFileSync(srcPath, dstPath);
+        }
+      }
+      try {
+        newCommit = execFileSync("git", ["-C", cloneTmp, "rev-parse", "--short", "HEAD"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 4e3
+        }).trim();
+      } catch {
+        newCommit = "";
+      }
+    } finally {
+      try {
+        fs.rmSync(tmpBase, { recursive: true, force: true });
+      } catch {
+      }
+    }
+  }
+  const afterMeta = readPluginManifestMeta(pluginRoot);
+  const refreshed = checkPluginSelfUpdate({ force: true });
+  return {
+    updated: true,
+    previousVersion: prevVersion,
+    newVersion: afterMeta.version,
+    previousCommit,
+    newCommit: newCommit || refreshed.localCommit,
+    updateInfo: refreshed
+  };
+}
 
-// src/actions.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/actions.mjs
 import fs2 from "node:fs";
 function buildFullState(dataDir, requestedWorkspace) {
   const settings = loadSettings(dataDir);
@@ -1923,10 +2279,19 @@ async function dispatchAppAction(dataDir, action, args = {}) {
       const report = restoreVaultSyncToMachine(args.vaultDir || settings.vaultDir, dataDir);
       return { ...buildFullState(dataDir, args.workspacePath), syncReport: report };
     }
+    case "app_sync_git_config": {
+      const cfg = setGlobalGitIdentity({
+        userName: args.userName,
+        userEmail: args.userEmail
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), gitConfigResult: cfg };
+    }
     case "app_sync_git_push": {
       const res = gitPushVaultBackup({
         vaultDir: settings.vaultDir,
-        remoteUrl: args.remoteUrl
+        remoteUrl: args.remoteUrl,
+        userName: args.userName,
+        userEmail: args.userEmail
       });
       return { ...buildFullState(dataDir, args.workspacePath), syncPush: res };
     }
@@ -2017,13 +2382,20 @@ async function dispatchAppAction(dataDir, action, args = {}) {
         vaultDir: settings.vaultDir
       });
     }
+    case "app_check_self_update": {
+      return checkPluginSelfUpdate({ force: Boolean(args.force) });
+    }
+    case "app_run_self_update": {
+      const res = runPluginSelfUpdate();
+      return { ...buildFullState(dataDir, args.workspacePath), selfUpdateResult: res };
+    }
     default:
       throw new Error(`\u672A\u77E5\u64CD\u4F5C: ${action}`);
   }
 }
 
-// src/web-server.mjs
-var __dirname = path2.dirname(fileURLToPath(import.meta.url));
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/web-server.mjs
+var __dirname = path2.dirname(fileURLToPath2(import.meta.url));
 var DATA_DIR = resolveDataDir();
 function parsePort() {
   for (const arg of process.argv.slice(2)) {

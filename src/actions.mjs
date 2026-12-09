@@ -21,6 +21,7 @@ import {
   removePackFromVault,
   uninstallExtensionAndVaultSync,
   getSyncInfo,
+  setGlobalGitIdentity,
   createVaultSyncSnapshot,
   restoreVaultSyncToMachine,
   gitPushVaultBackup,
@@ -35,6 +36,8 @@ import {
   buildCrossAiPrompt,
   exportPromptToFile,
   syncToExternalIde,
+  checkPluginSelfUpdate,
+  runPluginSelfUpdate,
   VAULT_LINK_TILDE_PATH,
 } from "./vault-core.mjs";
 
@@ -185,10 +188,20 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
       return { ...buildFullState(dataDir, args.workspacePath), syncReport: report };
     }
 
+    case "app_sync_git_config": {
+      const cfg = setGlobalGitIdentity({
+        userName: args.userName,
+        userEmail: args.userEmail,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), gitConfigResult: cfg };
+    }
+
     case "app_sync_git_push": {
       const res = gitPushVaultBackup({
         vaultDir: settings.vaultDir,
         remoteUrl: args.remoteUrl,
+        userName: args.userName,
+        userEmail: args.userEmail,
       });
       return { ...buildFullState(dataDir, args.workspacePath), syncPush: res };
     }
@@ -287,6 +300,15 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
         targetPlatform: args.targetPlatform || "deepseek",
         vaultDir: settings.vaultDir,
       });
+    }
+
+    case "app_check_self_update": {
+      return checkPluginSelfUpdate({ force: Boolean(args.force) });
+    }
+
+    case "app_run_self_update": {
+      const res = runPluginSelfUpdate();
+      return { ...buildFullState(dataDir, args.workspacePath), selfUpdateResult: res };
     }
 
     default:

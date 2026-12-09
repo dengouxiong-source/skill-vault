@@ -3,6 +3,8 @@
 > 一个**全中文、极低 Token 占用、跨 AI 平台通用**的统一 Skill 管理器。
 > 既可作为 **Google Antigravity** 原生可视化插件（MCP App）直接内嵌在侧边栏使用，也可以**脱离 IDE 独立运行本地 Web 面板**，一键导出技能包给 **DeepSeek、豆包、ChatGPT、Cursor、Claude Code** 使用。
 
+![Skill 仓库界面预览](assets/preview.jpg)
+
 ---
 
 ## 核心特性
@@ -23,6 +25,10 @@
    - **编码工具同步**：支持一键同步到当前项目的 Cursor（`.cursor/rules/skill-*.mdc`）和 Claude Code（`.claude/skills/`）。
 5. **一键从 GitHub / 本地安装整包**
    - 直接输入 `google-gemini/demolab` 或任意 GitHub 目录链接，自动扫描包含 `SKILL.md` 的技能并整包收纳进统一仓库。
+6. **换机同步与全局 Git 身份配置**
+   - 一键打包同步快照（含官方插件 ID、第三方插件镜像、开关状态与删除墓碑记录），内置可折叠的**全局 Git 身份配置**（支持实时命令预览与一键写入）及清晰的 GitHub 推送失败提示。
+7. **插件自动检测更新与本地一键自更新**
+   - 打开面板自动静默检测 GitHub 远端最新提交，发现更新时顶栏直接提示并支持一键本地拉取更新（兼容 Git 克隆安装与普通插件目录安装）。
 
 ---
 
