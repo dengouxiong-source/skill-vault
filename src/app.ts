@@ -211,6 +211,7 @@ let viewMode: ViewMode = "packs";
 let searchQuery = "";
 let expandedPacks = new Set<string>();
 let expandedGlobalPacks = new Set<string>();
+let expandedExts = new Set<string>();
 let editingPackId = "";
 let editPackTitle = "";
 let editPackDesc = "";
@@ -678,6 +679,39 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
 
 function renderExtensionCard(ext: ExtensionItem): string {
   const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault" && !ext.isOfficial;
+  const isExpanded = expandedExts.has(ext.dirName);
+  const descText = ext.description || ext.dirName;
+  const detailsHtml = isExpanded
+    ? `<div class="ext-details">
+        <div class="ext-details-desc">${escapeHtml(descText)}</div>
+        ${
+          ext.skillNames && ext.skillNames.length > 0
+            ? `<div class="ext-skill-chips">
+                <span class="muted" style="font-size:var(--text-sm);">内置技能 (${ext.skillNames.length})：</span>
+                ${ext.skillNames.map((s) => `<span class="ext-skill-chip">${escapeHtml(s)}</span>`).join("")}
+              </div>`
+            : ""
+        }
+        ${
+          ext.githubUrl
+            ? `<div class="ext-gh-row">
+                <span class="muted">GitHub：</span>
+                <code>${escapeHtml(ext.githubUrl)}</code>
+                <button class="btn btn-xs" data-action="open-external-url" data-url="${escapeHtml(ext.githubUrl)}">打开</button>
+                <button class="btn btn-xs" data-action="copy-url" data-url="${escapeHtml(ext.githubUrl)}">复制</button>
+              </div>`
+            : ""
+        }
+        ${
+          canSync
+            ? `<div class="ext-gh-row">
+                <button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}" title="重新同步整包进仓库（${ext.skillCount} 技能）">同步进仓库 (${ext.skillCount})</button>
+              </div>`
+            : ""
+        }
+      </div>`
+    : "";
+
   return `
     <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
       <div class="ext-row">
@@ -696,44 +730,30 @@ function renderExtensionCard(ext: ExtensionItem): string {
             ${ext.canToggle ? "" : "disabled"} />
           <span class="slider"></span>
         </label>
-        <div class="ext-main">
-          <div class="ext-top-line">
-            <div class="ext-head">
-              <span class="ext-title">${escapeHtml(ext.title)}</span>
-              ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
-              ${ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`}
-              ${ext.hasMcp ? `<span class="meta-sep">· 含 MCP</span>` : ""}
-              ${ext.skillCount > 0 ? `<span class="meta-sep">· ${ext.skillCount} 技能</span>` : ""}
-              ${!ext.isOfficial && ext.allSkillsInVault ? `<span class="meta-sep">· 已入库</span>` : ""}
-            </div>
-            <div class="ext-right">
-              ${
-                canSync
-                  ? `<button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}" title="重新同步整包进仓库（${ext.skillCount} 技能）">同步 (${ext.skillCount})</button>`
-                  : ""
-              }
-              ${
-                ext.dirName !== "skill-vault"
-                  ? `<button class="btn btn-ghost-danger btn-xs btn-icon-text" data-action="ask-delete-ext" data-ext="${escapeHtml(ext.cliName || ext.name)}" data-title="${escapeHtml(ext.title)}" data-skills="${ext.skillCount}" title="卸载整个插件">
-                      ${ICONS.trash}<span>卸载</span>
-                    </button>`
-                  : ""
-              }
-            </div>
+        <div class="ext-main" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
+          <div class="ext-head">
+            <span class="ext-title" title="${escapeHtml(ext.title)}">${escapeHtml(ext.title)}</span>
+            ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
+            ${ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`}
+            ${ext.hasMcp ? `<span class="meta-sep">· 含 MCP</span>` : ""}
+            ${ext.skillCount > 0 ? `<span class="meta-sep">· ${ext.skillCount} 技能</span>` : ""}
           </div>
-          <div class="ext-desc">${escapeHtml(ext.description || ext.dirName)}</div>
+          <div class="ext-desc" title="${escapeHtml(descText)}">${escapeHtml(descText)}</div>
+        </div>
+        <div class="ext-right">
+          <button class="btn btn-ghost btn-sm" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
+            ${isExpanded ? "收起 ▴" : "详情 ▾"}
+          </button>
           ${
-            ext.githubUrl
-              ? `<div class="ext-gh-row">
-                  <span class="muted">GitHub：</span>
-                  <code>${escapeHtml(ext.githubUrl)}</code>
-                  <button class="btn btn-xs" data-action="open-external-url" data-url="${escapeHtml(ext.githubUrl)}">打开</button>
-                  <button class="btn btn-xs" data-action="copy-url" data-url="${escapeHtml(ext.githubUrl)}">复制</button>
-                </div>`
+            ext.dirName !== "skill-vault"
+              ? `<button class="btn btn-ghost-danger btn-sm btn-icon-text" data-action="ask-delete-ext" data-ext="${escapeHtml(ext.cliName || ext.name)}" data-title="${escapeHtml(ext.title)}" data-skills="${ext.skillCount}" title="卸载整个插件">
+                  ${ICONS.trash}<span>卸载</span>
+                </button>`
               : ""
           }
         </div>
       </div>
+      ${detailsHtml}
     </div>`;
 }
 
@@ -1803,6 +1823,15 @@ function bindEvents() {
           viewMode = (el.dataset.val as ViewMode) || "packs";
           render();
           break;
+        case "expand-ext": {
+          const dir = el.dataset.extDir || "";
+          if (dir) {
+            if (expandedExts.has(dir)) expandedExts.delete(dir);
+            else expandedExts.add(dir);
+            render();
+          }
+          break;
+        }
         case "expand-pack": {
           const id = el.dataset.pack || "";
           if (expandedPacks.has(id)) expandedPacks.delete(id);
