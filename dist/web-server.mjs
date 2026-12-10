@@ -1,13 +1,13 @@
 import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);
 
-// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/web-server.mjs
+// src/web-server.mjs
 import http from "node:http";
 import fs3 from "node:fs";
 import path2 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { spawn } from "node:child_process";
 
-// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/vault-core.mjs
+// src/vault-core.mjs
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -2153,7 +2153,7 @@ function runPluginSelfUpdate() {
   };
 }
 
-// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/actions.mjs
+// src/actions.mjs
 import fs2 from "node:fs";
 function buildFullState(dataDir, requestedWorkspace) {
   const settings = loadSettings(dataDir);
@@ -2394,7 +2394,7 @@ async function dispatchAppAction(dataDir, action, args = {}) {
   }
 }
 
-// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/web-server.mjs
+// src/web-server.mjs
 var __dirname = path2.dirname(fileURLToPath2(import.meta.url));
 var DATA_DIR = resolveDataDir();
 function parsePort() {

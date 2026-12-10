@@ -217,6 +217,7 @@ let editPackDesc = "";
 let showAddWorkspace = false;
 let showEditVaultDir = false;
 let showSavePreset = false;
+let foldMarketExts = false;
 let foldSystemExts = false;
 let foldGlobalPacks = false;
 let busyMessage = "";
@@ -747,18 +748,41 @@ function renderGroupedPacks(
 function renderGlobalTab(): string {
   if (!state) return "";
 
-  // 扩展与主题：仅识别纯工具/界面/主题/监测面板类扩展（skillCount === 0），绝不与下方 Skill 套装重复
   const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
+  // 官方市场插件：仅包含从 Antigravity 官方插件市场安装的插件
+  const marketExts = allExts.filter((e) => e.isOfficial);
+  const enabledMarketCount = marketExts.filter((e) => e.enabled).length;
+
+  // 扩展与主题：非官方的纯工具/界面/主题/监测面板类扩展（skillCount === 0），不与官方市场插件及下方 Skill 套装重复
   const systemExts = allExts.filter(
-    (e) => e.skillCount === 0 || e.dirName.includes("theme") || e.hasSidecars
+    (e) => !e.isOfficial && (e.skillCount === 0 || e.dirName.includes("theme") || e.hasSidecars)
   );
   const enabledSysCount = systemExts.filter((e) => e.enabled).length;
 
   return `
     <div class="page-head">
       <h2>全局常驻</h2>
-      <p class="page-sub">集中管理 Antigravity 主题、监测面板、工具扩展，以及所有工作区启动时自动开启的全局 Skill 套装。</p>
+      <p class="page-sub">集中管理 Antigravity 官方市场插件、主题/工具扩展，以及所有工作区启动时自动开启的全局 Skill 套装。</p>
     </div>
+
+    <section class="card-block">
+      <button class="fold-section-head" data-action="toggle-fold-market-exts">
+        <div class="fold-head-left">
+          <span class="fold-caret">${foldMarketExts ? "▸" : "▾"}</span>
+          <h3>官方市场插件</h3>
+          <span class="badge ${enabledMarketCount > 0 ? "ok" : ""}">已开 ${enabledMarketCount} / ${marketExts.length}</span>
+        </div>
+        <span class="fold-toggle-txt">${foldMarketExts ? "展开" : "收起"}</span>
+      </button>
+      ${
+        foldMarketExts
+          ? ""
+          : `<p class="muted desc-p">自动同步展示从 Antigravity 官方插件市场安装的插件；支持一键启停、将内置 Skill 同步入库及卸载。</p>
+             <div class="ext-list">
+               ${marketExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到官方市场插件</div>`}
+             </div>`
+      }
+    </section>
 
     <section class="card-block">
       <button class="fold-section-head" data-action="toggle-fold-sys-exts">
@@ -1981,6 +2005,10 @@ function bindEvents() {
           }
           break;
         }
+        case "toggle-fold-market-exts":
+          foldMarketExts = !foldMarketExts;
+          render();
+          break;
         case "toggle-fold-sys-exts":
           foldSystemExts = !foldSystemExts;
           render();
