@@ -218,6 +218,7 @@ let showAddWorkspace = false;
 let showEditVaultDir = false;
 let showSavePreset = false;
 let foldMarketExts = false;
+let foldWsMarketExts = false;
 let foldSystemExts = false;
 let foldGlobalPacks = false;
 let busyMessage = "";
@@ -676,7 +677,7 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
 }
 
 function renderExtensionCard(ext: ExtensionItem): string {
-  const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault";
+  const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault" && !ext.isOfficial;
   return `
     <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
       <div class="ext-row">
@@ -702,7 +703,8 @@ function renderExtensionCard(ext: ExtensionItem): string {
               ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
               ${ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`}
               ${ext.hasMcp ? `<span class="meta-sep">· 含 MCP</span>` : ""}
-              ${ext.allSkillsInVault ? `<span class="meta-sep">· 已入库</span>` : ""}
+              ${ext.skillCount > 0 ? `<span class="meta-sep">· ${ext.skillCount} 技能</span>` : ""}
+              ${!ext.isOfficial && ext.allSkillsInVault ? `<span class="meta-sep">· 已入库</span>` : ""}
             </div>
             <div class="ext-right">
               ${
@@ -745,12 +747,24 @@ function renderGroupedPacks(
   return `<div class="pack-list">${packs.map((p) => renderPackCard(p, scope)).join("")}</div>`;
 }
 
+function getOfficialMarketExts(): ExtensionItem[] {
+  if (!state) return [];
+  return (state.installedExtensions || []).filter(
+    (e) => e.dirName !== "skill-vault" && e.isOfficial
+  );
+}
+
+function getOfficialExtDirSet(): Set<string> {
+  return new Set(getOfficialMarketExts().map((e) => e.dirName));
+}
+
 function renderGlobalTab(): string {
   if (!state) return "";
 
   const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
   // 官方市场插件：仅包含从 Antigravity 官方插件市场安装的插件
-  const marketExts = allExts.filter((e) => e.isOfficial);
+  const marketExts = getOfficialMarketExts();
+  const officialDirSet = getOfficialExtDirSet();
   const enabledMarketCount = marketExts.filter((e) => e.enabled).length;
 
   // 扩展与主题：非官方的纯工具/界面/主题/监测面板类扩展（skillCount === 0），不与官方市场插件及下方 Skill 套装重复
@@ -758,6 +772,9 @@ function renderGlobalTab(): string {
     (e) => !e.isOfficial && (e.skillCount === 0 || e.dirName.includes("theme") || e.hasSidecars)
   );
   const enabledSysCount = systemExts.filter((e) => e.enabled).length;
+
+  // 全局常驻 Skill 套装：自动剔除已在上方「官方市场插件」中展示的官方插件，避免重复
+  const nonOfficialGlobalPacks = state.packs.filter((p) => !officialDirSet.has(p.id));
 
   return `
     <div class="page-head">
@@ -777,7 +794,7 @@ function renderGlobalTab(): string {
       ${
         foldMarketExts
           ? ""
-          : `<p class="muted desc-p">自动同步展示从 Antigravity 官方插件市场安装的插件；支持一键启停、将内置 Skill 同步入库及卸载。</p>
+          : `<p class="muted desc-p">自动同步展示从 Antigravity 官方插件市场安装的插件；支持一键启停与卸载，不与下方 Skill 套装重复。</p>
              <div class="ext-list">
                ${marketExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到官方市场插件</div>`}
              </div>`
@@ -821,7 +838,7 @@ function renderGlobalTab(): string {
                <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。</p>
                <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
              </div>
-             ${renderGroupedPacks(state.packs, "global")}`
+             ${renderGroupedPacks(nonOfficialGlobalPacks, "global")}`
       }
     </section>
   `;
@@ -830,8 +847,24 @@ function renderGlobalTab(): string {
 function renderWorkspaceTab(): string {
   if (!state) return "";
   const wsSet = new Set(state.enabledSkills);
+  const officialExts = getOfficialMarketExts();
+  const officialDirSet = getOfficialExtDirSet();
+  const nonOfficialPacks = state.packs.filter((p) => !officialDirSet.has(p.id));
+  const filteredPacks = filterPacks(nonOfficialPacks, "workspace");
 
-  const filteredPacks = filterPacks(state.packs, "workspace");
+  const q = searchQuery.trim().toLowerCase();
+  const filteredOfficialExts = officialExts.filter((ext) => {
+    if (filterMode === "enabled" && !ext.enabled) return false;
+    if (filterMode === "disabled" && ext.enabled) return false;
+    if (!q) return true;
+    return (
+      ext.title.toLowerCase().includes(q) ||
+      ext.name.toLowerCase().includes(q) ||
+      ext.dirName.toLowerCase().includes(q) ||
+      (ext.description || "").toLowerCase().includes(q)
+    );
+  });
+  const enabledOfficialCount = officialExts.filter((e) => e.enabled).length;
 
   const presetChips = state.presets
     .map(
@@ -849,8 +882,8 @@ function renderWorkspaceTab(): string {
     viewMode === "packs"
       ? renderGroupedPacks(filteredPacks, "workspace")
       : (() => {
-          const q = searchQuery.trim().toLowerCase();
           const flat = state!.skills.filter((s) => {
+            if (officialDirSet.has(s.source)) return false;
             const on = wsSet.has(s.dirName);
             if (filterMode === "enabled" && !on) return false;
             if (filterMode === "disabled" && on) return false;
@@ -965,7 +998,7 @@ function renderWorkspaceTab(): string {
       </div>
       <div class="filter-row">
         <div class="seg-group">
-          <button class="seg ${filterMode === "all" ? "active" : ""}" data-action="set-filter" data-val="all">全部 (${state.packs.length} 套装)</button>
+          <button class="seg ${filterMode === "all" ? "active" : ""}" data-action="set-filter" data-val="all">全部 (${nonOfficialPacks.length + officialExts.length})</button>
           <button class="seg ${filterMode === "enabled" ? "active" : ""}" data-action="set-filter" data-val="enabled">已开启</button>
           <button class="seg ${filterMode === "disabled" ? "active" : ""}" data-action="set-filter" data-val="disabled">未开启</button>
         </div>
@@ -975,6 +1008,29 @@ function renderWorkspaceTab(): string {
         </div>
       </div>
     </section>
+
+    ${
+      officialExts.length > 0
+        ? `<section class="card-block" style="margin-bottom:14px;">
+            <button class="fold-section-head" data-action="toggle-fold-ws-market-exts">
+              <div class="fold-head-left">
+                <span class="fold-caret">${foldWsMarketExts ? "▸" : "▾"}</span>
+                <h3>官方市场插件</h3>
+                <span class="badge ${enabledOfficialCount > 0 ? "ok" : ""}">已开 ${enabledOfficialCount} / ${officialExts.length}</span>
+              </div>
+              <span class="fold-toggle-txt">${foldWsMarketExts ? "展开" : "收起"}</span>
+            </button>
+            ${
+              foldWsMarketExts
+                ? ""
+                : `<p class="muted desc-p">需要时随时一键打开或关闭官方市场插件（含内置 Skill 与 MCP 服务，与全局插件状态实时同步）。</p>
+                   <div class="ext-list">
+                     ${filteredOfficialExts.map(renderExtensionCard).join("") || `<div class="empty-box">没有匹配的官方市场插件</div>`}
+                   </div>`
+            }
+          </section>`
+        : ""
+    }
 
     <section class="packs-stage">${listHtml}</section>
   `;
@@ -2007,6 +2063,10 @@ function bindEvents() {
         }
         case "toggle-fold-market-exts":
           foldMarketExts = !foldMarketExts;
+          render();
+          break;
+        case "toggle-fold-ws-market-exts":
+          foldWsMarketExts = !foldWsMarketExts;
           render();
           break;
         case "toggle-fold-sys-exts":
