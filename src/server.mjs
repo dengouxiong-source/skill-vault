@@ -174,7 +174,11 @@ regAppOnly(
 regAppOnly(
   "app_sync_restore",
   "从统一仓库快照一键同步恢复插件、开关与删除记录到本机 Antigravity",
-  z.object({ vaultDir: z.string().optional(), workspacePath: z.string().optional() })
+  z.object({
+    vaultDir: z.string().optional(),
+    updateExisting: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
 );
 regAppOnly(
   "app_sync_git_config",
@@ -202,6 +206,8 @@ regAppOnly(
     remoteUrl: z.string().optional(),
     targetDir: z.string().optional(),
     autoRestore: z.boolean().optional(),
+    updateExisting: z.boolean().optional(),
+    autoStash: z.boolean().optional(),
     workspacePath: z.string().optional(),
   })
 );

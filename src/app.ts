@@ -106,10 +106,13 @@ interface SyncInfo {
 
 interface SyncReport {
   restoredPlugins: string[];
+  updatedPlugins?: string[];
+  skippedNewer?: string[];
   installedOfficial: string[];
   toggledStates: number;
   deletedCleaned: string[];
   globalSkillsRestored: number;
+  gitStashRef?: string;
   warnings: string[];
 }
 
@@ -253,6 +256,8 @@ let lastExportZip: ExportZipResult | null = null;
 // 换机同步表单与报告状态
 let syncRemoteUrl = "";
 let syncLocalFolderInput = "";
+let syncUpdateExisting = true;
+let syncAutoStash = false;
 let gitUserNameInput = "";
 let gitUserEmailInput = "";
 let gitIdentityDirty = false;
@@ -1444,6 +1449,15 @@ function renderSyncTab(): string {
           <input id="sync-pull-remote" class="input" placeholder="你的私有 Git 备份库地址，例如：dengouxiong-source/my-skills-backup" value="${escapeHtml(syncRemoteUrl)}" />
           <button class="btn btn-primary btn-md" data-action="sync-git-pull">从 Git 拉取并一键恢复</button>
         </div>
+
+        <label class="check-row" style="margin-top:6px;">
+          <input id="sync-update-existing" type="checkbox" ${syncUpdateExisting ? "checked" : ""} />
+          <span>覆盖更新已安装的本地备份插件（跳过本机版本更高的插件，不删除本地运行数据）</span>
+        </label>
+        <label class="check-row">
+          <input id="sync-auto-stash" type="checkbox" ${syncAutoStash ? "checked" : ""} />
+          <span>拉取前自动暂存本地未提交改动（<code>git stash -u</code>；远端无新提交时自动恢复，有新提交则保留防冲突）</span>
+        </label>
       </div>
 
       ${
@@ -1467,6 +1481,9 @@ function renderSyncTab(): string {
               </div>
               ${lastSyncReport.installedOfficial.length > 0 ? `<div class="export-result-path">已自动安装官方插件：<code>${escapeHtml(lastSyncReport.installedOfficial.join("、"))}</code></div>` : ""}
               ${lastSyncReport.restoredPlugins.length > 0 ? `<div class="export-result-path">已还原第三方扩展：<code>${escapeHtml(lastSyncReport.restoredPlugins.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.updatedPlugins && lastSyncReport.updatedPlugins.length > 0 ? `<div class="export-result-path">已覆盖更新本地备份插件：<code>${escapeHtml(lastSyncReport.updatedPlugins.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.skippedNewer && lastSyncReport.skippedNewer.length > 0 ? `<div class="export-result-path">已保护跳过（本机版本更高）：<code>${escapeHtml(lastSyncReport.skippedNewer.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.gitStashRef ? `<div class="export-result-path">本地未提交改动已安全暂存：<code>${escapeHtml(lastSyncReport.gitStashRef)}</code></div>` : ""}
               ${lastSyncReport.deletedCleaned.length > 0 ? `<div class="export-result-path">已按墓碑清单同步删除旧插件：<code>${escapeHtml(lastSyncReport.deletedCleaned.join("、"))}</code></div>` : ""}
               ${lastSyncReport.warnings.length > 0 ? `<div class="export-result-path" style="color:var(--warn);">提示：${escapeHtml(lastSyncReport.warnings.join("；"))}</div>` : ""}
             </div>`
@@ -1712,6 +1729,8 @@ function bindEvents() {
   bindCheck("gh-auto-ws", (v) => (ghAutoEnableWs = v));
   bindCheck("gh-auto-global", (v) => (ghAutoEnableGlobal = v));
   bindCheck("local-auto-ws", (v) => (localAutoEnableWs = v));
+  bindCheck("sync-update-existing", (v) => (syncUpdateExisting = v));
+  bindCheck("sync-auto-stash", (v) => (syncAutoStash = v));
   bindCheck("modal-also-related", (v) => {
     if (deleteModal) deleteModal.alsoRemoveRelated = v;
   });
@@ -2196,6 +2215,7 @@ function bindEvents() {
           setBusy("正在同步恢复扩展插件、启停状态与全局常驻配置（可能需要 10–30 秒）...");
           const next = await callServer<VaultState>("app_sync_restore", {
             vaultDir: dir,
+            updateExisting: syncUpdateExisting,
             workspacePath: state!.activeWorkspace || undefined,
           });
           setBusy("");
@@ -2324,6 +2344,8 @@ function bindEvents() {
             remoteUrl: syncRemoteUrl.trim(),
             targetDir: state!.vaultDir,
             autoRestore: true,
+            updateExisting: syncUpdateExisting,
+            autoStash: syncAutoStash,
             workspacePath: state!.activeWorkspace || undefined,
           });
           setBusy("");

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
@@ -1713,7 +1714,185 @@ export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   };
 }
 
-export function restoreVaultSyncToMachine(vaultDir, dataDir) {
+const RUNTIME_SKIP_NAMES = new Set(["daemon.log", ".daemon.pid", ".bundle-cache", "backups"]);
+
+function shouldSkipSyncEntry(name) {
+  return (
+    SKIP_DIRS.has(name) ||
+    RUNTIME_SKIP_NAMES.has(name) ||
+    name === ".DS_Store" ||
+    name.startsWith(".staging-") ||
+    /\.(?:log|pid)$/i.test(name)
+  );
+}
+
+function parseSemver(ver) {
+  const m = String(ver || "")
+    .trim()
+    .match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/);
+  if (!m) return null;
+  const pre = m[4]
+    ? m[4].split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part))
+    : [];
+  return { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre };
+}
+
+function compareSemver(a, b) {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < 3; i++) {
+    if (pa.core[i] !== pb.core[i]) return pa.core[i] > pb.core[i] ? 1 : -1;
+  }
+  if (pa.pre.length === 0 && pb.pre.length === 0) return 0;
+  if (pa.pre.length === 0) return 1;
+  if (pb.pre.length === 0) return -1;
+  const len = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < len; i++) {
+    const x = pa.pre[i];
+    const y = pb.pre[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    const xNum = typeof x === "number";
+    const yNum = typeof y === "number";
+    if (xNum && yNum) return x > y ? 1 : -1;
+    if (xNum !== yNum) return xNum ? -1 : 1;
+    return String(x) > String(y) ? 1 : -1;
+  }
+  return 0;
+}
+
+function readPluginVersion(dir) {
+  const json = readJsonSafe(path.join(dir, "plugin.json"), null);
+  return String(json?.version || "").trim();
+}
+
+function hashFileSha256(filePath) {
+  return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+}
+
+function walkSyncFiles(rootDir, baseDir = rootDir, acc = []) {
+  if (!fs.existsSync(rootDir)) return acc;
+  const entries = fs.readdirSync(rootDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    if (shouldSkipSyncEntry(entry.name) || entry.isSymbolicLink()) continue;
+    const fullPath = path.join(rootDir, entry.name);
+    if (entry.isDirectory()) walkSyncFiles(fullPath, baseDir, acc);
+    else if (entry.isFile()) {
+      acc.push(path.relative(baseDir, fullPath));
+    }
+  }
+  return acc;
+}
+
+function filesEqualSafe(srcFile, destFile) {
+  let destStat;
+  try {
+    destStat = fs.lstatSync(destFile);
+  } catch {
+    return false;
+  }
+  if (!destStat.isFile()) return false;
+  const srcStat = fs.statSync(srcFile);
+  if (srcStat.size !== destStat.size) return false;
+  return hashFileSha256(srcFile) === hashFileSha256(destFile);
+}
+
+function computeSyncOverlayDiff(srcRoot, destRoot) {
+  const relFiles = walkSyncFiles(srcRoot);
+  let changedCount = 0;
+  for (const rel of relFiles) {
+    if (!filesEqualSafe(path.join(srcRoot, rel), path.join(destRoot, rel))) {
+      changedCount++;
+    }
+  }
+  return { changedCount, srcFileCount: relFiles.length };
+}
+
+function applySyncOverlay(srcRoot, destRoot) {
+  const relFiles = walkSyncFiles(srcRoot);
+  let copiedCount = 0;
+  for (const rel of relFiles) {
+    const srcFile = path.join(srcRoot, rel);
+    const destFile = path.join(destRoot, rel);
+    if (!filesEqualSafe(srcFile, destFile)) {
+      fs.mkdirSync(path.dirname(destFile), { recursive: true });
+      fs.copyFileSync(srcFile, destFile);
+      copiedCount++;
+    }
+  }
+  return copiedCount;
+}
+
+function detectDirtyWorkingTree(repoDir) {
+  const out = runGit(["-C", repoDir, "status", "--porcelain"], {
+    actionLabel: "检查本地仓库变更状态",
+    timeout: 15000,
+  });
+  const lines = out
+    .split(/\r?\n/)
+    .map((l) => l.trimEnd())
+    .filter(Boolean);
+  return { dirty: lines.length > 0, count: lines.length, sample: lines.slice(0, 6) };
+}
+
+function getGitHeadCommit(repoDir) {
+  try {
+    return execFileSync("git", ["-C", repoDir, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+function detectShadowingStandaloneSkills(targetVault, manifest) {
+  const globalSkillsDir = path.join(getHomeGeminiDir(), "config", "skills");
+  if (!fs.existsSync(globalSkillsDir)) return [];
+  const managedSet = new Set();
+  for (const p of manifest?.plugins || []) {
+    if (p.dirName === "skill-vault") continue;
+    for (const s of p.skillNames || []) managedSet.add(s);
+  }
+  if (managedSet.size === 0) return [];
+  const found = [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(globalSkillsDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  for (const e of entries) {
+    if (!managedSet.has(e.name)) continue;
+    const standaloneDir = path.join(globalSkillsDir, e.name);
+    const vaultSkillDir = path.join(targetVault, e.name);
+    let realStandalone = standaloneDir;
+    let realVault = vaultSkillDir;
+    try {
+      realStandalone = fs.realpathSync(standaloneDir);
+      if (fs.existsSync(vaultSkillDir)) realVault = fs.realpathSync(vaultSkillDir);
+    } catch {
+      // ignore
+    }
+    if (fs.existsSync(vaultSkillDir) && normalizeFsPath(realStandalone) === normalizeFsPath(realVault)) {
+      continue;
+    }
+    let differs = false;
+    if (fs.existsSync(vaultSkillDir)) {
+      const d1 = computeSyncOverlayDiff(vaultSkillDir, standaloneDir);
+      const d2 = computeSyncOverlayDiff(standaloneDir, vaultSkillDir);
+      differs = d1.changedCount > 0 || d2.changedCount > 0;
+    }
+    found.push({ name: e.name, differs });
+  }
+  return found;
+}
+
+export function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
+  const { updateExisting = true } = options || {};
   const targetVault = normalizeFsPath(vaultDir);
   if (!fs.existsSync(targetVault)) {
     throw new Error(`仓库目录不存在: ${targetVault}`);
@@ -1725,10 +1904,13 @@ export function restoreVaultSyncToMachine(vaultDir, dataDir) {
   const manifest = readJsonSafe(manifestPath, null);
   const report = {
     restoredPlugins: [],
+    updatedPlugins: [],
+    skippedNewer: [],
     installedOfficial: [],
     toggledStates: 0,
     deletedCleaned: [],
     globalSkillsRestored: 0,
+    gitStashRef: "",
     warnings: [],
   };
 
@@ -1791,6 +1973,27 @@ export function restoreVaultSyncToMachine(vaultDir, dataDir) {
           report.warnings.push(`插件 ${p.title || p.dirName} 未找到本地镜像备份`);
         }
       }
+    } else if (updateExisting && !p.isOfficial && !p.marketplaceSource) {
+      const srcBackup = path.join(backupRoot, p.dirName);
+      if (fs.existsSync(srcBackup)) {
+        const destPlugin = path.join(pluginsRoot, p.dirName);
+        const destVer = readPluginVersion(destPlugin);
+        const srcVer = readPluginVersion(srcBackup);
+        const cmp = compareSemver(destVer, srcVer);
+        if (cmp !== null && cmp > 0) {
+          report.skippedNewer.push(`${p.title || p.dirName}（本机 ${destVer} > 备份 ${srcVer}）`);
+        } else {
+          try {
+            const diff = computeSyncOverlayDiff(srcBackup, destPlugin);
+            if (diff.changedCount > 0) {
+              const copied = applySyncOverlay(srcBackup, destPlugin);
+              report.updatedPlugins.push(`${p.title || p.dirName}（${copied} 个文件）`);
+            }
+          } catch (err) {
+            report.warnings.push(`覆盖更新插件 ${p.title || p.dirName} 失败: ${err.message}`);
+          }
+        }
+      }
     }
 
     // 恢复启停状态
@@ -1812,6 +2015,21 @@ export function restoreVaultSyncToMachine(vaultDir, dataDir) {
   const validGlobalSkills = (manifest.globalSkills || []).filter((s) => availableSkillSet.has(s));
   writeGlobalSkillsConfig(validGlobalSkills, targetVault);
   report.globalSkillsRestored = validGlobalSkills.length;
+
+  // 4. 检测 ~/.gemini/config/skills/ 下未被托管且可能遮蔽仓库最新版的同名副本（只提示不删文件）
+  const shadowSkills = detectShadowingStandaloneSkills(targetVault, manifest);
+  if (shadowSkills.length > 0) {
+    const staleCount = shadowSkills.filter((x) => x.differs).length;
+    const preview = shadowSkills
+      .slice(0, 5)
+      .map((x) => x.name)
+      .join("、");
+    const suffix = shadowSkills.length > 5 ? ` 等 ${shadowSkills.length} 项` : "";
+    const diffNote = staleCount > 0 ? `，其中 ${staleCount} 项内容与仓库不一致` : "";
+    report.warnings.push(
+      `检测到 ~/.gemini/config/skills/ 存在同名独立副本（${preview}${suffix}${diffNote}），可能遮蔽仓库最新版；建议先备份后再清理。`
+    );
+  }
 
   return report;
 }
@@ -1921,11 +2139,38 @@ export function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail })
   };
 }
 
-export function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore = true }) {
+export function gitPullVaultBackup({
+  remoteUrl,
+  targetDir,
+  dataDir,
+  autoRestore = true,
+  updateExisting = true,
+  autoStash = false,
+}) {
   const dest = normalizeFsPath(targetDir);
   const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
+  let stashRef = "";
+  let stashWarning = "";
 
   if (fs.existsSync(path.join(dest, ".git"))) {
+    const beforeHead = getGitHeadCommit(dest);
+    const dirty = detectDirtyWorkingTree(dest);
+    if (dirty.dirty) {
+      if (!autoStash) {
+        const preview = dirty.sample.join("、");
+        const more = dirty.count > dirty.sample.length ? " 等" : "";
+        throw new Error(
+          `本地仓库存在 ${dirty.count} 项未提交变更，无法直接执行 git pull --rebase。\n示例：${preview}${more}\n请先提交或清理这些改动，或勾选「拉取前自动暂存本地未提交改动」后重试。`
+        );
+      }
+      const stashMsg = `skill-vault auto-stash before pull (${new Date().toISOString().slice(0, 19)})`;
+      runGit(["-C", dest, "stash", "push", "-u", "-m", stashMsg], {
+        actionLabel: "自动暂存本地未提交改动",
+        timeout: 30000,
+      });
+      stashRef = "stash@{0}";
+    }
+
     if (resolvedUrl) {
       try {
         runGit(["-C", dest, "remote", "set-url", "origin", resolvedUrl], {
@@ -1939,11 +2184,38 @@ export function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore 
         });
       }
     }
-    runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
-      actionLabel: "从 Git 拉取最新备份",
-      timeout: 90000,
-      nonInteractive: true,
-    });
+
+    try {
+      runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
+        actionLabel: "从 Git 拉取最新备份",
+        timeout: 90000,
+        nonInteractive: true,
+      });
+    } catch (err) {
+      if (stashRef) {
+        throw new Error(
+          `${err.message}\n提示：拉取前暂存的本地未提交改动仍安全保存在 ${stashRef}，可用 git stash list / pop 查看或恢复。`
+        );
+      }
+      throw err;
+    }
+
+    if (stashRef) {
+      const afterHead = getGitHeadCommit(dest);
+      if (beforeHead && afterHead && beforeHead === afterHead) {
+        try {
+          runGit(["-C", dest, "stash", "pop"], {
+            actionLabel: "恢复自动暂存的本地改动",
+            timeout: 30000,
+          });
+          stashRef = "";
+        } catch (err) {
+          stashWarning = `远端无新提交，但自动恢复暂存失败（${err.message}）；改动仍保留在 ${stashRef}。`;
+        }
+      } else {
+        stashWarning = `拉取前已将 ${dirty.count} 项本地未提交改动安全暂存到 ${stashRef}（因远端有新提交，未自动 pop 以防冲突；确认后可用 git stash list / pop 查看或恢复）。`;
+      }
+    }
   } else {
     if (!resolvedUrl) {
       throw new Error("请输入 Git 备份仓库地址");
@@ -1986,8 +2258,12 @@ export function gitPullVaultBackup({ remoteUrl, targetDir, dataDir, autoRestore 
   }
 
   saveSettings(dataDir, { vaultDir: dest });
-  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir) : null;
-  return { vaultDir: dest, report };
+  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir, { updateExisting }) : null;
+  if (report) {
+    report.gitStashRef = stashRef;
+    if (stashWarning) report.warnings.unshift(stashWarning);
+  }
+  return { vaultDir: dest, report, gitStashRef: stashRef, stashWarning };
 }
 
 // 标准 Skill 打包导出（输出完整可移植的 .zip 技能包，非提示词、非 .md 文档）

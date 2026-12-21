@@ -184,7 +184,9 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
     }
 
     case "app_sync_restore": {
-      const report = restoreVaultSyncToMachine(args.vaultDir || settings.vaultDir, dataDir);
+      const report = restoreVaultSyncToMachine(args.vaultDir || settings.vaultDir, dataDir, {
+        updateExisting: args.updateExisting !== false,
+      });
       return { ...buildFullState(dataDir, args.workspacePath), syncReport: report };
     }
 
@@ -212,6 +214,8 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
         targetDir: args.targetDir || settings.vaultDir,
         dataDir,
         autoRestore: args.autoRestore !== false,
+        updateExisting: args.updateExisting !== false,
+        autoStash: Boolean(args.autoStash),
       });
       return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report };
     }
