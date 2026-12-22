@@ -1801,6 +1801,16 @@ function getSyncInfo(vaultDir) {
     gitIdentityConfigured: identity.configured
   };
 }
+function copyPluginDirForBackup(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (shouldSkipSyncEntry(entry.name) || entry.name === "Thumbs.db") continue;
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyPluginDirForBackup(s, d);
+    else if (entry.isFile()) fs.copyFileSync(s, d);
+  }
+}
 function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   const targetVault = normalizeFsPath(vaultDir);
   fs.mkdirSync(targetVault, { recursive: true });
@@ -1823,7 +1833,7 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
     if (hasBackup && fs.existsSync(ext.pluginPath)) {
       const destBackup = path.join(backupRoot, ext.dirName);
       if (fs.existsSync(destBackup)) fs.rmSync(destBackup, { recursive: true, force: true });
-      copyDirFiltered(ext.pluginPath, destBackup);
+      copyPluginDirForBackup(ext.pluginPath, destBackup);
     }
     pluginEntries.push({
       dirName: ext.dirName,
@@ -2219,11 +2229,11 @@ function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
   if (!actualRemote) {
     throw new Error("\u8BF7\u5148\u586B\u5199\u4F60\u7684 GitHub \u79C1\u6709\u5907\u4EFD\u4ED3\u5E93\u5730\u5740\uFF08\u5982 \u7528\u6237\u540D/my-skills-backup \u6216\u5B8C\u6574\u4ED3\u5E93 URL\uFF09\u3002");
   }
-  runGit(["-C", targetVault, "add", "-A"], { actionLabel: "\u6682\u5B58\u4ED3\u5E93\u6587\u4EF6", timeout: 3e4 });
-  const status = runGit(["-C", targetVault, "status", "--short"], { actionLabel: "\u68C0\u67E5\u4ED3\u5E93\u53D8\u66F4", timeout: 15e3 });
+  runGit(["-C", targetVault, "add", "-A"], { actionLabel: "\u6682\u5B58\u4ED3\u5E93\u6587\u4EF6", timeout: 6e4 });
+  const status = runGit(["-C", targetVault, "status", "--short"], { actionLabel: "\u68C0\u67E5\u4ED3\u5E93\u53D8\u66F4", timeout: 2e4 });
   if (status) {
     const msg = `sync: backup skills & plugins (${(/* @__PURE__ */ new Date()).toISOString().slice(0, 19)})`;
-    runGit(["-C", targetVault, "commit", "-m", msg], { actionLabel: "\u63D0\u4EA4\u5907\u4EFD\u5FEB\u7167", timeout: 3e4 });
+    runGit(["-C", targetVault, "commit", "-m", msg], { actionLabel: "\u63D0\u4EA4\u5907\u4EFD\u5FEB\u7167", timeout: 6e4 });
   }
   let hasHead = false;
   try {
@@ -2241,7 +2251,7 @@ function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
   runGit(["-C", targetVault, "branch", "-M", "main"], { actionLabel: "\u5207\u6362\u672C\u5730\u4E3B\u5206\u652F\u4E3A main", timeout: 1e4 });
   runGit(["-C", targetVault, "push", "-u", "origin", "main"], {
     actionLabel: "\u63A8\u9001\u5230 GitHub",
-    timeout: 9e4,
+    timeout: 24e4,
     nonInteractive: true
   });
   return {

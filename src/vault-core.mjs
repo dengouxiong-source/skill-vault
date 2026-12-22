@@ -2112,6 +2112,17 @@ export function getSyncInfo(vaultDir) {
   };
 }
 
+function copyPluginDirForBackup(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (shouldSkipSyncEntry(entry.name) || entry.name === "Thumbs.db") continue;
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyPluginDirForBackup(s, d);
+    else if (entry.isFile()) fs.copyFileSync(s, d);
+  }
+}
+
 export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   const targetVault = normalizeFsPath(vaultDir);
   fs.mkdirSync(targetVault, { recursive: true });
@@ -2139,7 +2150,7 @@ export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
     if (hasBackup && fs.existsSync(ext.pluginPath)) {
       const destBackup = path.join(backupRoot, ext.dirName);
       if (fs.existsSync(destBackup)) fs.rmSync(destBackup, { recursive: true, force: true });
-      copyDirFiltered(ext.pluginPath, destBackup);
+      copyPluginDirForBackup(ext.pluginPath, destBackup);
     }
 
     pluginEntries.push({
@@ -2600,11 +2611,11 @@ export function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail })
     throw new Error("请先填写你的 GitHub 私有备份仓库地址（如 用户名/my-skills-backup 或完整仓库 URL）。");
   }
 
-  runGit(["-C", targetVault, "add", "-A"], { actionLabel: "暂存仓库文件", timeout: 30000 });
-  const status = runGit(["-C", targetVault, "status", "--short"], { actionLabel: "检查仓库变更", timeout: 15000 });
+  runGit(["-C", targetVault, "add", "-A"], { actionLabel: "暂存仓库文件", timeout: 60000 });
+  const status = runGit(["-C", targetVault, "status", "--short"], { actionLabel: "检查仓库变更", timeout: 20000 });
   if (status) {
     const msg = `sync: backup skills & plugins (${new Date().toISOString().slice(0, 19)})`;
-    runGit(["-C", targetVault, "commit", "-m", msg], { actionLabel: "提交备份快照", timeout: 30000 });
+    runGit(["-C", targetVault, "commit", "-m", msg], { actionLabel: "提交备份快照", timeout: 60000 });
   }
 
   let hasHead = false;
@@ -2624,7 +2635,7 @@ export function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail })
   runGit(["-C", targetVault, "branch", "-M", "main"], { actionLabel: "切换本地主分支为 main", timeout: 10000 });
   runGit(["-C", targetVault, "push", "-u", "origin", "main"], {
     actionLabel: "推送到 GitHub",
-    timeout: 90000,
+    timeout: 240000,
     nonInteractive: true,
   });
 

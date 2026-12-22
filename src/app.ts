@@ -507,6 +507,18 @@ function closeDeleteModal() {
   render();
 }
 
+const LONG_RUNNING_TOOLS = new Set([
+  "app_sync_git_push",
+  "app_sync_git_pull",
+  "app_sync_restore",
+  "app_sync_snapshot",
+  "app_install_skill",
+  "app_update_pack_upstream",
+  "app_update_extension_upstream",
+  "app_update_all_upstream",
+  "app_run_self_update",
+]);
+
 async function callServerResult<T = VaultState>(
   name: string,
   args: Record<string, unknown>,
@@ -528,7 +540,8 @@ async function callServerResult<T = VaultState>(
       return { data: json.structuredContent as T, error: "" };
     }
 
-    const res = await mcpApp!.callServerTool({ name, arguments: args });
+    const reqOptions = LONG_RUNNING_TOOLS.has(name) ? { timeout: 300_000 } : undefined;
+    const res = await mcpApp!.callServerTool({ name, arguments: args }, reqOptions);
     if (res?.isError) {
       const txt =
         (res.content || [])
@@ -2041,8 +2054,8 @@ function render() {
                     <span class="update-dot"></span>
                     <span>发现新版本 · 一键更新</span>
                   </button>`
-                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.1")}）">
-                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.1")}</span>
+                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.2")}）">
+                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.2")}</span>
                     <span class="update-sep">·</span>
                     <span>${checkingSelfUpdate ? "检测中..." : "检查更新"}</span>
                   </button>`
