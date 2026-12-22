@@ -6,10 +6,15 @@ import path2 from "node:path";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+var execFileAsync = promisify(execFile);
 var VAULT_LINK_DIR_NAME = "skill-vault-link";
 var VAULT_LINK_TILDE_PATH = `~/.gemini/${VAULT_LINK_DIR_NAME}`;
 function getHomeGeminiDir() {
+  if (process.env.SKILL_VAULT_GEMINI_DIR && process.env.SKILL_VAULT_GEMINI_DIR.trim()) {
+    return path.resolve(process.env.SKILL_VAULT_GEMINI_DIR.trim());
+  }
   return path.join(os.homedir(), ".gemini");
 }
 function getDefaultVaultDir() {
@@ -197,6 +202,7 @@ function readGlobalSkillsConfig(vaultDir) {
   return readSkillsJsonAt(getGlobalSkillsJsonPath(), vaultDir);
 }
 var UPDATE_CACHE_TTL_MS = 30 * 60 * 1e3;
+var UPSTREAM_CACHE_TTL_MS = 30 * 60 * 1e3;
 
 // src/session-hook.mjs
 function readStdin() {

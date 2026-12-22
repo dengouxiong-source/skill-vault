@@ -285,6 +285,41 @@ regAppOnly(
   "从 GitHub 自动拉取并更新本地 Skill 仓库插件",
   z.object({ workspacePath: z.string().optional() })
 );
+regAppOnly(
+  "app_check_upstream_updates",
+  "检测统一仓库中来自 GitHub 的 Skill 套装是否有上游新提交",
+  z.object({
+    packId: z.string().optional(),
+    force: z.boolean().optional(),
+    includeOfficial: z.boolean().optional(),
+  })
+);
+regAppOnly(
+  "app_update_pack_upstream",
+  "从 GitHub 上游安全原子更新指定 Skill 套装",
+  z.object({
+    packId: z.string(),
+    sourceKey: z.string().optional(),
+    includeNewSkills: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_update_all_upstream",
+  "批量从 GitHub 上游更新有新版本的 Skill 套装",
+  z.object({
+    includeUntracked: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_split_mixed_pack",
+  "将混合了多个不同 GitHub 仓库的历史同名套装安全拆分为独立套装",
+  z.object({
+    packId: z.string(),
+    workspacePath: z.string().optional(),
+  })
+);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

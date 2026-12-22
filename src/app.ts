@@ -13,12 +13,99 @@ interface SkillItem {
   source: string;
   installType: string;
   originUrl: string;
+  repoSlug?: string;
+  branch?: string;
+  subpath?: string;
+  commit?: string;
   installedAt: string;
+  updatedAt?: string;
   fileCount: number;
   skillDir: string;
   skillMdPath: string;
   exportable: boolean;
   exportBlockReason: string;
+}
+
+interface UpstreamSourceItem {
+  sourceKey: string;
+  packId: string;
+  repoSlug: string;
+  repoKey: string;
+  repoUrl: string;
+  displayUrl: string;
+  originUrl: string;
+  branch: string;
+  subpath: string;
+  sourceKind: "github" | "plugin-github";
+  skillNames: string[];
+  skillCount: number;
+  localCommit: string;
+  localCommitShort: string;
+  skillFilter?: string;
+  lastUpdatedAt?: string;
+}
+
+interface UpstreamSourceStatus extends UpstreamSourceItem {
+  remoteCommit: string;
+  remoteCommitShort: string;
+  checkedAt: string;
+  error: string;
+  status: "update-available" | "up-to-date" | "untracked" | "error";
+  hasUpdate: boolean;
+}
+
+interface PackUpstreamStatus {
+  packId: string;
+  title: string;
+  status: "update-available" | "up-to-date" | "untracked" | "error";
+  hasUpdate: boolean;
+  hasUntracked: boolean;
+  hasError: boolean;
+  isMixedGithubPack: boolean;
+  sources: UpstreamSourceStatus[];
+}
+
+interface UpstreamCheckResult {
+  checkedAt: string;
+  summary: {
+    totalPacks: number;
+    totalSources: number;
+    updateCount: number;
+    untrackedCount: number;
+    upToDateCount: number;
+    errorCount: number;
+  };
+  packs: Record<string, PackUpstreamStatus>;
+}
+
+interface UpstreamUpdateReport {
+  packId: string;
+  packTitle: string;
+  updatedSkills: string[];
+  addedSkills: string[];
+  unchangedSkills: string[];
+  missingUpstream: string[];
+  skippedConflicts: string[];
+  pluginSynced: boolean;
+  pluginSyncedCount: number;
+  pluginNote?: string;
+  errors: string[];
+  upstreamCheck?: UpstreamCheckResult;
+}
+
+interface UpstreamBatchReport {
+  checkedCount: number;
+  updatedPacks: string[];
+  unchangedPacks: string[];
+  updatedSkills: string[];
+  addedSkills: string[];
+  errors: string[];
+  upstreamCheck?: UpstreamCheckResult;
+}
+
+interface SplitPackResult {
+  originalPackId: string;
+  createdPacks: Array<{ packId: string; title: string; repoSlug: string; skillCount: number }>;
 }
 
 interface PackItem {
@@ -29,6 +116,8 @@ interface PackItem {
   originalDisplayTitle: string;
   originalDescription: string;
   githubUrl?: string;
+  upstreamSources?: UpstreamSourceItem[];
+  isMixedGithubPack?: boolean;
   isRenamed: boolean;
   isOfficial: boolean;
   hasInstalledPlugin: boolean;
@@ -146,6 +235,9 @@ interface VaultState {
   } | null;
   installed?: string[];
   packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
+  upstreamUpdateReport?: UpstreamUpdateReport | null;
+  upstreamBatchReport?: UpstreamBatchReport | null;
+  splitPackResult?: SplitPackResult | null;
 }
 
 interface SelfUpdateInfo {
@@ -273,6 +365,11 @@ let lastSyncReport: SyncReport | null = null;
 let selfUpdateInfo: SelfUpdateInfo | null = null;
 let checkingSelfUpdate = false;
 let selfUpdateCheckedOnce = false;
+let upstreamCheck: UpstreamCheckResult | null = null;
+let checkingUpstream = false;
+let upstreamCheckedOnce = false;
+let updatingPackIds = new Set<string>();
+let lastUpstreamNotice: { ok: boolean; title: string; detail: string } | null = null;
 
 function escapeHtml(s: string): string {
   return String(s ?? "")
@@ -365,7 +462,8 @@ function closeDeleteModal() {
 
 async function callServerResult<T = VaultState>(
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  opts: { silent?: boolean } = {}
 ): Promise<{ data: T | null; error: string }> {
   try {
     if (isStandaloneWeb) {
@@ -377,7 +475,7 @@ async function callServerResult<T = VaultState>(
       const json = await resp.json();
       if (!resp.ok || !json.ok) {
         const errText = json.error || "操作失败";
-        showToast(errText, "err");
+        if (!opts.silent) showToast(errText, "err");
         return { data: null, error: errText };
       }
       return { data: json.structuredContent as T, error: "" };
@@ -390,15 +488,22 @@ async function callServerResult<T = VaultState>(
           .map((c: any) => (c.type === "text" ? c.text : ""))
           .join(" ")
           .trim() || "操作失败";
-      showToast(txt, "err");
+      if (!opts.silent) showToast(txt, "err");
       return { data: null, error: txt };
     }
     return { data: (res?.structuredContent as unknown as T) || null, error: "" };
   } catch (err: any) {
     const msg = err?.message || "请求失败";
-    showToast(msg, "err");
+    if (!opts.silent) showToast(msg, "err");
     return { data: null, error: msg };
   }
+}
+
+function formatMcpErrorHint(rawErr: string): string {
+  if (/not found on mcp server/i.test(rawErr)) {
+    return `${rawErr}\n提示：Antigravity 后台的 skill-vault MCP 服务尚未重载最新工具，请在插件管理中重载 skill-vault 或重启 Antigravity 后重试。`;
+  }
+  return rawErr;
 }
 
 async function callServer<T = VaultState>(
@@ -430,19 +535,41 @@ function applyState(next: VaultState | null) {
     selfUpdateCheckedOnce = true;
     void checkSelfUpdateSilent();
   }
+  if (!upstreamCheckedOnce && next.packs.some((p) => (p.upstreamSources?.length || 0) > 0)) {
+    upstreamCheckedOnce = true;
+    void checkUpstreamUpdatesSilent();
+  }
 }
 
 async function checkSelfUpdateSilent() {
   if (checkingSelfUpdate) return;
   checkingSelfUpdate = true;
   try {
-    const res = await callServerResult<SelfUpdateInfo>("app_check_self_update", { force: false });
+    const res = await callServerResult<SelfUpdateInfo>("app_check_self_update", { force: false }, { silent: true });
     if (res.data) {
       selfUpdateInfo = res.data;
       render();
     }
   } finally {
     checkingSelfUpdate = false;
+  }
+}
+
+async function checkUpstreamUpdatesSilent() {
+  if (checkingUpstream) return;
+  checkingUpstream = true;
+  try {
+    const res = await callServerResult<UpstreamCheckResult>(
+      "app_check_upstream_updates",
+      { force: false },
+      { silent: true }
+    );
+    if (res.data) {
+      upstreamCheck = res.data;
+      render();
+    }
+  } finally {
+    checkingUpstream = false;
   }
 }
 
@@ -555,6 +682,82 @@ function filterPacks(packs: PackItem[], scope: "workspace" | "global"): PackItem
   });
 }
 
+function renderUpstreamBar(visiblePacks: PackItem[]): string {
+  const trackedPacks = visiblePacks.filter((p) => (p.upstreamSources?.length || 0) > 0);
+  if (trackedPacks.length === 0) return "";
+
+  let totalSources = 0;
+  let updatePacks = 0;
+  let untrackedPacks = 0;
+  let upToDateSources = 0;
+  let errorSources = 0;
+
+  for (const p of trackedPacks) {
+    totalSources += p.upstreamSources?.length || 0;
+    const st = upstreamCheck?.packs?.[p.id];
+    if (!st) continue;
+    if (st.hasUpdate) updatePacks++;
+    else if (st.hasUntracked) untrackedPacks++;
+    for (const s of st.sources || []) {
+      if (s.status === "up-to-date") upToDateSources++;
+      if (s.status === "error") errorSources++;
+    }
+  }
+
+  const checked = Boolean(upstreamCheck);
+  const anyUpdating = updatingPackIds.size > 0;
+  const statusBadges = !checked
+    ? `<span class="badge">已关联 ${totalSources} 个 GitHub 源</span>`
+    : [
+        updatePacks > 0 ? `<span class="badge official">${updatePacks} 个套装有新提交</span>` : "",
+        untrackedPacks > 0 ? `<span class="badge info">${untrackedPacks} 个待记录版本</span>` : "",
+        updatePacks === 0 && untrackedPacks === 0 && errorSources === 0
+          ? `<span class="badge ok">全部 ${totalSources} 个 GitHub 源已是最新</span>`
+          : upToDateSources > 0
+          ? `<span class="badge ok">${upToDateSources} 个已是最新</span>`
+          : "",
+        errorSources > 0 ? `<span class="badge err">${errorSources} 个检测失败</span>` : "",
+      ]
+        .filter(Boolean)
+        .join("");
+
+  const noticeHtml = lastUpstreamNotice
+    ? `<div class="upstream-notice-box ${lastUpstreamNotice.ok ? "" : "err"}">
+        <div>
+          <div class="upstream-notice-title">${escapeHtml(lastUpstreamNotice.title)}</div>
+          ${lastUpstreamNotice.detail ? `<div class="upstream-notice-detail">${escapeHtml(lastUpstreamNotice.detail)}</div>` : ""}
+        </div>
+        <button class="btn btn-ghost btn-xs" data-action="dismiss-upstream-notice">关闭</button>
+      </div>`
+    : "";
+
+  return `
+    <div class="upstream-bar ${updatePacks > 0 ? "has-update" : ""}">
+      <div class="upstream-bar-left">
+        <span class="strong-label">GitHub 上游同步</span>
+        ${statusBadges}
+      </div>
+      <div class="upstream-bar-right">
+        <button class="btn btn-sm" data-action="check-upstream-updates" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
+          ${checkingUpstream ? "检测中..." : "检查 GitHub 更新"}
+        </button>
+        ${
+          updatePacks > 0
+            ? `<button class="btn btn-update btn-sm" data-action="update-all-upstream" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
+                一键更新全部 (${updatePacks})
+              </button>`
+            : untrackedPacks > 0
+            ? `<button class="btn btn-sm" data-action="update-all-upstream-untracked" ${checkingUpstream || anyUpdating ? "disabled" : ""} title="首次拉取最新文件并建立 Git commit 版本基线，后续即可自动精准提醒更新">
+                拉取并同步版本 (${untrackedPacks})
+              </button>`
+            : ""
+        }
+      </div>
+    </div>
+    ${noticeHtml}
+  `;
+}
+
 function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
   if (!state) return "";
   const isWs = scope === "workspace";
@@ -566,12 +769,68 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
   const isExpanded = expSet.has(pack.id);
   const isEditing = editingPackId === pack.id;
   const disabledAttr = isWs && !state.activeWorkspace ? "disabled" : "";
+  const packUp = upstreamCheck?.packs?.[pack.id] || null;
+  const isUpdatingPack = updatingPackIds.has(pack.id);
+  const upstreamSources = pack.upstreamSources || [];
 
   const stateBadge =
     packState === "all"
       ? `<span class="status-dot ok"><i class="dot"></i>${pack.isBundle ? "整包已开" : "已开启"}</span>`
       : packState === "partial"
       ? `<span class="status-dot warn"><i class="dot"></i>已开 ${enabledCount}/${pack.skillCount}</span>`
+      : "";
+
+  const upstreamDetailsHtml =
+    upstreamSources.length > 0
+      ? `<div class="upstream-source-list">
+          ${
+            pack.isMixedGithubPack
+              ? `<div class="upstream-mixed-banner">
+                  <span>检测到该套装混合了 <b>${upstreamSources.length}</b> 个不同的 GitHub 仓库（历史同名冲突），可安全拆分为独立套装（不影响已开启的技能与工作区配置）。</span>
+                  <button class="btn btn-sm" data-action="split-mixed-pack" data-pack="${escapeHtml(pack.id)}" ${isUpdatingPack ? "disabled" : ""}>安全拆分为独立套装</button>
+                </div>`
+              : ""
+          }
+          ${upstreamSources
+            .map((src) => {
+              const live = packUp?.sources?.find((x) => x.sourceKey === src.sourceKey) || null;
+              let statusBadge = `<span class="badge">GitHub${src.localCommitShort ? ` · ${escapeHtml(src.localCommitShort)}` : ""}</span>`;
+              if (live?.status === "update-available") {
+                statusBadge = `<span class="badge official" title="检测到 GitHub 上游新提交">有新提交 ${escapeHtml(live.localCommitShort || "?")} → ${escapeHtml(live.remoteCommitShort)}</span>`;
+              } else if (live?.status === "up-to-date") {
+                statusBadge = `<span class="badge ok">已是最新 · ${escapeHtml(live.localCommitShort || live.remoteCommitShort)}</span>`;
+              } else if (live?.status === "untracked") {
+                statusBadge = `<span class="badge info" title="此前安装时未记录 commit，点击拉取更新即可同步最新版并建立版本基线">待同步基线 · 远端 ${escapeHtml(live.remoteCommitShort)}</span>`;
+              } else if (live?.status === "error") {
+                statusBadge = `<span class="badge err" title="${escapeHtml(live.error)}">检测失败</span>`;
+              }
+              const subInfo = [src.branch ? `分支:${src.branch}` : "", src.subpath ? src.subpath : "", `${src.skillCount} 技能`]
+                .filter(Boolean)
+                .join(" · ");
+              return `<div class="upstream-source-row">
+                <div class="upstream-source-main">
+                  <span class="origin-label">GitHub：</span>
+                  <code class="origin-url">${escapeHtml(src.repoSlug)}</code>
+                  <span class="meta-sep">${escapeHtml(subInfo)}</span>
+                  ${statusBadge}
+                </div>
+                <div class="upstream-source-ops">
+                  <button class="btn btn-xs" data-action="open-external-url" data-url="${escapeHtml(src.displayUrl)}">打开</button>
+                  <button class="btn btn-xs" data-action="copy-url" data-url="${escapeHtml(src.originUrl || src.displayUrl)}">复制</button>
+                  <button class="btn btn-xs" data-action="check-pack-upstream" data-pack="${escapeHtml(pack.id)}" ${checkingUpstream || isUpdatingPack ? "disabled" : ""}>检查</button>
+                  <button class="btn ${live?.hasUpdate ? "btn-update" : ""} btn-xs" data-action="update-pack-upstream" data-pack="${escapeHtml(pack.id)}" data-source-key="${escapeHtml(src.sourceKey)}" ${isUpdatingPack ? "disabled" : ""}>${isUpdatingPack ? "更新中..." : "拉取更新"}</button>
+                </div>
+              </div>`;
+            })
+            .join("")}
+        </div>`
+      : pack.githubUrl
+      ? `<div class="origin-row">
+          <span class="origin-label">GitHub 地址：</span>
+          <code class="origin-url">${escapeHtml(pack.githubUrl)}</code>
+          <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="open-external-url" data-url="${escapeHtml(pack.githubUrl)}">打开</button>
+          <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="copy-url" data-url="${escapeHtml(pack.githubUrl)}">复制</button>
+        </div>`
       : "";
 
   const originMetaHtml = isExpanded
@@ -582,16 +841,7 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
           <code class="origin-id">${escapeHtml(pack.id)}</code>
           ${pack.isRenamed ? `<span class="badge info">已自定义改名</span>` : ""}
         </div>
-        ${
-          pack.githubUrl
-            ? `<div class="origin-row">
-                <span class="origin-label">GitHub 地址：</span>
-                <code class="origin-url">${escapeHtml(pack.githubUrl)}</code>
-                <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="open-external-url" data-url="${escapeHtml(pack.githubUrl)}">打开</button>
-                <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="copy-url" data-url="${escapeHtml(pack.githubUrl)}">复制</button>
-              </div>`
-            : ""
-        }
+        ${upstreamDetailsHtml}
         ${
           pack.originalDescription
             ? `<div class="origin-row origin-desc-row">
@@ -648,6 +898,7 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
           <div class="pack-head">
             <span class="pack-title">${escapeHtml(pack.title)}</span>
             ${pack.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
+            ${packUp?.hasUpdate ? `<span class="badge official">有更新</span>` : pack.isMixedGithubPack ? `<span class="badge warn" title="包含多个不同 GitHub 仓库，展开后可一键安全拆分">多仓混包</span>` : ""}
             ${pack.isBundle ? `<span class="meta-sep">· ${pack.skillCount} 技能</span>` : ""}
             ${stateBadge}
             ${!pack.exportable ? `<span class="meta-warn" title="${escapeHtml(pack.exportBlockReason)}">· 仅 Antigravity</span>` : ""}
@@ -656,6 +907,11 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
         </div>
 
         <div class="pack-right">
+          ${
+            packUp?.hasUpdate
+              ? `<button class="btn btn-update btn-sm" data-action="update-pack-upstream" data-pack="${escapeHtml(pack.id)}" ${isUpdatingPack ? "disabled" : ""} title="从 GitHub 上游拉取最新技能文件">${isUpdatingPack ? "更新中..." : "更新"}</button>`
+              : ""
+          }
           <button class="btn btn-ghost btn-sm" data-action="start-rename-pack" data-pack="${escapeHtml(pack.id)}" title="自定义中文名称与备注">改名</button>
           <button class="btn btn-ghost btn-sm" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
             ${isExpanded ? "收起 ▴" : `展开 (${pack.skillCount}) ▾`}
@@ -863,6 +1119,7 @@ function renderGlobalTab(): string {
                <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。</p>
                <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
              </div>
+             ${renderUpstreamBar(nonOfficialGlobalPacks)}
              ${renderGroupedPacks(nonOfficialGlobalPacks, "global")}`
       }
     </section>
@@ -1057,7 +1314,10 @@ function renderWorkspaceTab(): string {
         : ""
     }
 
-    <section class="packs-stage">${listHtml}</section>
+    <section class="packs-stage">
+      ${renderUpstreamBar(nonOfficialPacks)}
+      ${listHtml}
+    </section>
   `;
 }
 
@@ -1560,8 +1820,8 @@ function render() {
                     <span class="update-dot"></span>
                     <span>发现新版本 · 一键更新</span>
                   </button>`
-                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.11.0")}）">
-                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.11.0")}</span>
+                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.12.0")}）">
+                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.12.0")}</span>
                     <span class="update-sep">·</span>
                     <span>${checkingSelfUpdate ? "检测中..." : "检查更新"}</span>
                   </button>`
@@ -1826,6 +2086,198 @@ function bindEvents() {
             } else {
               showToast(`已更新至最新版（v${ver}）！重新打开面板或重启 Antigravity 即可完整生效。`, "ok");
             }
+          }
+          break;
+        }
+        case "dismiss-upstream-notice":
+          lastUpstreamNotice = null;
+          render();
+          break;
+        case "check-upstream-updates": {
+          if (checkingUpstream) return;
+          checkingUpstream = true;
+          render();
+          const res = await callServerResult<UpstreamCheckResult>("app_check_upstream_updates", { force: true });
+          checkingUpstream = false;
+          if (res.data) {
+            upstreamCheck = res.data;
+            const s = res.data.summary;
+            render();
+            if (s.updateCount > 0) {
+              showToast(`检测完成：发现 ${s.updateCount} 个 GitHub 上游源有新提交，可点击「一键更新」拉取`, "info");
+            } else if (s.untrackedCount > 0) {
+              showToast(`检测完成：有 ${s.untrackedCount} 个 GitHub 源尚未记录版本基线，可点击「拉取并同步版本」同步最新`, "info");
+            } else if (s.errorCount > 0) {
+              showToast(`检测完成：${s.upToDateCount} 个已是最新，${s.errorCount} 个仓库连接失败`, "err");
+            } else {
+              showToast(`检测完成：全部 ${s.totalSources} 个 GitHub 源均已是最新！`, "ok");
+            }
+          } else {
+            lastUpstreamNotice = {
+              ok: false,
+              title: "检查 GitHub 上游更新失败",
+              detail: formatMcpErrorHint(res.error || "请检查网络连接或 Git 配置"),
+            };
+            render();
+          }
+          break;
+        }
+        case "check-pack-upstream": {
+          const packId = el.dataset.pack || "";
+          if (!packId || checkingUpstream) return;
+          checkingUpstream = true;
+          render();
+          const res = await callServerResult<UpstreamCheckResult>("app_check_upstream_updates", {
+            packId,
+            force: true,
+          });
+          checkingUpstream = false;
+          if (res.data) {
+            if (!upstreamCheck) {
+              upstreamCheck = res.data;
+            } else {
+              upstreamCheck = {
+                ...upstreamCheck,
+                checkedAt: res.data.checkedAt,
+                packs: { ...upstreamCheck.packs, ...res.data.packs },
+              };
+            }
+            const pSt = res.data.packs?.[packId];
+            render();
+            if (pSt?.hasUpdate) showToast(`「${pSt.title}」发现 GitHub 上游新提交，可点击拉取更新`, "info");
+            else if (pSt?.hasUntracked) showToast(`「${pSt.title}」尚未记录本地版本，点击「拉取更新」即可同步最新并建立基线`, "info");
+            else if (pSt?.hasError) showToast(`「${pSt.title}」上游检测失败，请展开查看详情`, "err");
+            else showToast(`「${pSt?.title || packId}」已是最新版本`, "ok");
+          } else {
+            render();
+          }
+          break;
+        }
+        case "update-pack-upstream": {
+          const packId = el.dataset.pack || "";
+          const sourceKey = el.dataset.sourceKey || "";
+          if (!packId || updatingPackIds.has(packId)) return;
+          const pack = state!.packs.find((p) => p.id === packId);
+          updatingPackIds.add(packId);
+          setBusy(`正在从 GitHub 拉取并原子更新「${pack?.title || packId}」...`);
+          render();
+          const res = await callServerResult<VaultState>("app_update_pack_upstream", {
+            packId,
+            sourceKey: sourceKey || undefined,
+            includeNewSkills: true,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          updatingPackIds.delete(packId);
+          setBusy("");
+          if (res.data) {
+            const rep = res.data.upstreamUpdateReport;
+            if (rep?.upstreamCheck) upstreamCheck = rep.upstreamCheck;
+            const changed = rep?.updatedSkills?.length || 0;
+            const added = rep?.addedSkills?.length || 0;
+            const unchanged = rep?.unchangedSkills?.length || 0;
+            const detailParts = [
+              changed > 0 ? `已更新 ${changed} 个技能（${rep!.updatedSkills.slice(0, 6).join("、")}${changed > 6 ? " 等" : ""}）` : "",
+              added > 0 ? `新增 ${added} 个上游技能（${rep!.addedSkills.slice(0, 6).join("、")}${added > 6 ? " 等" : ""}）` : "",
+              changed === 0 && added === 0 && unchanged > 0 ? `文件内容无变化（共 ${unchanged} 个技能），已同步最新 commit 版本基线` : "",
+              rep?.pluginSynced ? `已同步更新对应纯技能插件（${rep.pluginSyncedCount} 项）` : "",
+              rep?.pluginNote || "",
+              rep?.missingUpstream?.length ? `保留了上游未匹配到的本地技能：${rep.missingUpstream.join("、")}` : "",
+              rep?.errors?.length ? `部分失败：${rep.errors.join("；")}` : "",
+            ].filter(Boolean);
+            lastUpstreamNotice = {
+              ok: !(rep?.errors?.length),
+              title: `「${rep?.packTitle || pack?.title || packId}」上游更新完成`,
+              detail: detailParts.join("\n"),
+            };
+            applyState(res.data);
+            showToast(
+              changed + added > 0
+                ? `已更新「${rep?.packTitle || packId}」：更新 ${changed} 项${added > 0 ? `，新增 ${added} 项` : ""}`
+                : `「${rep?.packTitle || packId}」已是最新，已同步版本记录`,
+              "ok"
+            );
+          } else {
+            lastUpstreamNotice = {
+              ok: false,
+              title: `「${pack?.title || packId}」上游更新失败（本地仓库未改动）`,
+              detail: formatMcpErrorHint(res.error || "拉取失败"),
+            };
+            render();
+          }
+          break;
+        }
+        case "update-all-upstream":
+        case "update-all-upstream-untracked": {
+          const includeUntracked = action === "update-all-upstream-untracked";
+          setBusy(
+            includeUntracked
+              ? "正在拉取 GitHub 最新版本并建立本地版本基线（采用原子替换保护仓库）..."
+              : "正在批量从 GitHub 拉取更新（采用原子替换保护仓库）..."
+          );
+          const res = await callServerResult<VaultState>("app_update_all_upstream", {
+            includeUntracked,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (res.data) {
+            const rep = res.data.upstreamBatchReport;
+            if (rep?.upstreamCheck) upstreamCheck = rep.upstreamCheck;
+            const detailParts = [
+              rep?.updatedPacks?.length ? `内容有变更的套装：${rep.updatedPacks.join("、")}（更新 ${rep.updatedSkills.length} 项${rep.addedSkills.length ? `，新增 ${rep.addedSkills.length} 项` : ""}）` : "",
+              rep?.unchangedPacks?.length ? `内容无变更（仅同步版本基线）：${rep.unchangedPacks.join("、")}` : "",
+              rep?.errors?.length ? `失败项（已跳过，未损坏本地）：\n${rep.errors.join("\n")}` : "",
+            ].filter(Boolean);
+            lastUpstreamNotice = {
+              ok: !(rep?.errors?.length),
+              title: `GitHub 上游批量同步完成（处理 ${rep?.checkedCount ?? 0} 个套装）`,
+              detail: detailParts.join("\n") || "全部套装均已是最新。",
+            };
+            applyState(res.data);
+            showToast(
+              rep?.errors?.length
+                ? `批量更新完成（含 ${rep.errors.length} 项失败，已保护跳过）`
+                : `全部 GitHub 技能已同步至最新！`,
+              rep?.errors?.length ? "info" : "ok"
+            );
+          } else {
+            lastUpstreamNotice = {
+              ok: false,
+              title: "批量上游更新失败",
+              detail: formatMcpErrorHint(res.error || "批量更新失败"),
+            };
+            render();
+          }
+          break;
+        }
+        case "split-mixed-pack": {
+          const packId = el.dataset.pack || "";
+          if (!packId) return;
+          setBusy("正在安全拆分多仓库混合套装（不改动技能文件与工作区配置）...");
+          const res = await callServerResult<VaultState>("app_split_mixed_pack", {
+            packId,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (res.data) {
+            const split = res.data.splitPackResult;
+            upstreamCheck = null;
+            upstreamCheckedOnce = false;
+            lastUpstreamNotice = {
+              ok: true,
+              title: `已安全拆分为 ${split?.createdPacks?.length || 0} 个独立套装`,
+              detail: (split?.createdPacks || [])
+                .map((c) => `• ${c.title}（${c.packId} · ${c.repoSlug} · ${c.skillCount} 技能）`)
+                .join("\n"),
+            };
+            applyState(res.data);
+            showToast("多仓库混包已安全拆分为独立套装！", "ok");
+          } else {
+            lastUpstreamNotice = {
+              ok: false,
+              title: "拆分混包失败",
+              detail: formatMcpErrorHint(res.error || "拆分失败"),
+            };
+            render();
           }
           break;
         }

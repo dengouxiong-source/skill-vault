@@ -38,6 +38,10 @@ import {
   syncToExternalIde,
   checkPluginSelfUpdate,
   runPluginSelfUpdate,
+  checkUpstreamSkillUpdates,
+  updatePackFromUpstream,
+  updateAllUpstreamSkills,
+  splitMixedPack,
   VAULT_LINK_TILDE_PATH,
 } from "./vault-core.mjs";
 
@@ -313,6 +317,44 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
     case "app_run_self_update": {
       const res = runPluginSelfUpdate();
       return { ...buildFullState(dataDir, args.workspacePath), selfUpdateResult: res };
+    }
+
+    case "app_check_upstream_updates": {
+      return checkUpstreamSkillUpdates({
+        vaultDir: settings.vaultDir,
+        dataDir,
+        packId: args.packId || "",
+        force: Boolean(args.force),
+        includeOfficial: Boolean(args.includeOfficial),
+      });
+    }
+
+    case "app_update_pack_upstream": {
+      const res = await updatePackFromUpstream({
+        vaultDir: settings.vaultDir,
+        dataDir,
+        packId: args.packId,
+        sourceKey: args.sourceKey || "",
+        includeNewSkills: args.includeNewSkills !== false,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), upstreamUpdateReport: res };
+    }
+
+    case "app_update_all_upstream": {
+      const res = await updateAllUpstreamSkills({
+        vaultDir: settings.vaultDir,
+        dataDir,
+        includeUntracked: Boolean(args.includeUntracked),
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), upstreamBatchReport: res };
+    }
+
+    case "app_split_mixed_pack": {
+      const res = splitMixedPack({
+        vaultDir: settings.vaultDir,
+        packId: args.packId,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), splitPackResult: res };
     }
 
     default:

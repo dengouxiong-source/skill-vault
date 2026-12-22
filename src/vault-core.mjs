@@ -3,7 +3,10 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 export const VAULT_LINK_DIR_NAME = "skill-vault-link";
 export const VAULT_LINK_TILDE_PATH = `~/.gemini/${VAULT_LINK_DIR_NAME}`;
@@ -90,6 +93,9 @@ const BUILTIN_PACK_META = {
 };
 
 export function getHomeGeminiDir() {
+  if (process.env.SKILL_VAULT_GEMINI_DIR && process.env.SKILL_VAULT_GEMINI_DIR.trim()) {
+    return path.resolve(process.env.SKILL_VAULT_GEMINI_DIR.trim());
+  }
   return path.join(os.homedir(), ".gemini");
 }
 
@@ -287,7 +293,22 @@ export function loadVaultRegistry(vaultDir) {
 export function saveVaultRegistry(vaultDir, registry) {
   fs.mkdirSync(vaultDir, { recursive: true });
   const file = path.join(vaultDir, ".vault-registry.json");
-  fs.writeFileSync(file, JSON.stringify(registry, null, 2), "utf8");
+  const tmpFile = path.join(
+    vaultDir,
+    `.vault-registry.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString("hex")}.tmp`
+  );
+  const content = JSON.stringify(registry, null, 2);
+  fs.writeFileSync(tmpFile, content, "utf8");
+  try {
+    fs.renameSync(tmpFile, file);
+  } catch {
+    fs.writeFileSync(file, content, "utf8");
+    try {
+      fs.rmSync(tmpFile, { force: true });
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export function estimateTokens(text) {
@@ -656,7 +677,13 @@ export function scanVaultSkills(vaultDir) {
       source,
       installType: regInfo.installType || "local",
       originUrl: regInfo.originUrl || regInfo.originPath || "",
+      repoSlug: regInfo.repoSlug || "",
+      branch: regInfo.branch || "",
+      subpath: regInfo.subpath || "",
+      skillFilter: regInfo.skillFilter || "",
+      commit: regInfo.commit || "",
       installedAt: regInfo.installedAt || "",
+      updatedAt: regInfo.updatedAt || "",
       fileCount: countFilesShallow(skillDir, 200),
       skillDir,
       skillMdPath: skillMd,
@@ -726,9 +753,12 @@ export function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, 
         /^google(-gemini|-deepmind|-antigravity)?\//i.test(sourceId)
     );
 
+    const upstreamSources = collectPackUpstreamSources(sourceId, packSkills, ext);
+    const distinctRepos = new Set(upstreamSources.map((u) => u.repoKey));
+    const isMixedGithubPack = distinctRepos.size > 1;
     const skillOriginGithub = packSkills.map((s) => normalizeGithubUrl(s.originUrl)).find(Boolean) || "";
     const githubUrl =
-      ext?.githubUrl || skillOriginGithub || normalizeGithubUrl(sourceId) || "";
+      ext?.githubUrl || upstreamSources[0]?.displayUrl || skillOriginGithub || normalizeGithubUrl(sourceId) || "";
 
     packs.push({
       id: sourceId,
@@ -738,6 +768,8 @@ export function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, 
       originalDisplayTitle,
       originalDescription,
       githubUrl,
+      upstreamSources,
+      isMixedGithubPack,
       isRenamed,
       isOfficial,
       hasInstalledPlugin: Boolean(ext && ext.dirName !== "skill-vault"),
@@ -928,12 +960,29 @@ function findSkillDirsRecursive(rootDir, maxDepth = 4) {
 }
 
 function parseGitHubInput(input) {
-  const raw = String(input || "").trim();
+  let raw = String(input || "").trim();
+  const ssh = raw.match(/^git@github\.com:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/i);
+  if (ssh) {
+    const repoSlug = `${ssh[1]}/${ssh[2]}`;
+    return {
+      repoUrl: `https://github.com/${repoSlug}.git`,
+      displayUrl: `https://github.com/${repoSlug}`,
+      repoSlug,
+      repoKey: repoSlug.toLowerCase(),
+      branch: "",
+      subpath: "",
+    };
+  }
+
+  raw = raw.replace(/^git\+/i, "");
   const shorthand = raw.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/);
   if (shorthand) {
+    const repoSlug = `${shorthand[1]}/${shorthand[2]}`;
     return {
-      repoUrl: `https://github.com/${shorthand[1]}/${shorthand[2]}.git`,
-      repoSlug: `${shorthand[1]}/${shorthand[2]}`,
+      repoUrl: `https://github.com/${repoSlug}.git`,
+      displayUrl: `https://github.com/${repoSlug}`,
+      repoSlug,
+      repoKey: repoSlug.toLowerCase(),
       branch: "",
       subpath: "",
     };
@@ -963,12 +1012,262 @@ function parseGitHubInput(input) {
     }
     subpath = rest.join("/");
   }
+  const repoSlug = `${owner}/${repo}`;
   return {
-    repoUrl: `https://github.com/${owner}/${repo}.git`,
-    repoSlug: `${owner}/${repo}`,
+    repoUrl: `https://github.com/${repoSlug}.git`,
+    displayUrl: `https://github.com/${repoSlug}`,
+    repoSlug,
+    repoKey: repoSlug.toLowerCase(),
     branch,
     subpath,
   };
+}
+
+function tryParseGitHubInput(input) {
+  if (!input || typeof input !== "string") return null;
+  try {
+    return parseGitHubInput(input);
+  } catch {
+    return null;
+  }
+}
+
+const GENERIC_REPO_NAMES = new Set([
+  "skills",
+  "skill",
+  "agent-skills",
+  "ai-skills",
+  "claude-skills",
+  "gemini-skills",
+  "plugins",
+  "plugin",
+  "prompts",
+  "tools",
+  "extensions",
+]);
+
+function deriveGithubPluginDirName(repoSlug, repoPluginMeta, registry) {
+  const repoKey = String(repoSlug || "").toLowerCase();
+  const repoShortName = String(repoSlug || "").split("/")[1] || repoSlug;
+  const slugCandidate = sanitizePluginDirName(repoSlug);
+
+  // 1. 如果仓库已有某个套装且其下所有 Skill 都来自同一个 repoSlug（非混包），优先沿用旧套装名避免重复建包
+  if (registry?.skills && typeof registry.skills === "object") {
+    const bySource = new Map();
+    for (const info of Object.values(registry.skills)) {
+      if (!info || info.installType !== "github" || !info.source) continue;
+      const parsed = tryParseGitHubInput(info.repoSlug || info.originUrl);
+      if (!parsed) continue;
+      const set = bySource.get(info.source) || new Set();
+      set.add(parsed.repoKey);
+      bySource.set(info.source, set);
+    }
+    for (const [sourceId, keys] of bySource.entries()) {
+      if (keys.size === 1 && keys.has(repoKey)) {
+        return sanitizePluginDirName(sourceId);
+      }
+    }
+  }
+
+  // 2. 避免通用短名（如 anthropics/skills 与 remotion-dev/skills 都叫 skills）撞车
+  const rawCandidate = sanitizePluginDirName(repoPluginMeta?.name || repoShortName || repoSlug);
+  if (GENERIC_REPO_NAMES.has(rawCandidate)) {
+    return slugCandidate;
+  }
+
+  // 3. 若同名插件目录已存在且指向不同 GitHub 仓库，同样自动加上 owner 前缀隔离
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  const existingDir = path.join(pluginsRoot, rawCandidate);
+  if (fs.existsSync(existingDir)) {
+    const existingManifest = readJsonSafe(path.join(existingDir, "plugin.json"), {});
+    const existingGh = extractPluginGithubUrl(existingDir, existingManifest);
+    const existingParsed = tryParseGitHubInput(existingGh);
+    if (!existingParsed || existingParsed.repoKey !== repoKey) {
+      return slugCandidate;
+    }
+  }
+
+  return rawCandidate;
+}
+
+function hashDirFiltered(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return { digest: "", fileCount: 0 };
+  const relFiles = [];
+  const walk = (cur, prefix) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(cur, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (SKIP_DIRS.has(e.name)) continue;
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      const full = path.join(cur, e.name);
+      if (e.isDirectory()) walk(full, rel);
+      else if (e.isFile()) relFiles.push({ rel, full });
+    }
+  };
+  walk(dirPath, "");
+  relFiles.sort((a, b) => a.rel.localeCompare(b.rel));
+  const h = crypto.createHash("sha256");
+  for (const f of relFiles) {
+    h.update(f.rel);
+    h.update("\0");
+    h.update(fs.readFileSync(f.full));
+    h.update("\0");
+  }
+  return { digest: h.digest("hex"), fileCount: relFiles.length };
+}
+
+function replaceSkillDirAtomically(srcDir, destDir, stagingParentDir) {
+  const srcSkillMd = path.join(srcDir, "SKILL.md");
+  if (!fs.existsSync(srcSkillMd) || fs.statSync(srcSkillMd).size === 0) {
+    throw new Error(`源目录缺少有效 SKILL.md，已拒绝覆盖：${path.basename(destDir)}`);
+  }
+
+  fs.mkdirSync(stagingParentDir, { recursive: true });
+  const stageRoot = path.join(
+    stagingParentDir,
+    `.skill-vault-tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`
+  );
+  const stagedDir = path.join(stageRoot, "staged");
+  const backupDir = path.join(stageRoot, "backup");
+  let movedOldToBackup = false;
+
+  try {
+    fs.mkdirSync(stageRoot, { recursive: true });
+    copyDirFiltered(srcDir, stagedDir);
+    const stagedSkillMd = path.join(stagedDir, "SKILL.md");
+    if (!fs.existsSync(stagedSkillMd) || fs.statSync(stagedSkillMd).size === 0) {
+      throw new Error(`暂存校验失败（SKILL.md 为空），已中止更新：${path.basename(destDir)}`);
+    }
+
+    if (fs.existsSync(destDir)) {
+      fs.renameSync(destDir, backupDir);
+      movedOldToBackup = true;
+    }
+
+    fs.renameSync(stagedDir, destDir);
+    return { replaced: true };
+  } catch (err) {
+    if (movedOldToBackup && fs.existsSync(backupDir) && !fs.existsSync(destDir)) {
+      try {
+        fs.renameSync(backupDir, destDir);
+      } catch {
+        // rollback best effort
+      }
+    }
+    throw err;
+  } finally {
+    try {
+      fs.rmSync(stageRoot, { recursive: true, force: true });
+    } catch {
+      // ignore temp cleanup failure
+    }
+  }
+}
+
+function isSafePureSkillPluginDir(pluginDir, extInfo = null) {
+  if (!pluginDir || !fs.existsSync(pluginDir)) return false;
+  const dirName = path.basename(pluginDir);
+  if (dirName === "skill-vault") return false;
+  if (extInfo?.isOfficial) return false;
+  if (!fs.existsSync(path.join(pluginDir, "plugin.json"))) return false;
+  if (!fs.existsSync(path.join(pluginDir, "skills"))) return false;
+  const protectedEntries = ["mcp_config.json", "sidecars", "sidecars.json", "node_modules", "dist", ".git"];
+  for (const name of protectedEntries) {
+    if (fs.existsSync(path.join(pluginDir, name))) return false;
+  }
+  return true;
+}
+
+function collectPackUpstreamSources(packId, packSkills, ext) {
+  const byKey = new Map();
+  const extParsed = tryParseGitHubInput(ext?.githubUrl || "");
+
+  for (const s of packSkills || []) {
+    let parsed = tryParseGitHubInput(s.originUrl);
+    let sourceKind = "github";
+    let originUrl = s.originUrl || "";
+
+    if (!parsed && s.repoSlug) {
+      parsed = tryParseGitHubInput(s.repoSlug);
+      if (parsed) {
+        if (s.branch) parsed.branch = s.branch;
+        if (s.subpath) parsed.subpath = s.subpath;
+        originUrl = originUrl || parsed.displayUrl;
+      }
+    }
+
+    if (!parsed && extParsed) {
+      parsed = { ...extParsed };
+      sourceKind = "plugin-github";
+      originUrl = ext?.githubUrl || extParsed.displayUrl;
+    }
+
+    if (!parsed) continue;
+
+    const branch = s.branch || parsed.branch || "";
+    const subpath = s.subpath || parsed.subpath || "";
+    const sourceKey = `${parsed.repoKey}#${branch || "HEAD"}#${subpath}`;
+
+    let group = byKey.get(sourceKey);
+    if (!group) {
+      group = {
+        sourceKey,
+        packId,
+        repoSlug: parsed.repoSlug,
+        repoKey: parsed.repoKey,
+        repoUrl: parsed.repoUrl,
+        displayUrl: parsed.displayUrl,
+        originUrl: originUrl || parsed.displayUrl,
+        branch,
+        subpath,
+        sourceKind,
+        skillNames: [],
+        commits: [],
+        skillFilters: [],
+        lastUpdatedAt: "",
+      };
+      byKey.set(sourceKey, group);
+    }
+
+    if (sourceKind === "github") group.sourceKind = "github";
+    group.skillNames.push(s.dirName);
+    group.commits.push(String(s.commit || "").trim());
+    if (s.skillFilter) group.skillFilters.push(String(s.skillFilter).trim());
+    const ts = s.updatedAt || s.installedAt || "";
+    if (ts && (!group.lastUpdatedAt || ts > group.lastUpdatedAt)) {
+      group.lastUpdatedAt = ts;
+    }
+  }
+
+  return Array.from(byKey.values()).map((g) => {
+    const nonEmptyCommits = g.commits.filter(Boolean);
+    const allTrackedSame =
+      nonEmptyCommits.length === g.skillNames.length && new Set(nonEmptyCommits).size === 1;
+    const localCommit = allTrackedSame ? nonEmptyCommits[0] : "";
+    const uniqueFilters = Array.from(new Set(g.skillFilters));
+    return {
+      sourceKey: g.sourceKey,
+      packId: g.packId,
+      repoSlug: g.repoSlug,
+      repoKey: g.repoKey,
+      repoUrl: g.repoUrl,
+      displayUrl: g.displayUrl,
+      originUrl: g.originUrl,
+      branch: g.branch,
+      subpath: g.subpath,
+      sourceKind: g.sourceKind,
+      skillNames: g.skillNames.sort(),
+      skillCount: g.skillNames.length,
+      localCommit,
+      localCommitShort: localCommit ? localCommit.slice(0, 7) : "",
+      skillFilter: uniqueFilters.length === 1 ? uniqueFilters[0] : "",
+      lastUpdatedAt: g.lastUpdatedAt,
+    };
+  });
 }
 
 function makeDefaultPluginLogoSvg(label) {
@@ -1069,7 +1368,22 @@ export function installSkillsFromGitHub({
     const args = ["clone", "--depth", "1"];
     if (parsed.branch) args.push("--branch", parsed.branch);
     args.push(parsed.repoUrl, cloneDir);
-    execFileSync("git", args, { stdio: "pipe", timeout: 90000 });
+    execFileSync("git", args, {
+      stdio: "pipe",
+      timeout: 90000,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+
+    let headCommit = "";
+    try {
+      headCommit = execFileSync("git", ["-C", cloneDir, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 5000,
+      }).trim();
+    } catch {
+      headCommit = "";
+    }
 
     const searchRoot = parsed.subpath ? path.join(cloneDir, parsed.subpath) : cloneDir;
     if (!fs.existsSync(searchRoot)) {
@@ -1097,22 +1411,27 @@ export function installSkillsFromGitHub({
     const repoPluginMeta = readJsonSafe(path.join(cloneDir, "plugin.json"), null);
 
     // 多 Skill 仓库：按 Antigravity /plugin 规范自动完整打包成一个独立插件进入 Antigravity！
+    // 使用带碰撞检测的插件名（如 anthropics-skills / remotion-dev-skills），避免不同仓库都叫 skills 时互相覆盖
     let packagedPlugin = null;
-    const repoShortName = parsed.repoSlug.split("/")[1] || parsed.repoSlug;
+    const derivedPluginName = deriveGithubPluginDirName(parsed.repoSlug, repoPluginMeta, registry);
     let groupId = parsed.repoSlug;
+    const existingAlias = registry.packAliases[derivedPluginName] || registry.packAliases[parsed.repoSlug] || {};
     const finalDisplayTitle =
       (packName && packName.trim()) ||
+      existingAlias.title ||
       repoPluginMeta?.displayName ||
       repoPluginMeta?.name ||
       parsed.repoSlug;
     const finalDesc =
-      repoPluginMeta?.description || `来自 GitHub（${parsed.repoSlug}）的多技能套装，共 ${skillDirs.length} 个 Skill。`;
+      existingAlias.description ||
+      repoPluginMeta?.description ||
+      `来自 GitHub（${parsed.repoSlug}）的多技能套装，共 ${skillDirs.length} 个 Skill。`;
 
     if (packageAsPlugin && skillDirs.length > 1) {
       packagedPlugin = packageMultiSkillsAsAntigravityPlugin({
         cloneDir,
         skillDirs,
-        pluginDirName: repoPluginMeta?.name || repoShortName,
+        pluginDirName: derivedPluginName,
         displayName: finalDisplayTitle,
         description: finalDesc,
         repositoryUrl: `https://github.com/${parsed.repoSlug}`,
@@ -1127,16 +1446,23 @@ export function installSkillsFromGitHub({
       description: finalDesc,
     };
 
+    const nowIso = new Date().toISOString();
     const installed = [];
     for (const srcDir of skillDirs) {
       const dirName = path.basename(srcDir);
       const destDir = path.join(targetVault, dirName);
-      if (fs.existsSync(destDir)) fs.rmSync(destDir, { recursive: true, force: true });
-      copyDirFiltered(srcDir, destDir);
+      replaceSkillDirAtomically(srcDir, destDir, targetVault);
+      const prev = registry.skills[dirName] || {};
       registry.skills[dirName] = {
         source: groupId,
         originUrl: input.trim(),
-        installedAt: new Date().toISOString(),
+        repoSlug: parsed.repoSlug,
+        branch: parsed.branch || "",
+        subpath: parsed.subpath || "",
+        skillFilter: (skillFilter || "").trim(),
+        commit: headCommit,
+        installedAt: prev.installedAt || nowIso,
+        updatedAt: nowIso,
         installType: "github",
       };
       installed.push(dirName);
@@ -1144,7 +1470,7 @@ export function installSkillsFromGitHub({
 
     saveVaultRegistry(targetVault, registry);
     ensureVaultLink(targetVault);
-    return { installed, packId: groupId, packagedPlugin };
+    return { installed, packId: groupId, packagedPlugin, commit: headCommit };
   } finally {
     try {
       fs.rmSync(tmpBase, { recursive: true, force: true });
@@ -2775,4 +3101,665 @@ export function runPluginSelfUpdate() {
     newCommit: newCommit || refreshed.localCommit,
     updateInfo: refreshed,
   };
+}
+
+// === 上游 GitHub Skill 自动更新检测、原子拉取更新与混包安全拆分 ===
+
+const UPSTREAM_CACHE_FILE_NAME = "upstream-updates-cache.json";
+const UPSTREAM_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function getUpstreamCachePath(dataDir) {
+  const dir = dataDir ? normalizeFsPath(dataDir) : path.join(getHomeGeminiDir(), "skill-vault-data");
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, UPSTREAM_CACHE_FILE_NAME);
+}
+
+function readUpstreamCache(dataDir) {
+  const parsed = readJsonSafe(getUpstreamCachePath(dataDir), null);
+  return {
+    version: 1,
+    remotes: parsed?.remotes && typeof parsed.remotes === "object" ? parsed.remotes : {},
+  };
+}
+
+function writeUpstreamCache(dataDir, cache) {
+  try {
+    const file = getUpstreamCachePath(dataDir);
+    fs.writeFileSync(file, JSON.stringify(cache, null, 2) + "\n", "utf8");
+  } catch {
+    // ignore cache write errors
+  }
+}
+
+async function queryGitRemoteHead(repoUrl, branch = "") {
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+  const refsToTry = branch ? [`refs/heads/${branch}`, "HEAD"] : ["HEAD"];
+  let lastErr = null;
+
+  for (const ref of refsToTry) {
+    try {
+      const { stdout } = await execFileAsync("git", ["ls-remote", repoUrl, ref], {
+        encoding: "utf8",
+        timeout: 12000,
+        maxBuffer: 2 * 1024 * 1024,
+        env,
+      });
+      const firstLine = String(stdout || "").trim().split(/\r?\n/)[0] || "";
+      const token = firstLine.split(/\s+/)[0] || "";
+      if (/^[0-9a-f]{40}$/i.test(token)) {
+        return { remoteCommit: token, remoteCommitShort: token.slice(0, 7), error: "" };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  return {
+    remoteCommit: "",
+    remoteCommitShort: "",
+    error: lastErr ? formatGitError(lastErr, "检测上游更新") : "未能解析远端最新提交",
+  };
+}
+
+async function runWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const idx = cursor++;
+      if (idx >= items.length) break;
+      results[idx] = await worker(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+export async function checkUpstreamSkillUpdates({
+  vaultDir,
+  dataDir,
+  packId = "",
+  force = false,
+  includeOfficial = false,
+} = {}) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const skills = scanVaultSkills(targetVault);
+  const vaultSkillSet = new Set(skills.map((s) => s.dirName));
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
+  const packs = buildPacks(skills, [], [], targetVault, installedExtensions);
+
+  const officialDirSet = new Set(
+    installedExtensions.filter((e) => e.dirName !== "skill-vault" && e.isOfficial).map((e) => e.dirName)
+  );
+
+  const targetPacks = packs.filter((p) => {
+    if (packId) return p.id === packId;
+    if (!includeOfficial && officialDirSet.has(p.id)) return false;
+    return Array.isArray(p.upstreamSources) && p.upstreamSources.length > 0;
+  });
+
+  const cache = readUpstreamCache(dataDir);
+  const now = Date.now();
+  const uniqueRemotes = new Map();
+
+  for (const p of targetPacks) {
+    for (const src of p.upstreamSources || []) {
+      const remoteKey = `${src.repoUrl}|${src.branch || "HEAD"}`;
+      if (!uniqueRemotes.has(remoteKey)) {
+        uniqueRemotes.set(remoteKey, { remoteKey, repoUrl: src.repoUrl, branch: src.branch || "" });
+      }
+    }
+  }
+
+  const toFetch = [];
+  for (const item of uniqueRemotes.values()) {
+    const cached = cache.remotes[item.remoteKey];
+    const fresh =
+      !force &&
+      cached &&
+      cached.checkedAt &&
+      !cached.error &&
+      cached.remoteCommit &&
+      now - new Date(cached.checkedAt).getTime() < UPSTREAM_CACHE_TTL_MS;
+    if (!fresh) toFetch.push(item);
+  }
+
+  if (toFetch.length > 0) {
+    const fetched = await runWithConcurrency(toFetch, 4, async (item) => {
+      const res = await queryGitRemoteHead(item.repoUrl, item.branch);
+      return {
+        remoteKey: item.remoteKey,
+        remoteCommit: res.remoteCommit,
+        remoteCommitShort: res.remoteCommitShort,
+        error: res.error,
+        checkedAt: new Date().toISOString(),
+      };
+    });
+    for (const entry of fetched) {
+      cache.remotes[entry.remoteKey] = entry;
+    }
+    writeUpstreamCache(dataDir, cache);
+  }
+
+  const packStatuses = {};
+  let totalSources = 0;
+  let updateCount = 0;
+  let untrackedCount = 0;
+  let upToDateCount = 0;
+  let errorCount = 0;
+
+  for (const p of targetPacks) {
+    const sourceResults = [];
+    let packHasUpdate = false;
+    let packHasUntracked = false;
+    let packHasError = false;
+
+    for (const src of p.upstreamSources || []) {
+      totalSources++;
+      const remoteKey = `${src.repoUrl}|${src.branch || "HEAD"}`;
+      const remote = cache.remotes[remoteKey] || { remoteCommit: "", remoteCommitShort: "", error: "尚未检测", checkedAt: "" };
+
+      let status = "up-to-date";
+      if (remote.error || !remote.remoteCommit) {
+        status = "error";
+        packHasError = true;
+        errorCount++;
+      } else if (!src.localCommit) {
+        status = "untracked";
+        packHasUntracked = true;
+        untrackedCount++;
+      } else if (src.localCommit.toLowerCase() !== remote.remoteCommit.toLowerCase()) {
+        status = "update-available";
+        packHasUpdate = true;
+        updateCount++;
+      } else {
+        status = "up-to-date";
+        upToDateCount++;
+      }
+
+      sourceResults.push({
+        ...src,
+        remoteCommit: remote.remoteCommit || "",
+        remoteCommitShort: remote.remoteCommitShort || "",
+        checkedAt: remote.checkedAt || "",
+        error: remote.error || "",
+        status,
+        hasUpdate: status === "update-available",
+      });
+    }
+
+    const packStatus = packHasUpdate
+      ? "update-available"
+      : packHasUntracked
+      ? "untracked"
+      : packHasError
+      ? "error"
+      : "up-to-date";
+
+    packStatuses[p.id] = {
+      packId: p.id,
+      title: p.title,
+      status: packStatus,
+      hasUpdate: packHasUpdate,
+      hasUntracked: packHasUntracked,
+      hasError: packHasError,
+      isMixedGithubPack: Boolean(p.isMixedGithubPack),
+      sources: sourceResults,
+    };
+  }
+
+  return {
+    checkedAt: new Date().toISOString(),
+    summary: {
+      totalPacks: targetPacks.length,
+      totalSources,
+      updateCount,
+      untrackedCount,
+      upToDateCount,
+      errorCount,
+    },
+    packs: packStatuses,
+  };
+}
+
+export async function updatePackFromUpstream({
+  vaultDir,
+  dataDir,
+  packId,
+  sourceKey = "",
+  includeNewSkills = true,
+} = {}) {
+  const safePackId = String(packId || "").trim();
+  if (!safePackId) throw new Error("缺少要更新的套装 ID");
+
+  const targetVault = normalizeFsPath(vaultDir);
+  const skills = scanVaultSkills(targetVault);
+  const vaultSkillSet = new Set(skills.map((s) => s.dirName));
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
+  const packs = buildPacks(skills, [], [], targetVault, installedExtensions);
+  const pack = packs.find((p) => p.id === safePackId);
+  if (!pack) throw new Error(`未找到套装：${safePackId}`);
+
+  const sources = (pack.upstreamSources || []).filter((s) => (!sourceKey ? true : s.sourceKey === sourceKey));
+  if (sources.length === 0) {
+    throw new Error(`套装「${pack.title}」未关联可更新的 GitHub 上游仓库`);
+  }
+
+  const registry = loadVaultRegistry(targetVault);
+  const cache = readUpstreamCache(dataDir);
+  const matchedExt = installedExtensions.find(
+    (e) => e.dirName === safePackId || e.cliName === safePackId || e.name === safePackId
+  );
+  const pluginDir = matchedExt?.pluginPath || path.join(getHomeGeminiDir(), "config", "plugins", safePackId);
+  const canSyncPluginDir = isSafePureSkillPluginDir(pluginDir, matchedExt);
+  let pluginNote = "";
+  if (matchedExt && !canSyncPluginDir) {
+    pluginNote = "仅更新了统一仓库内的 Skill 文件；原扩展含 MCP/原生程序或属官方插件，未改动其插件本体目录。";
+  }
+
+  const updatedSkills = [];
+  const addedSkills = [];
+  const unchangedSkills = [];
+  const missingUpstream = [];
+  const skippedConflicts = [];
+  const sourceReports = [];
+  const errors = [];
+  let pluginSyncedCount = 0;
+
+  for (const src of sources) {
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-up-"));
+    const cloneDir = path.join(tmpBase, "repo");
+
+    try {
+      const cloneArgs = ["clone", "--depth", "1"];
+      if (src.branch) cloneArgs.push("--branch", src.branch);
+      cloneArgs.push(src.repoUrl, cloneDir);
+      await execFileAsync("git", cloneArgs, {
+        encoding: "utf8",
+        timeout: 90000,
+        maxBuffer: 4 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      });
+
+      const { stdout: headOut } = await execFileAsync("git", ["-C", cloneDir, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      const headCommit = String(headOut || "").trim();
+
+      const searchRoot = src.subpath ? path.join(cloneDir, src.subpath) : cloneDir;
+      if (!fs.existsSync(searchRoot)) {
+        throw new Error(`上游仓库中未找到路径：${src.subpath}`);
+      }
+
+      let foundDirs = findSkillDirsRecursive(searchRoot, 4);
+      if (src.skillFilter) {
+        const wanted = new Set(
+          src.skillFilter
+            .split(/[,\s]+/)
+            .map((x) => x.trim().toLowerCase())
+            .filter(Boolean)
+        );
+        foundDirs = foundDirs.filter((d) => wanted.has(path.basename(d).toLowerCase()));
+      }
+
+      if (foundDirs.length === 0) {
+        throw new Error("上游仓库未扫描到有效 SKILL.md，已中止更新以保护本地仓库");
+      }
+
+      const upstreamByLower = new Map();
+      for (const d of foundDirs) {
+        upstreamByLower.set(path.basename(d).toLowerCase(), d);
+      }
+
+      const nowIso = new Date().toISOString();
+      const srcUpdated = [];
+      const srcAdded = [];
+      const srcUnchanged = [];
+      const srcMissing = [];
+      let matchedExistingCount = 0;
+
+      // 1. 更新当前套装中归属于该上游源的已有 Skill
+      for (const skillName of src.skillNames) {
+        const upstreamDir = upstreamByLower.get(skillName.toLowerCase());
+        if (!upstreamDir) {
+          srcMissing.push(skillName);
+          missingUpstream.push(skillName);
+          continue;
+        }
+        matchedExistingCount++;
+
+        const destDir = path.join(targetVault, skillName);
+        const beforeHash = hashDirFiltered(destDir).digest;
+        const afterHash = hashDirFiltered(upstreamDir).digest;
+
+        if (beforeHash && beforeHash === afterHash) {
+          srcUnchanged.push(skillName);
+          unchangedSkills.push(skillName);
+        } else {
+          replaceSkillDirAtomically(upstreamDir, destDir, targetVault);
+          srcUpdated.push(skillName);
+          updatedSkills.push(skillName);
+          if (canSyncPluginDir) {
+            const pluginSkillDest = path.join(pluginDir, "skills", skillName);
+            replaceSkillDirAtomically(upstreamDir, pluginSkillDest, path.join(pluginDir, "skills"));
+            pluginSyncedCount++;
+          }
+        }
+
+        const prev = registry.skills[skillName] || {};
+        registry.skills[skillName] = {
+          ...prev,
+          source: prev.source || safePackId,
+          originUrl: prev.originUrl || src.originUrl,
+          repoSlug: src.repoSlug,
+          branch: src.branch || prev.branch || "",
+          subpath: src.subpath || prev.subpath || "",
+          commit: headCommit,
+          installedAt: prev.installedAt || nowIso,
+          updatedAt: nowIso,
+          installType: prev.installType || (src.sourceKind === "github" ? "github" : "imported"),
+        };
+      }
+
+      // 2. 若是整仓直接从 GitHub 安装（无单技能 subpath 且无 skillFilter），自动吸收上游新增 Skill
+      const trackedLowerSet = new Set(src.skillNames.map((n) => n.toLowerCase()));
+      if (includeNewSkills && src.sourceKind === "github" && !src.subpath && !src.skillFilter) {
+        for (const upstreamDir of foundDirs) {
+          const dirName = path.basename(upstreamDir);
+          if (trackedLowerSet.has(dirName.toLowerCase())) continue;
+
+          const existingReg = registry.skills[dirName];
+          const destDir = path.join(targetVault, dirName);
+          if (
+            (existingReg && existingReg.source && existingReg.source !== safePackId) ||
+            (fs.existsSync(destDir) && !existingReg)
+          ) {
+            skippedConflicts.push(dirName);
+            continue;
+          }
+
+          replaceSkillDirAtomically(upstreamDir, destDir, targetVault);
+          if (canSyncPluginDir) {
+            const pluginSkillDest = path.join(pluginDir, "skills", dirName);
+            replaceSkillDirAtomically(upstreamDir, pluginSkillDest, path.join(pluginDir, "skills"));
+            pluginSyncedCount++;
+          }
+
+          registry.skills[dirName] = {
+            source: safePackId,
+            originUrl: src.originUrl,
+            repoSlug: src.repoSlug,
+            branch: src.branch || "",
+            subpath: "",
+            skillFilter: "",
+            commit: headCommit,
+            installedAt: nowIso,
+            updatedAt: nowIso,
+            installType: "github",
+          };
+          srcAdded.push(dirName);
+          addedSkills.push(dirName);
+        }
+      }
+
+      if (matchedExistingCount === 0 && srcAdded.length === 0) {
+        throw new Error(
+          `上游仓库 ${src.repoSlug} 中未找到与本地匹配的技能目录，已中止覆盖以保护现有文件`
+        );
+      }
+
+      saveVaultRegistry(targetVault, registry);
+
+      const remoteKey = `${src.repoUrl}|${src.branch || "HEAD"}`;
+      cache.remotes[remoteKey] = {
+        remoteKey,
+        remoteCommit: headCommit,
+        remoteCommitShort: headCommit.slice(0, 7),
+        error: "",
+        checkedAt: nowIso,
+      };
+      writeUpstreamCache(dataDir, cache);
+
+      sourceReports.push({
+        sourceKey: src.sourceKey,
+        repoSlug: src.repoSlug,
+        previousCommit: src.localCommitShort || "",
+        newCommit: headCommit.slice(0, 7),
+        updatedSkills: srcUpdated,
+        addedSkills: srcAdded,
+        unchangedSkills: srcUnchanged,
+        missingUpstream: srcMissing,
+      });
+    } catch (err) {
+      const msg =
+        err?.stderr || err?.cmd || err?.code === "ENOENT"
+          ? formatGitError(err, "拉取上游更新")
+          : err?.message || "拉取上游更新失败";
+      errors.push(`${src.repoSlug}: ${msg}`);
+    } finally {
+      try {
+        fs.rmSync(tmpBase, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  if (sourceReports.length === 0 && errors.length > 0) {
+    throw new Error(errors.join("\n"));
+  }
+
+  const upstreamCheck = await checkUpstreamSkillUpdates({ vaultDir: targetVault, dataDir, force: false });
+  return {
+    packId: safePackId,
+    packTitle: pack.title,
+    updatedSkills,
+    addedSkills,
+    unchangedSkills,
+    missingUpstream,
+    skippedConflicts,
+    pluginSynced: pluginSyncedCount > 0,
+    pluginSyncedCount,
+    pluginNote,
+    sources: sourceReports,
+    errors,
+    upstreamCheck,
+  };
+}
+
+export async function updateAllUpstreamSkills({
+  vaultDir,
+  dataDir,
+  includeUntracked = false,
+} = {}) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const check = await checkUpstreamSkillUpdates({ vaultDir: targetVault, dataDir, force: true });
+  const targetPackIds = Object.values(check.packs)
+    .filter((p) => p.hasUpdate || (includeUntracked && p.hasUntracked))
+    .map((p) => p.packId);
+
+  const updatedPacks = [];
+  const unchangedPacks = [];
+  const updatedSkills = [];
+  const addedSkills = [];
+  const errors = [];
+
+  for (const pid of targetPackIds) {
+    try {
+      const r = await updatePackFromUpstream({ vaultDir: targetVault, dataDir, packId: pid });
+      if (r.updatedSkills.length > 0 || r.addedSkills.length > 0) {
+        updatedPacks.push(r.packTitle || pid);
+        updatedSkills.push(...r.updatedSkills);
+        addedSkills.push(...r.addedSkills);
+      } else {
+        unchangedPacks.push(r.packTitle || pid);
+      }
+      if (r.errors.length > 0) {
+        errors.push(...r.errors);
+      }
+    } catch (err) {
+      errors.push(`${pid}: ${err?.message || "更新失败"}`);
+    }
+  }
+
+  const finalCheck = await checkUpstreamSkillUpdates({ vaultDir: targetVault, dataDir, force: false });
+  return {
+    checkedCount: targetPackIds.length,
+    updatedPacks,
+    unchangedPacks,
+    updatedSkills,
+    addedSkills,
+    errors,
+    upstreamCheck: finalCheck,
+  };
+}
+
+export function splitMixedPack({ vaultDir, packId }) {
+  const safePackId = String(packId || "").trim();
+  if (!safePackId) throw new Error("缺少要拆分的套装 ID");
+
+  const targetVault = normalizeFsPath(vaultDir);
+  const skills = scanVaultSkills(targetVault);
+  const packSkills = skills.filter((s) => (s.source || "manual") === safePackId);
+  if (packSkills.length === 0) throw new Error(`未找到套装：${safePackId}`);
+
+  const repoGroups = new Map();
+  const nonGithubSkills = [];
+  for (const s of packSkills) {
+    const parsed = tryParseGitHubInput(s.originUrl || s.repoSlug);
+    if (!parsed) {
+      nonGithubSkills.push(s);
+      continue;
+    }
+    let grp = repoGroups.get(parsed.repoKey);
+    if (!grp) {
+      grp = {
+        repoKey: parsed.repoKey,
+        repoSlug: parsed.repoSlug,
+        displayUrl: parsed.displayUrl,
+        skills: [],
+        latestInstalledAt: "",
+      };
+      repoGroups.set(parsed.repoKey, grp);
+    }
+    grp.skills.push(s);
+    const ts = s.installedAt || "";
+    if (ts > grp.latestInstalledAt) grp.latestInstalledAt = ts;
+  }
+
+  if (repoGroups.size < 2) {
+    throw new Error("该套装并未混合多个不同的 GitHub 仓库，无需拆分");
+  }
+
+  const registry = loadVaultRegistry(targetVault);
+  const existingAlias = registry.packAliases[safePackId] || {};
+  const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
+  const oldPluginDir = path.join(pluginsRoot, safePackId);
+  const oldPluginManifest = fs.existsSync(oldPluginDir)
+    ? readJsonSafe(path.join(oldPluginDir, "plugin.json"), {})
+    : {};
+  const oldPluginRepo = tryParseGitHubInput(oldPluginManifest.repository || "");
+  const canSplitPlugin = isSafePureSkillPluginDir(oldPluginDir);
+
+  // 决定哪个仓库继承原来的自定义中文名称（优先匹配旧 plugin.json.repository 或备注中出现的 repoSlug）
+  let primaryRepoKey = "";
+  if (oldPluginRepo && repoGroups.has(oldPluginRepo.repoKey)) {
+    primaryRepoKey = oldPluginRepo.repoKey;
+  } else {
+    for (const grp of repoGroups.values()) {
+      if (String(existingAlias.description || "").toLowerCase().includes(grp.repoKey)) {
+        primaryRepoKey = grp.repoKey;
+        break;
+      }
+    }
+  }
+  if (!primaryRepoKey) {
+    primaryRepoKey = Array.from(repoGroups.values()).sort((a, b) =>
+      b.latestInstalledAt.localeCompare(a.latestInstalledAt)
+    )[0].repoKey;
+  }
+
+  const usedSourceIds = new Set(
+    Object.values(registry.skills || {})
+      .map((v) => v?.source)
+      .filter((s) => s && s !== safePackId)
+  );
+  const createdPacks = [];
+  const createdPluginDirs = [];
+
+  for (const grp of repoGroups.values()) {
+    let newPackId = sanitizePluginDirName(grp.repoSlug);
+    if (usedSourceIds.has(newPackId)) {
+      let n = 2;
+      while (usedSourceIds.has(`${newPackId}-${n}`)) n++;
+      newPackId = `${newPackId}-${n}`;
+    }
+    usedSourceIds.add(newPackId);
+
+    const isPrimary = grp.repoKey === primaryRepoKey;
+    const title = isPrimary && existingAlias.title ? existingAlias.title : grp.repoSlug;
+    const description =
+      isPrimary && existingAlias.description
+        ? existingAlias.description
+        : `来自 GitHub（${grp.repoSlug}）的多技能套装，共 ${grp.skills.length} 个 Skill。`;
+
+    registry.packAliases[newPackId] = { title, description };
+
+    for (const s of grp.skills) {
+      const prev = registry.skills[s.dirName] || {};
+      registry.skills[s.dirName] = {
+        ...prev,
+        source: newPackId,
+        repoSlug: grp.repoSlug,
+      };
+    }
+
+    if (canSplitPlugin && grp.skills.length > 1) {
+      const skillDirs = grp.skills
+        .map((s) => path.join(targetVault, s.dirName))
+        .filter((d) => fs.existsSync(path.join(d, "SKILL.md")));
+      if (skillDirs.length > 0) {
+        const res = packageMultiSkillsAsAntigravityPlugin({
+          cloneDir: "",
+          skillDirs,
+          pluginDirName: newPackId,
+          displayName: title,
+          description,
+          repositoryUrl: grp.displayUrl,
+          enableGlobally: !oldPluginManifest.disabled,
+        });
+        createdPluginDirs.push(res.pluginDir);
+      }
+    }
+
+    createdPacks.push({
+      packId: newPackId,
+      title,
+      repoSlug: grp.repoSlug,
+      skillCount: grp.skills.length,
+    });
+  }
+
+  // 若原有旧混包下没有残余非 GitHub Skill，清理旧 packAlias 与旧混合插件目录
+  if (nonGithubSkills.length === 0) {
+    if (!createdPacks.some((p) => p.packId === safePackId)) {
+      delete registry.packAliases[safePackId];
+    }
+    if (
+      canSplitPlugin &&
+      createdPluginDirs.length > 0 &&
+      !createdPluginDirs.some((d) => samePath(d, oldPluginDir)) &&
+      createdPluginDirs.every((d) => fs.existsSync(path.join(d, "plugin.json")))
+    ) {
+      try {
+        fs.rmSync(oldPluginDir, { recursive: true, force: true });
+      } catch {
+        // ignore old plugin cleanup failure
+      }
+    }
+  }
+
+  saveVaultRegistry(targetVault, registry);
+  return { originalPackId: safePackId, createdPacks };
 }

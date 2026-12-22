@@ -574,7 +574,115 @@
       border-color: var(--danger-border);
       color: var(--danger);
     }
+    .btn-update {
+      background: linear-gradient(135deg, rgba(236, 198, 114, 0.22), rgba(168, 95, 217, 0.24));
+      border-color: var(--gold-border);
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .btn-update:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(236, 198, 114, 0.34), rgba(168, 95, 217, 0.36));
+      border-color: rgba(242, 206, 126, 0.62);
+      color: #fff3d1;
+    }
     .btn-icon-text { display: inline-flex; align-items: center; gap: 4px; }
+
+    /* 上游 GitHub 技能更新栏与详情卡片 */
+    .upstream-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      border-radius: 13px;
+      background: var(--glass-soft);
+      border: 1px solid var(--border);
+      font-size: var(--text-sm);
+    }
+    .upstream-bar.has-update {
+      background: linear-gradient(135deg, rgba(236, 198, 114, 0.11), rgba(130, 105, 236, 0.12));
+      border-color: var(--gold-border);
+    }
+    .upstream-bar-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--fg-2);
+    }
+    .upstream-bar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-left: auto;
+    }
+    .upstream-source-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 2px;
+    }
+    .upstream-source-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+    .upstream-source-main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .upstream-source-ops {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .upstream-mixed-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: #f6e0b5;
+      font-size: var(--text-sm);
+    }
+    .upstream-notice-box {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      font-size: var(--text-sm);
+      color: #d1fae5;
+    }
+    .upstream-notice-box.err {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: #ffe4e6;
+    }
+    .upstream-notice-title { font-weight: 600; color: #ffffff; }
+    .upstream-notice-detail { margin-top: 2px; white-space: pre-wrap; word-break: break-word; opacity: 0.92; }
 
     /* 统计与预设 */
     .stats-bar {
