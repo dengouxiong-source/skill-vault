@@ -40,6 +40,7 @@ import {
   runPluginSelfUpdate,
   checkUpstreamSkillUpdates,
   updatePackFromUpstream,
+  updateExtensionFromUpstream,
   updateAllUpstreamSkills,
   splitMixedPack,
   VAULT_LINK_TILDE_PATH,
@@ -66,7 +67,7 @@ export function buildFullState(dataDir, requestedWorkspace) {
   const vaultSkillSet = new Set(skills.map((s) => s.dirName));
   const wsConfig = readWorkspaceSkillsConfig(activeWorkspace, settings.vaultDir);
   const globalConfig = readGlobalSkillsConfig(settings.vaultDir);
-  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet, settings.vaultDir);
   const packs = buildPacks(
     skills,
     wsConfig.enabledSkills,
@@ -324,6 +325,7 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
         vaultDir: settings.vaultDir,
         dataDir,
         packId: args.packId || "",
+        extDirName: args.extDirName || "",
         force: Boolean(args.force),
         includeOfficial: Boolean(args.includeOfficial),
       });
@@ -338,6 +340,15 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
         includeNewSkills: args.includeNewSkills !== false,
       });
       return { ...buildFullState(dataDir, args.workspacePath), upstreamUpdateReport: res };
+    }
+
+    case "app_update_extension_upstream": {
+      const res = await updateExtensionFromUpstream({
+        vaultDir: settings.vaultDir,
+        dataDir,
+        extDirName: args.extDirName,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), extensionUpdateReport: res };
     }
 
     case "app_update_all_upstream": {

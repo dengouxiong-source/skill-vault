@@ -36921,7 +36921,8 @@ function loadVaultRegistry(vaultDir) {
     version: 2,
     skills: parsed?.skills && typeof parsed.skills === "object" ? parsed.skills : {},
     packAliases: parsed?.packAliases && typeof parsed.packAliases === "object" ? parsed.packAliases : {},
-    presets: Array.isArray(parsed?.presets) ? parsed.presets : []
+    presets: Array.isArray(parsed?.presets) ? parsed.presets : [],
+    extensionUpstream: parsed?.extensionUpstream && typeof parsed.extensionUpstream === "object" ? parsed.extensionUpstream : {}
   };
 }
 function saveVaultRegistry(vaultDir, registry2) {
@@ -36958,7 +36959,7 @@ function estimateTokens(text) {
   return Math.max(1, Math.round(cjk * 1.3 + other / 4));
 }
 function parseSkillFrontmatter(mdText, fallbackName) {
-  const result = { name: fallbackName, description: "" };
+  const result = { name: fallbackName, description: "", version: "" };
   if (!mdText) return result;
   const normalized = mdText.replace(/\r\n/g, "\n");
   const match = normalized.match(/^---\n([\s\S]*?)\n---/);
@@ -36967,27 +36968,42 @@ function parseSkillFrontmatter(mdText, fallbackName) {
   let currentKey = null;
   let blockMode = null;
   let blockLines = [];
+  let inMetadata = false;
   const flushBlock = () => {
     if (currentKey && blockLines.length > 0) {
       const joined = blockMode === "folded" ? blockLines.map((l) => l.trim()).join(" ").trim() : blockLines.join("\n").trim();
       if (currentKey === "name" && joined) result.name = joined;
       if (currentKey === "description") result.description = joined;
+      if (currentKey === "version" && joined) result.version = joined.replace(/^["']|["']$/g, "");
     }
     currentKey = null;
     blockMode = null;
     blockLines = [];
   };
   for (const line of lines) {
+    if (inMetadata && (line.startsWith("  ") || line.startsWith("	"))) {
+      const subKv = line.trim().match(/^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/);
+      if (subKv && subKv[1].toLowerCase() === "version" && !result.version) {
+        const v = subKv[2].trim().replace(/^["']|["']$/g, "");
+        if (v) result.version = v;
+      }
+      continue;
+    }
     if (currentKey && (line.startsWith("  ") || line.startsWith("	") || line.trim() === "")) {
       blockLines.push(line.replace(/^\s+/, ""));
       continue;
     }
     flushBlock();
+    inMetadata = false;
     const kv = line.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/);
     if (!kv) continue;
     const key = kv[1];
     const rawVal = kv[2].trim();
-    if (key !== "name" && key !== "description") continue;
+    if (key === "metadata" && rawVal === "") {
+      inMetadata = true;
+      continue;
+    }
+    if (key !== "name" && key !== "description" && key !== "version") continue;
     if (rawVal === ">" || rawVal === ">-" || rawVal === "|-" || rawVal === "|") {
       currentKey = key;
       blockMode = rawVal.startsWith(">") ? "folded" : "literal";
@@ -37000,6 +37016,7 @@ function parseSkillFrontmatter(mdText, fallbackName) {
       const unquoted = rawVal.replace(/^["']|["']$/g, "");
       if (key === "name") result.name = unquoted;
       if (key === "description") result.description = unquoted;
+      if (key === "version" && unquoted) result.version = unquoted;
     }
   }
   flushBlock();
@@ -37081,6 +37098,9 @@ function extractPluginGithubUrl(pluginDir, manifest) {
   const pkg = readJsonSafe(path.join(pluginDir, "package.json"), null);
   const fromPkg = normalizeGithubUrl(pkg?.repository) || normalizeGithubUrl(pkg?.homepage);
   if (fromPkg) return fromPkg;
+  const receipt = readJsonSafe(path.join(pluginDir, ".agy-market-receipt.json"), null);
+  const fromReceipt = normalizeGithubUrl(receipt?.repositoryUrl) || normalizeGithubUrl(receipt?.githubSource?.inputUrl);
+  if (fromReceipt) return fromReceipt;
   const gitCfg = path.join(pluginDir, ".git", "config");
   if (fs.existsSync(gitCfg)) {
     try {
@@ -37092,9 +37112,66 @@ function extractPluginGithubUrl(pluginDir, manifest) {
   }
   return "";
 }
-function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
+function getVaultBackupRepoKey(vaultDir) {
+  if (!vaultDir) return "";
+  try {
+    const gitCfg = path.join(normalizeFsPath(vaultDir), ".git", "config");
+    if (!fs.existsSync(gitCfg)) return "";
+    const text = fs.readFileSync(gitCfg, "utf8");
+    const m = text.match(/\[remote\s+"origin"\][\s\S]*?url\s*=\s*(.+)/i) || text.match(/url\s*=\s*(.+)/);
+    if (!m?.[1]) return "";
+    const parsed = tryParseGitHubInput(m[1].trim());
+    return parsed?.repoKey || "";
+  } catch {
+    return "";
+  }
+}
+function readLocalExtensionCommit(pluginDir, regEntry = null) {
+  const tracked = String(regEntry?.commit || "").trim();
+  if (/^[0-9a-f]{7,40}$/i.test(tracked)) return tracked;
+  if (pluginDir && fs.existsSync(path.join(pluginDir, ".git"))) {
+    try {
+      const out = execFileSync("git", ["-C", pluginDir, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 4e3
+      }).trim();
+      if (/^[0-9a-f]{40}$/i.test(out)) return out;
+    } catch {
+    }
+  }
+  const receipt = readJsonSafe(path.join(pluginDir, ".agy-market-receipt.json"), null);
+  const receiptSha = String(receipt?.commitSha || "").trim();
+  if (/^[0-9a-f]{7,40}$/i.test(receiptSha)) return receiptSha;
+  return "";
+}
+function collectExtensionUpstreamSource(ext, registry2 = null, excludedRepoKey = "") {
+  if (!ext || ext.dirName === "skill-vault" || ext.isOfficial) return null;
+  const parsed = tryParseGitHubInput(ext.githubUrl || "");
+  if (!parsed) return null;
+  if (excludedRepoKey && parsed.repoKey === excludedRepoKey) return null;
+  const regEntry = registry2?.extensionUpstream?.[ext.dirName] || null;
+  const branch = String(regEntry?.branch || parsed.branch || "").trim();
+  const localCommit = readLocalExtensionCommit(ext.pluginPath, regEntry);
+  return {
+    sourceKey: `ext:${ext.dirName}#${parsed.repoKey}#${branch || "HEAD"}`,
+    extDirName: ext.dirName,
+    repoSlug: parsed.repoSlug,
+    repoKey: parsed.repoKey,
+    repoUrl: parsed.repoUrl,
+    displayUrl: parsed.displayUrl,
+    originUrl: ext.githubUrl || parsed.displayUrl,
+    branch,
+    localCommit,
+    localCommitShort: localCommit ? localCommit.slice(0, 7) : "",
+    lastUpdatedAt: regEntry?.updatedAt || ""
+  };
+}
+function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set(), vaultDir = "") {
   const pluginsRoot = path.join(getHomeGeminiDir(), "config", "plugins");
   const agyBin = findAgyCliPath();
+  const registry2 = vaultDir ? loadVaultRegistry(normalizeFsPath(vaultDir)) : null;
+  const backupRepoKey = getVaultBackupRepoKey(vaultDir);
   const cliInfoMap = /* @__PURE__ */ new Map();
   if (agyBin) {
     try {
@@ -37123,6 +37200,7 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
     const dirName = entry.name;
     const fullDir = path.join(pluginsRoot, dirName);
     const manifest = readJsonSafe(path.join(fullDir, "plugin.json"), {});
+    const pkgJson = readJsonSafe(path.join(fullDir, "package.json"), {});
     const builtin = BUILTIN_PACK_META[dirName] || {};
     const cliInfo = cliInfoMap.get(dirName) || cliInfoMap.get(manifest.name) || null;
     const skillsDir = path.join(fullDir, "skills");
@@ -37154,13 +37232,14 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
     const marketplaceSource = String(cliInfo?.source || "");
     const isOfficial = marketplaceSource.startsWith("antigravity-plugins-") || dirName === "chrome-devtools-plugin" || dirName === "cloudflare";
     const githubUrl = extractPluginGithubUrl(fullDir, manifest);
-    extensions.push({
+    const extBase = {
       dirName,
       name: manifest.name || dirName,
       cliName: cliInfo?.name || manifest.name || dirName,
       title: builtin.title || manifest.displayName || manifest.name || dirName,
       description: builtin.description || manifest.description || "",
       rawDescription: manifest.description || "",
+      version: String(manifest.version || pkgJson?.version || "").trim(),
       githubUrl,
       marketplaceSource,
       isOfficial,
@@ -37176,6 +37255,11 @@ function scanInstalledExtensions(vaultSkillSet = /* @__PURE__ */ new Set()) {
       hasRules,
       hasSidecars,
       pluginPath: fullDir
+    };
+    const upstreamSource = collectExtensionUpstreamSource(extBase, registry2, backupRepoKey);
+    extensions.push({
+      ...extBase,
+      upstreamSource
     });
   }
   extensions.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.title.localeCompare(b.title, "zh-CN"));
@@ -37237,6 +37321,7 @@ function scanVaultSkills(vaultDir) {
       dirName: entry.name,
       name: meta3.name || entry.name,
       description: desc,
+      version: meta3.version || "",
       descChars: desc.length,
       estTokens,
       source,
@@ -37295,15 +37380,33 @@ function buildPacks(skills, enabledWorkspaceSkills, enabledGlobalSkills, vaultDi
     const isOfficial = Boolean(
       ext?.isOfficial || /^google(-gemini|-deepmind|-antigravity)?\//i.test(sourceId)
     );
-    const upstreamSources = collectPackUpstreamSources(sourceId, packSkills, ext);
+    const backupRepoKey = getVaultBackupRepoKey(vaultDir);
+    const upstreamSources = collectPackUpstreamSources(sourceId, packSkills, ext, backupRepoKey);
     const distinctRepos = new Set(upstreamSources.map((u) => u.repoKey));
     const isMixedGithubPack = distinctRepos.size > 1;
     const skillOriginGithub = packSkills.map((s) => normalizeGithubUrl(s.originUrl)).find(Boolean) || "";
-    const githubUrl = ext?.githubUrl || upstreamSources[0]?.displayUrl || skillOriginGithub || normalizeGithubUrl(sourceId) || "";
+    const githubUrl = upstreamSources[0]?.displayUrl || ext?.githubUrl || skillOriginGithub || normalizeGithubUrl(sourceId) || "";
+    const skillVersions = Array.from(
+      new Set(packSkills.map((s) => String(s.version || "").trim()).filter(Boolean))
+    );
+    const extVer = String(ext?.version || "").trim();
+    let version2 = "";
+    if (extVer && (extVer !== "1.0.0" || skillVersions.length === 0 || isMixedGithubPack)) {
+      version2 = extVer;
+    } else if (skillVersions.length === 1) {
+      version2 = skillVersions[0];
+    } else if (extVer) {
+      version2 = extVer;
+    } else if (skillVersions.length > 0) {
+      version2 = skillVersions[0];
+    }
+    const primaryCommitShort = upstreamSources.length === 1 && upstreamSources[0].localCommitShort ? upstreamSources[0].localCommitShort : "";
     packs.push({
       id: sourceId,
       title,
       description,
+      version: version2,
+      versionCommit: primaryCommitShort,
       originalTitle,
       originalDisplayTitle,
       originalDescription,
@@ -37617,6 +37720,36 @@ function hashDirFiltered(dirPath) {
   }
   return { digest: h.digest("hex"), fileCount: relFiles.length };
 }
+function mirrorDirInPlace(srcDir, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  const srcNames = /* @__PURE__ */ new Set();
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+    srcNames.add(entry.name.toLowerCase());
+    const srcPath = path.join(srcDir, entry.name);
+    const dstPath = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      mirrorDirInPlace(srcPath, dstPath);
+    } else if (entry.isFile()) {
+      const same = fs.existsSync(dstPath) && hashSingleFile(srcPath) === hashSingleFile(dstPath);
+      if (!same) {
+        fs.copyFileSync(srcPath, dstPath);
+      }
+    }
+  }
+  try {
+    for (const existing of fs.readdirSync(destDir, { withFileTypes: true })) {
+      if (SKIP_DIRS.has(existing.name)) continue;
+      if (!srcNames.has(existing.name.toLowerCase())) {
+        try {
+          fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true });
+        } catch {
+        }
+      }
+    }
+  } catch {
+  }
+}
 function replaceSkillDirAtomically(srcDir, destDir, stagingParentDir) {
   const srcSkillMd = path.join(srcDir, "SKILL.md");
   if (!fs.existsSync(srcSkillMd) || fs.statSync(srcSkillMd).size === 0) {
@@ -37638,11 +37771,24 @@ function replaceSkillDirAtomically(srcDir, destDir, stagingParentDir) {
       throw new Error(`\u6682\u5B58\u6821\u9A8C\u5931\u8D25\uFF08SKILL.md \u4E3A\u7A7A\uFF09\uFF0C\u5DF2\u4E2D\u6B62\u66F4\u65B0\uFF1A${path.basename(destDir)}`);
     }
     if (fs.existsSync(destDir)) {
-      fs.renameSync(destDir, backupDir);
-      movedOldToBackup = true;
+      try {
+        fs.renameSync(destDir, backupDir);
+        movedOldToBackup = true;
+      } catch (renameErr) {
+        const code = String(renameErr?.code || "");
+        if (code === "EPERM" || code === "EBUSY" || code === "EACCES") {
+          mirrorDirInPlace(stagedDir, destDir);
+          const finalSkillMd = path.join(destDir, "SKILL.md");
+          if (!fs.existsSync(finalSkillMd) || fs.statSync(finalSkillMd).size === 0) {
+            throw new Error(`\u539F\u5730\u540C\u6B65\u6821\u9A8C\u5931\u8D25\uFF08SKILL.md \u5F02\u5E38\uFF09\uFF1A${path.basename(destDir)}`);
+          }
+          return { replaced: true, mode: "in-place" };
+        }
+        throw renameErr;
+      }
     }
     fs.renameSync(stagedDir, destDir);
-    return { replaced: true };
+    return { replaced: true, mode: "atomic" };
   } catch (err) {
     if (movedOldToBackup && fs.existsSync(backupDir) && !fs.existsSync(destDir)) {
       try {
@@ -37671,7 +37817,7 @@ function isSafePureSkillPluginDir(pluginDir, extInfo = null) {
   }
   return true;
 }
-function collectPackUpstreamSources(packId, packSkills, ext) {
+function collectPackUpstreamSources(packId, packSkills, ext, excludedRepoKey = "") {
   const byKey = /* @__PURE__ */ new Map();
   const extParsed = tryParseGitHubInput(ext?.githubUrl || "");
   for (const s of packSkills || []) {
@@ -37692,6 +37838,7 @@ function collectPackUpstreamSources(packId, packSkills, ext) {
       originUrl = ext?.githubUrl || extParsed.displayUrl;
     }
     if (!parsed) continue;
+    if (excludedRepoKey && parsed.repoKey === excludedRepoKey) continue;
     const branch = s.branch || parsed.branch || "";
     const subpath = s.subpath || parsed.subpath || "";
     const sourceKey = `${parsed.repoKey}#${branch || "HEAD"}#${subpath}`;
@@ -39412,21 +39559,30 @@ async function checkUpstreamSkillUpdates({
   vaultDir,
   dataDir,
   packId = "",
+  extDirName = "",
   force = false,
   includeOfficial = false
 } = {}) {
   const targetVault = normalizeFsPath(vaultDir);
   const skills = scanVaultSkills(targetVault);
   const vaultSkillSet = new Set(skills.map((s) => s.dirName));
-  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet, targetVault);
   const packs = buildPacks(skills, [], [], targetVault, installedExtensions);
   const officialDirSet = new Set(
     installedExtensions.filter((e) => e.dirName !== "skill-vault" && e.isOfficial).map((e) => e.dirName)
   );
-  const targetPacks = packs.filter((p) => {
+  const visiblePackIdSet = new Set(
+    packs.filter((p) => !officialDirSet.has(p.id)).map((p) => p.id)
+  );
+  const targetPacks = extDirName && !packId ? [] : packs.filter((p) => {
     if (packId) return p.id === packId;
     if (!includeOfficial && officialDirSet.has(p.id)) return false;
     return Array.isArray(p.upstreamSources) && p.upstreamSources.length > 0;
+  });
+  const targetExts = packId && !extDirName ? [] : installedExtensions.filter((e) => {
+    if (e.dirName === "skill-vault" || e.isOfficial || !e.upstreamSource) return false;
+    if (extDirName) return e.dirName === extDirName;
+    return !visiblePackIdSet.has(e.dirName);
   });
   const cache = readUpstreamCache(dataDir);
   const now = Date.now();
@@ -39437,6 +39593,14 @@ async function checkUpstreamSkillUpdates({
       if (!uniqueRemotes.has(remoteKey)) {
         uniqueRemotes.set(remoteKey, { remoteKey, repoUrl: src.repoUrl, branch: src.branch || "" });
       }
+    }
+  }
+  for (const ext of targetExts) {
+    const src = ext.upstreamSource;
+    if (!src) continue;
+    const remoteKey = `${src.repoUrl}|${src.branch || "HEAD"}`;
+    if (!uniqueRemotes.has(remoteKey)) {
+      uniqueRemotes.set(remoteKey, { remoteKey, repoUrl: src.repoUrl, branch: src.branch || "" });
     }
   }
   const toFetch = [];
@@ -39462,6 +39626,7 @@ async function checkUpstreamSkillUpdates({
     writeUpstreamCache(dataDir, cache);
   }
   const packStatuses = {};
+  const extStatuses = {};
   let totalSources = 0;
   let updateCount = 0;
   let untrackedCount = 0;
@@ -39515,17 +39680,52 @@ async function checkUpstreamSkillUpdates({
       sources: sourceResults
     };
   }
+  for (const ext of targetExts) {
+    const src = ext.upstreamSource;
+    if (!src) continue;
+    totalSources++;
+    const remoteKey = `${src.repoUrl}|${src.branch || "HEAD"}`;
+    const remote = cache.remotes[remoteKey] || { remoteCommit: "", remoteCommitShort: "", error: "\u5C1A\u672A\u68C0\u6D4B", checkedAt: "" };
+    let status = "up-to-date";
+    if (remote.error || !remote.remoteCommit) {
+      status = "error";
+      errorCount++;
+    } else if (!src.localCommit) {
+      status = "untracked";
+      untrackedCount++;
+    } else if (src.localCommit.toLowerCase() !== remote.remoteCommit.toLowerCase()) {
+      status = "update-available";
+      updateCount++;
+    } else {
+      status = "up-to-date";
+      upToDateCount++;
+    }
+    extStatuses[ext.dirName] = {
+      ...src,
+      title: ext.title,
+      remoteCommit: remote.remoteCommit || "",
+      remoteCommitShort: remote.remoteCommitShort || "",
+      checkedAt: remote.checkedAt || "",
+      error: remote.error || "",
+      status,
+      hasUpdate: status === "update-available",
+      hasUntracked: status === "untracked",
+      hasError: status === "error"
+    };
+  }
   return {
     checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
     summary: {
       totalPacks: targetPacks.length,
+      totalExtensions: targetExts.length,
       totalSources,
       updateCount,
       untrackedCount,
       upToDateCount,
       errorCount
     },
-    packs: packStatuses
+    packs: packStatuses,
+    extensions: extStatuses
   };
 }
 async function updatePackFromUpstream({
@@ -39540,7 +39740,7 @@ async function updatePackFromUpstream({
   const targetVault = normalizeFsPath(vaultDir);
   const skills = scanVaultSkills(targetVault);
   const vaultSkillSet = new Set(skills.map((s) => s.dirName));
-  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet, targetVault);
   const packs = buildPacks(skills, [], [], targetVault, installedExtensions);
   const pack = packs.find((p) => p.id === safePackId);
   if (!pack) throw new Error(`\u672A\u627E\u5230\u5957\u88C5\uFF1A${safePackId}`);
@@ -39628,9 +39828,13 @@ async function updatePackFromUpstream({
           srcUpdated.push(skillName);
           updatedSkills.push(skillName);
           if (canSyncPluginDir) {
-            const pluginSkillDest = path.join(pluginDir, "skills", skillName);
-            replaceSkillDirAtomically(upstreamDir, pluginSkillDest, path.join(pluginDir, "skills"));
-            pluginSyncedCount++;
+            try {
+              const pluginSkillDest = path.join(pluginDir, "skills", skillName);
+              replaceSkillDirAtomically(upstreamDir, pluginSkillDest, path.join(pluginDir, "skills"));
+              pluginSyncedCount++;
+            } catch (syncErr) {
+              pluginNote = pluginNote || `\u7EDF\u4E00\u4ED3\u5E93\u5DF2\u66F4\u65B0\u6210\u529F\uFF1B\u90E8\u5206\u63D2\u4EF6\u955C\u50CF\u76EE\u5F55\u6B63\u88AB\u7CFB\u7EDF\u5360\u7528\uFF08${syncErr?.code || "\u9501\u5B9A"}\uFF09\uFF0C\u91CD\u542F Antigravity \u540E\u91CD\u8BD5\u540C\u6B65\u5373\u53EF\u3002`;
+            }
           }
         }
         const prev = registry2.skills[skillName] || {};
@@ -39660,9 +39864,13 @@ async function updatePackFromUpstream({
           }
           replaceSkillDirAtomically(upstreamDir, destDir, targetVault);
           if (canSyncPluginDir) {
-            const pluginSkillDest = path.join(pluginDir, "skills", dirName);
-            replaceSkillDirAtomically(upstreamDir, pluginSkillDest, path.join(pluginDir, "skills"));
-            pluginSyncedCount++;
+            try {
+              const pluginSkillDest = path.join(pluginDir, "skills", dirName);
+              replaceSkillDirAtomically(upstreamDir, pluginSkillDest, path.join(pluginDir, "skills"));
+              pluginSyncedCount++;
+            } catch (syncErr) {
+              pluginNote = pluginNote || `\u7EDF\u4E00\u4ED3\u5E93\u5DF2\u65B0\u589E\u6210\u529F\uFF1B\u90E8\u5206\u63D2\u4EF6\u955C\u50CF\u76EE\u5F55\u6B63\u88AB\u7CFB\u7EDF\u5360\u7528\uFF08${syncErr?.code || "\u9501\u5B9A"}\uFF09\uFF0C\u91CD\u542F Antigravity \u540E\u91CD\u8BD5\u540C\u6B65\u5373\u53EF\u3002`;
+            }
           }
           registry2.skills[dirName] = {
             source: safePackId,
@@ -39735,6 +39943,185 @@ async function updatePackFromUpstream({
     upstreamCheck
   };
 }
+var PRESERVED_EXT_TOP_ENTRIES = /* @__PURE__ */ new Set([
+  ".git",
+  "node_modules",
+  "config.json",
+  "backups",
+  ".bundle-cache",
+  ".daemon.pid",
+  "daemon.log",
+  ".patched-shortcuts.json",
+  ".agy-market-receipt.json",
+  "repo-meta.json"
+]);
+function isPreservedLocalFileName(name) {
+  const lower = String(name || "").toLowerCase();
+  return lower === ".ds_store" || lower === "thumbs.db" || lower.endsWith(".pid") || lower.endsWith(".log") || lower.includes(".local.") || lower.startsWith(".staging-");
+}
+function hashSingleFile(filePath) {
+  try {
+    return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+  } catch {
+    return "";
+  }
+}
+function syncPluginDirPreservingLocal(srcDir, destDir, isTop = true) {
+  fs.mkdirSync(destDir, { recursive: true });
+  let updatedFiles = 0;
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const name = entry.name;
+    if (SKIP_DIRS.has(name)) continue;
+    if (isTop && PRESERVED_EXT_TOP_ENTRIES.has(name)) continue;
+    if (isPreservedLocalFileName(name)) continue;
+    const srcPath = path.join(srcDir, name);
+    const dstPath = path.join(destDir, name);
+    if (entry.isDirectory()) {
+      updatedFiles += syncPluginDirPreservingLocal(srcPath, dstPath, false);
+    } else if (entry.isFile()) {
+      const same = fs.existsSync(dstPath) && hashSingleFile(srcPath) === hashSingleFile(dstPath);
+      if (!same) {
+        fs.copyFileSync(srcPath, dstPath);
+        updatedFiles++;
+      }
+    }
+  }
+  return updatedFiles;
+}
+function dirHasJsFiles(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return false;
+  try {
+    return fs.readdirSync(dirPath).some((f) => /\.(m|c)?js$/i.test(f));
+  } catch {
+    return false;
+  }
+}
+async function updateExtensionFromUpstream({
+  vaultDir,
+  dataDir,
+  extDirName
+} = {}) {
+  const safeDir = String(extDirName || "").trim();
+  if (!safeDir) throw new Error("\u7F3A\u5C11\u8981\u66F4\u65B0\u7684\u6269\u5C55\u6807\u8BC6");
+  if (safeDir === "skill-vault") throw new Error("Skill \u4ED3\u5E93\u81EA\u8EAB\u8BF7\u70B9\u51FB\u53F3\u4E0A\u89D2\u7248\u672C\u53F7\u6309\u94AE\u6267\u884C\u81EA\u66F4\u65B0");
+  const targetVault = normalizeFsPath(vaultDir);
+  const skills = scanVaultSkills(targetVault);
+  const vaultSkillSet = new Set(skills.map((s) => s.dirName));
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet, targetVault);
+  const ext = installedExtensions.find((e) => e.dirName === safeDir);
+  if (!ext) throw new Error(`\u672A\u627E\u5230\u5DF2\u5B89\u88C5\u7684\u6269\u5C55\uFF1A${safeDir}`);
+  if (ext.isOfficial) throw new Error(`\u300C${ext.title}\u300D\u4E3A\u5B98\u65B9\u5E02\u573A\u63D2\u4EF6\uFF0C\u8BF7\u901A\u8FC7 Antigravity \u5B98\u65B9\u63D2\u4EF6\u5E02\u573A\u66F4\u65B0`);
+  const src = ext.upstreamSource;
+  if (!src) {
+    throw new Error(`\u300C${ext.title}\u300D\u672A\u5173\u8054\u53EF\u66F4\u65B0\u7684\u539F GitHub \u4F5C\u8005\u4ED3\u5E93`);
+  }
+  const backupRepoKey = getVaultBackupRepoKey(targetVault);
+  if (backupRepoKey && src.repoKey === backupRepoKey) {
+    throw new Error("\u5DF2\u62E6\u622A\uFF1A\u4E2A\u4EBA Skill \u5907\u4EFD\u4ED3\u5E93\u4EC5\u7528\u4E8E\u5907\u4EFD\uFF0C\u4E0D\u4F5C\u4E3A\u4E0A\u6E38\u4F5C\u8005\u6E90\u62C9\u53D6\u66F4\u65B0");
+  }
+  const registry2 = loadVaultRegistry(targetVault);
+  const cache = readUpstreamCache(dataDir);
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  let headCommit = "";
+  let updatedFilesCount = 0;
+  let note = "";
+  const isGitInstall = fs.existsSync(path.join(ext.pluginPath, ".git"));
+  if (isGitInstall) {
+    const dirty = runGit(["-C", ext.pluginPath, "status", "--porcelain"], {
+      actionLabel: "\u68C0\u67E5\u6269\u5C55\u672C\u5730\u4FEE\u6539",
+      timeout: 8e3
+    });
+    if (dirty) {
+      throw new Error(`\u68C0\u6D4B\u5230\u300C${ext.title}\u300D\u76EE\u5F55\u5B58\u5728\u672A\u63D0\u4EA4\u7684\u672C\u5730\u4FEE\u6539\uFF0C\u4E3A\u4FDD\u62A4\u672C\u5730\u6539\u52A8\u5DF2\u4E2D\u6B62\u66F4\u65B0`);
+    }
+    const prevHead = readLocalExtensionCommit(ext.pluginPath);
+    const pullArgs = ["-C", ext.pluginPath, "pull", "--ff-only", "origin"];
+    if (src.branch) pullArgs.push(src.branch);
+    runGit(pullArgs, {
+      actionLabel: `\u62C9\u53D6\u300C${ext.title}\u300DGitHub \u66F4\u65B0`,
+      timeout: 6e4,
+      nonInteractive: true
+    });
+    headCommit = readLocalExtensionCommit(ext.pluginPath);
+    updatedFilesCount = prevHead && headCommit && prevHead !== headCommit ? 1 : 0;
+  } else {
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vault-ext-up-"));
+    const cloneDir = path.join(tmpBase, "repo");
+    try {
+      const cloneArgs = ["clone", "--depth", "1"];
+      if (src.branch) cloneArgs.push("--branch", src.branch);
+      cloneArgs.push(src.repoUrl, cloneDir);
+      await execFileAsync("git", cloneArgs, {
+        encoding: "utf8",
+        timeout: 9e4,
+        maxBuffer: 4 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+      });
+      const { stdout: headOut } = await execFileAsync("git", ["-C", cloneDir, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        timeout: 5e3
+      });
+      headCommit = String(headOut || "").trim();
+      const candidateRoots = [
+        cloneDir,
+        path.join(cloneDir, ext.dirName),
+        path.join(cloneDir, "plugins", ext.dirName)
+      ];
+      const sourceRoot = candidateRoots.find((r) => fs.existsSync(path.join(r, "plugin.json")));
+      if (!sourceRoot) {
+        throw new Error(`\u4E0A\u6E38\u4ED3\u5E93 ${src.repoSlug} \u4E2D\u672A\u627E\u5230 plugin.json\uFF0C\u5DF2\u4E2D\u6B62\u8986\u76D6\u4EE5\u4FDD\u62A4\u672C\u5730\u6269\u5C55`);
+      }
+      const localHasBuiltDist = dirHasJsFiles(path.join(ext.pluginPath, "dist"));
+      const remoteHasBuiltDist = dirHasJsFiles(path.join(sourceRoot, "dist"));
+      if (localHasBuiltDist && !remoteHasBuiltDist) {
+        throw new Error(
+          `\u4E0A\u6E38\u4ED3\u5E93 ${src.repoSlug} \u672A\u9644\u5E26\u9884\u6784\u5EFA dist \u4EA7\u7269\uFF0C\u4E3A\u907F\u514D\u635F\u574F\u672C\u5730\u6269\u5C55\u5DF2\u4E2D\u6B62\u8986\u76D6\uFF1B\u8BF7\u70B9\u51FB\u300C\u6253\u5F00\u300D\u6309\u4F5C\u8005\u4ED3\u5E93\u8BF4\u660E\u5347\u7EA7`
+        );
+      }
+      updatedFilesCount = syncPluginDirPreservingLocal(sourceRoot, ext.pluginPath, true);
+      if (updatedFilesCount > 0 && (ext.hasMcp || ext.hasSidecars)) {
+        note = "\u5DF2\u4FDD\u7559\u672C\u5730\u914D\u7F6E\u4E0E\u8FD0\u884C\u6570\u636E\uFF1B\u82E5\u6269\u5C55\u542B MCP \u6216\u4FA7\u8FB9\u680F\u5B88\u62A4\u8FDB\u7A0B\uFF0C\u91CD\u542F Antigravity \u540E\u5C06\u5B8C\u6574\u751F\u6548\u3002";
+      }
+    } finally {
+      try {
+        fs.rmSync(tmpBase, { recursive: true, force: true });
+      } catch {
+      }
+    }
+  }
+  registry2.extensionUpstream = registry2.extensionUpstream || {};
+  registry2.extensionUpstream[ext.dirName] = {
+    repoSlug: src.repoSlug,
+    originUrl: src.originUrl,
+    branch: src.branch || "",
+    commit: headCommit,
+    updatedAt: nowIso
+  };
+  saveVaultRegistry(targetVault, registry2);
+  if (headCommit) {
+    const remoteKey = `${src.repoUrl}|${src.branch || "HEAD"}`;
+    cache.remotes[remoteKey] = {
+      remoteKey,
+      remoteCommit: headCommit,
+      remoteCommitShort: headCommit.slice(0, 7),
+      error: "",
+      checkedAt: nowIso
+    };
+    writeUpstreamCache(dataDir, cache);
+  }
+  const upstreamCheck = await checkUpstreamSkillUpdates({ vaultDir: targetVault, dataDir, force: false });
+  return {
+    extDirName: ext.dirName,
+    title: ext.title,
+    repoSlug: src.repoSlug,
+    previousCommit: src.localCommitShort || "",
+    newCommit: headCommit ? headCommit.slice(0, 7) : "",
+    updatedFilesCount,
+    unchanged: updatedFilesCount === 0,
+    note,
+    upstreamCheck
+  };
+}
 async function updateAllUpstreamSkills({
   vaultDir,
   dataDir,
@@ -39742,7 +40129,8 @@ async function updateAllUpstreamSkills({
 } = {}) {
   const targetVault = normalizeFsPath(vaultDir);
   const check2 = await checkUpstreamSkillUpdates({ vaultDir: targetVault, dataDir, force: true });
-  const targetPackIds = Object.values(check2.packs).filter((p) => p.hasUpdate || includeUntracked && p.hasUntracked).map((p) => p.packId);
+  const targetPackIds = Object.values(check2.packs || {}).filter((p) => p.hasUpdate || includeUntracked && p.hasUntracked).map((p) => p.packId);
+  const targetExtDirs = Object.values(check2.extensions || {}).filter((e) => e.hasUpdate || includeUntracked && e.hasUntracked).map((e) => e.extDirName);
   const updatedPacks = [];
   const unchangedPacks = [];
   const updatedSkills = [];
@@ -39765,9 +40153,21 @@ async function updateAllUpstreamSkills({
       errors.push(`${pid}: ${err?.message || "\u66F4\u65B0\u5931\u8D25"}`);
     }
   }
+  for (const dir of targetExtDirs) {
+    try {
+      const r = await updateExtensionFromUpstream({ vaultDir: targetVault, dataDir, extDirName: dir });
+      if (!r.unchanged) {
+        updatedPacks.push(r.title || dir);
+      } else {
+        unchangedPacks.push(r.title || dir);
+      }
+    } catch (err) {
+      errors.push(`${dir}: ${err?.message || "\u66F4\u65B0\u5931\u8D25"}`);
+    }
+  }
   const finalCheck = await checkUpstreamSkillUpdates({ vaultDir: targetVault, dataDir, force: false });
   return {
-    checkedCount: targetPackIds.length,
+    checkedCount: targetPackIds.length + targetExtDirs.length,
     updatedPacks,
     unchangedPacks,
     updatedSkills,
@@ -39911,7 +40311,7 @@ function buildFullState(dataDir, requestedWorkspace) {
   const vaultSkillSet = new Set(skills.map((s) => s.dirName));
   const wsConfig = readWorkspaceSkillsConfig(activeWorkspace, settings.vaultDir);
   const globalConfig2 = readGlobalSkillsConfig(settings.vaultDir);
-  const installedExtensions = scanInstalledExtensions(vaultSkillSet);
+  const installedExtensions = scanInstalledExtensions(vaultSkillSet, settings.vaultDir);
   const packs = buildPacks(
     skills,
     wsConfig.enabledSkills,
@@ -40139,6 +40539,7 @@ async function dispatchAppAction(dataDir, action, args = {}) {
         vaultDir: settings.vaultDir,
         dataDir,
         packId: args.packId || "",
+        extDirName: args.extDirName || "",
         force: Boolean(args.force),
         includeOfficial: Boolean(args.includeOfficial)
       });
@@ -40152,6 +40553,14 @@ async function dispatchAppAction(dataDir, action, args = {}) {
         includeNewSkills: args.includeNewSkills !== false
       });
       return { ...buildFullState(dataDir, args.workspacePath), upstreamUpdateReport: res };
+    }
+    case "app_update_extension_upstream": {
+      const res = await updateExtensionFromUpstream({
+        vaultDir: settings.vaultDir,
+        dataDir,
+        extDirName: args.extDirName
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), extensionUpdateReport: res };
     }
     case "app_update_all_upstream": {
       const res = await updateAllUpstreamSkills({
@@ -40439,20 +40848,29 @@ regAppOnly(
 );
 regAppOnly(
   "app_check_upstream_updates",
-  "\u68C0\u6D4B\u7EDF\u4E00\u4ED3\u5E93\u4E2D\u6765\u81EA GitHub \u7684 Skill \u5957\u88C5\u662F\u5426\u6709\u4E0A\u6E38\u65B0\u63D0\u4EA4",
+  "\u68C0\u6D4B\u7EDF\u4E00\u4ED3\u5E93\u4E2D\u6765\u81EA\u539F GitHub \u4F5C\u8005\u4ED3\u5E93\u7684 Skill \u5957\u88C5\u4E0E\u975E\u5B98\u65B9\u6269\u5C55\u662F\u5426\u6709\u4E0A\u6E38\u65B0\u63D0\u4EA4",
   external_exports.object({
     packId: external_exports.string().optional(),
+    extDirName: external_exports.string().optional(),
     force: external_exports.boolean().optional(),
     includeOfficial: external_exports.boolean().optional()
   })
 );
 regAppOnly(
   "app_update_pack_upstream",
-  "\u4ECE GitHub \u4E0A\u6E38\u5B89\u5168\u539F\u5B50\u66F4\u65B0\u6307\u5B9A Skill \u5957\u88C5",
+  "\u4ECE\u539F GitHub \u4F5C\u8005\u4ED3\u5E93\u5B89\u5168\u539F\u5B50\u66F4\u65B0\u6307\u5B9A Skill \u5957\u88C5",
   external_exports.object({
     packId: external_exports.string(),
     sourceKey: external_exports.string().optional(),
     includeNewSkills: external_exports.boolean().optional(),
+    workspacePath: external_exports.string().optional()
+  })
+);
+regAppOnly(
+  "app_update_extension_upstream",
+  "\u4ECE\u539F GitHub \u4F5C\u8005\u4ED3\u5E93\u5B89\u5168\u66F4\u65B0\u6307\u5B9A\u975E\u5B98\u65B9\u6269\u5C55\uFF08\u81EA\u52A8\u4FDD\u7559\u672C\u5730\u914D\u7F6E\u4E0E\u8FD0\u884C\u6570\u636E\uFF09",
+  external_exports.object({
+    extDirName: external_exports.string(),
     workspacePath: external_exports.string().optional()
   })
 );

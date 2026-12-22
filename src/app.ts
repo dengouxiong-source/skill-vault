@@ -8,6 +8,7 @@ interface SkillItem {
   dirName: string;
   name: string;
   description: string;
+  version?: string;
   descChars: number;
   estTokens: number;
   source: string;
@@ -65,10 +66,37 @@ interface PackUpstreamStatus {
   sources: UpstreamSourceStatus[];
 }
 
+interface ExtensionUpstreamSource {
+  sourceKey: string;
+  extDirName: string;
+  repoSlug: string;
+  repoKey: string;
+  repoUrl: string;
+  displayUrl: string;
+  originUrl: string;
+  branch: string;
+  localCommit: string;
+  localCommitShort: string;
+  lastUpdatedAt?: string;
+}
+
+interface ExtensionUpstreamStatus extends ExtensionUpstreamSource {
+  title: string;
+  remoteCommit: string;
+  remoteCommitShort: string;
+  checkedAt: string;
+  error: string;
+  status: "update-available" | "up-to-date" | "untracked" | "error";
+  hasUpdate: boolean;
+  hasUntracked: boolean;
+  hasError: boolean;
+}
+
 interface UpstreamCheckResult {
   checkedAt: string;
   summary: {
     totalPacks: number;
+    totalExtensions?: number;
     totalSources: number;
     updateCount: number;
     untrackedCount: number;
@@ -76,6 +104,19 @@ interface UpstreamCheckResult {
     errorCount: number;
   };
   packs: Record<string, PackUpstreamStatus>;
+  extensions?: Record<string, ExtensionUpstreamStatus>;
+}
+
+interface ExtensionUpdateReport {
+  extDirName: string;
+  title: string;
+  repoSlug: string;
+  previousCommit: string;
+  newCommit: string;
+  updatedFilesCount: number;
+  unchanged: boolean;
+  note?: string;
+  upstreamCheck?: UpstreamCheckResult;
 }
 
 interface UpstreamUpdateReport {
@@ -112,6 +153,8 @@ interface PackItem {
   id: string;
   title: string;
   description: string;
+  version?: string;
+  versionCommit?: string;
   originalTitle: string;
   originalDisplayTitle: string;
   originalDescription: string;
@@ -161,7 +204,9 @@ interface ExtensionItem {
   title: string;
   description: string;
   rawDescription?: string;
+  version?: string;
   githubUrl?: string;
+  upstreamSource?: ExtensionUpstreamSource | null;
   marketplaceSource?: string;
   isOfficial?: boolean;
   kind: string;
@@ -236,6 +281,7 @@ interface VaultState {
   installed?: string[];
   packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
   upstreamUpdateReport?: UpstreamUpdateReport | null;
+  extensionUpdateReport?: ExtensionUpdateReport | null;
   upstreamBatchReport?: UpstreamBatchReport | null;
   splitPackResult?: SplitPackResult | null;
 }
@@ -315,7 +361,7 @@ let showEditVaultDir = false;
 let showSavePreset = false;
 let foldMarketExts = false;
 let foldWsMarketExts = false;
-let foldSystemExts = false;
+let foldWsSkillPacks = false;
 let foldGlobalPacks = false;
 let busyMessage = "";
 let toastText = "";
@@ -369,6 +415,7 @@ let upstreamCheck: UpstreamCheckResult | null = null;
 let checkingUpstream = false;
 let upstreamCheckedOnce = false;
 let updatingPackIds = new Set<string>();
+let updatingExtIds = new Set<string>();
 let lastUpstreamNotice: { ok: boolean; title: string; detail: string } | null = null;
 
 function escapeHtml(s: string): string {
@@ -535,7 +582,10 @@ function applyState(next: VaultState | null) {
     selfUpdateCheckedOnce = true;
     void checkSelfUpdateSilent();
   }
-  if (!upstreamCheckedOnce && next.packs.some((p) => (p.upstreamSources?.length || 0) > 0)) {
+  const hasAnyUpstream =
+    next.packs.some((p) => (p.upstreamSources?.length || 0) > 0) ||
+    (next.installedExtensions || []).some((e) => Boolean(e.upstreamSource));
+  if (!upstreamCheckedOnce && hasAnyUpstream) {
     upstreamCheckedOnce = true;
     void checkUpstreamUpdatesSilent();
   }
@@ -682,13 +732,14 @@ function filterPacks(packs: PackItem[], scope: "workspace" | "global"): PackItem
   });
 }
 
-function renderUpstreamBar(visiblePacks: PackItem[]): string {
+function renderUpstreamBar(visiblePacks: PackItem[], visibleExts: ExtensionItem[] = []): string {
   const trackedPacks = visiblePacks.filter((p) => (p.upstreamSources?.length || 0) > 0);
-  if (trackedPacks.length === 0) return "";
+  const trackedExts = visibleExts.filter((e) => Boolean(e.upstreamSource));
+  if (trackedPacks.length === 0 && trackedExts.length === 0) return "";
 
   let totalSources = 0;
-  let updatePacks = 0;
-  let untrackedPacks = 0;
+  let updateItems = 0;
+  let untrackedItems = 0;
   let upToDateSources = 0;
   let errorSources = 0;
 
@@ -696,23 +747,33 @@ function renderUpstreamBar(visiblePacks: PackItem[]): string {
     totalSources += p.upstreamSources?.length || 0;
     const st = upstreamCheck?.packs?.[p.id];
     if (!st) continue;
-    if (st.hasUpdate) updatePacks++;
-    else if (st.hasUntracked) untrackedPacks++;
+    if (st.hasUpdate) updateItems++;
+    else if (st.hasUntracked) untrackedItems++;
     for (const s of st.sources || []) {
       if (s.status === "up-to-date") upToDateSources++;
       if (s.status === "error") errorSources++;
     }
   }
 
+  for (const e of trackedExts) {
+    totalSources += 1;
+    const st = upstreamCheck?.extensions?.[e.dirName];
+    if (!st) continue;
+    if (st.hasUpdate) updateItems++;
+    else if (st.hasUntracked) untrackedItems++;
+    if (st.status === "up-to-date") upToDateSources++;
+    if (st.status === "error") errorSources++;
+  }
+
   const checked = Boolean(upstreamCheck);
-  const anyUpdating = updatingPackIds.size > 0;
+  const anyUpdating = updatingPackIds.size > 0 || updatingExtIds.size > 0;
   const statusBadges = !checked
-    ? `<span class="badge">已关联 ${totalSources} 个 GitHub 源</span>`
+    ? `<span class="badge">已关联 ${totalSources} 个原 GitHub 作者源</span>`
     : [
-        updatePacks > 0 ? `<span class="badge official">${updatePacks} 个套装有新提交</span>` : "",
-        untrackedPacks > 0 ? `<span class="badge info">${untrackedPacks} 个待记录版本</span>` : "",
-        updatePacks === 0 && untrackedPacks === 0 && errorSources === 0
-          ? `<span class="badge ok">全部 ${totalSources} 个 GitHub 源已是最新</span>`
+        updateItems > 0 ? `<span class="badge official">${updateItems} 项有新提交</span>` : "",
+        untrackedItems > 0 ? `<span class="badge info">${untrackedItems} 项待记录版本</span>` : "",
+        updateItems === 0 && untrackedItems === 0 && errorSources === 0
+          ? `<span class="badge ok">全部 ${totalSources} 个作者源已是最新</span>`
           : upToDateSources > 0
           ? `<span class="badge ok">${upToDateSources} 个已是最新</span>`
           : "",
@@ -732,30 +793,52 @@ function renderUpstreamBar(visiblePacks: PackItem[]): string {
     : "";
 
   return `
-    <div class="upstream-bar ${updatePacks > 0 ? "has-update" : ""}">
-      <div class="upstream-bar-left">
-        <span class="strong-label">GitHub 上游同步</span>
-        ${statusBadges}
+    <div class="upstream-bar top-level ${updateItems > 0 ? "has-update" : ""}">
+      <div class="upstream-bar-head">
+        <div class="upstream-bar-left">
+          <span class="strong-label">GitHub 上游同步</span>
+          ${statusBadges}
+        </div>
+        <div class="upstream-bar-right">
+          <button class="btn btn-sm" data-action="check-upstream-updates" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
+            ${checkingUpstream ? "检测中..." : "检查 GitHub 更新"}
+          </button>
+          ${
+            updateItems > 0
+              ? `<button class="btn btn-update btn-sm" data-action="update-all-upstream" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
+                  一键更新全部 (${updateItems})
+                </button>`
+              : untrackedItems > 0
+              ? `<button class="btn btn-sm" data-action="update-all-upstream-untracked" ${checkingUpstream || anyUpdating ? "disabled" : ""} title="首次从原 GitHub 作者仓库拉取最新文件并建立 commit 版本基线，后续即可精准提醒更新">
+                  拉取并同步版本 (${untrackedItems})
+                </button>`
+              : ""
+          }
+        </div>
       </div>
-      <div class="upstream-bar-right">
-        <button class="btn btn-sm" data-action="check-upstream-updates" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
-          ${checkingUpstream ? "检测中..." : "检查 GitHub 更新"}
-        </button>
-        ${
-          updatePacks > 0
-            ? `<button class="btn btn-update btn-sm" data-action="update-all-upstream" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
-                一键更新全部 (${updatePacks})
-              </button>`
-            : untrackedPacks > 0
-            ? `<button class="btn btn-sm" data-action="update-all-upstream-untracked" ${checkingUpstream || anyUpdating ? "disabled" : ""} title="首次拉取最新文件并建立 Git commit 版本基线，后续即可自动精准提醒更新">
-                拉取并同步版本 (${untrackedPacks})
-              </button>`
-            : ""
-        }
-      </div>
+      <div class="upstream-bar-sub">统一按原 GitHub 作者仓库检测与拉取更新（自动跳过个人 Skill 备份库）</div>
     </div>
     ${noticeHtml}
   `;
+}
+
+function formatVersionLabel(rawVersion?: string, shortCommit?: string): { text: string; title: string } {
+  const v = String(rawVersion || "").trim();
+  const c = String(shortCommit || "").trim();
+  if (v) {
+    const text = /^[a-z]/i.test(v) ? v : `v${v}`;
+    const title = c ? `当前版本 ${text}（Git 提交 ${c}）` : `当前版本 ${text}`;
+    return { text, title };
+  }
+  if (c) {
+    return { text: `@${c}`, title: `当前 Git 提交版本 ${c}` };
+  }
+  return { text: "本地版", title: "本地版本（未声明版本号）" };
+}
+
+function renderVersionBadge(rawVersion?: string, shortCommit?: string): string {
+  const { text, title } = formatVersionLabel(rawVersion, shortCommit);
+  return `<span class="badge ver" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
 }
 
 function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
@@ -897,6 +980,7 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
         <div class="pack-main" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
           <div class="pack-head">
             <span class="pack-title">${escapeHtml(pack.title)}</span>
+            ${renderVersionBadge(pack.version, pack.versionCommit || pack.upstreamSources?.[0]?.localCommitShort)}
             ${pack.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
             ${packUp?.hasUpdate ? `<span class="badge official">有更新</span>` : pack.isMixedGithubPack ? `<span class="badge warn" title="包含多个不同 GitHub 仓库，展开后可一键安全拆分">多仓混包</span>` : ""}
             ${pack.isBundle ? `<span class="meta-sep">· ${pack.skillCount} 技能</span>` : ""}
@@ -942,6 +1026,47 @@ function renderExtensionCard(ext: ExtensionItem): string {
   const canSync = ext.skillCount > 0 && ext.dirName !== "skill-vault" && !ext.isOfficial;
   const isExpanded = expandedExts.has(ext.dirName);
   const descText = ext.description || ext.dirName;
+  const upSrc = ext.upstreamSource || null;
+  const live = upSrc ? upstreamCheck?.extensions?.[ext.dirName] || null : null;
+  const isUpdatingExt = updatingExtIds.has(ext.dirName);
+
+  let extUpstreamHtml = "";
+  if (upSrc) {
+    let statusBadge = `<span class="badge">GitHub${upSrc.localCommitShort ? ` · ${escapeHtml(upSrc.localCommitShort)}` : ""}</span>`;
+    if (live?.status === "update-available") {
+      statusBadge = `<span class="badge official" title="检测到原 GitHub 作者仓库有新提交">有新提交 ${escapeHtml(live.localCommitShort || "?")} → ${escapeHtml(live.remoteCommitShort)}</span>`;
+    } else if (live?.status === "up-to-date") {
+      statusBadge = `<span class="badge ok">已是最新 · ${escapeHtml(live.localCommitShort || live.remoteCommitShort)}</span>`;
+    } else if (live?.status === "untracked") {
+      statusBadge = `<span class="badge info" title="尚未记录本地 commit，点击拉取更新即可同步最新版并建立版本基线">待同步基线 · 远端 ${escapeHtml(live.remoteCommitShort)}</span>`;
+    } else if (live?.status === "error") {
+      statusBadge = `<span class="badge err" title="${escapeHtml(live.error)}">检测失败</span>`;
+    }
+    const metaInfo = [ext.version ? `v${ext.version}` : "", ext.kind].filter(Boolean).join(" · ");
+    extUpstreamHtml = `<div class="upstream-source-row">
+      <div class="upstream-source-main">
+        <span class="origin-label">GitHub：</span>
+        <code class="origin-url">${escapeHtml(upSrc.repoSlug)}</code>
+        ${metaInfo ? `<span class="meta-sep">${escapeHtml(metaInfo)}</span>` : ""}
+        ${statusBadge}
+      </div>
+      <div class="upstream-source-ops">
+        <button class="btn btn-xs" data-action="open-external-url" data-url="${escapeHtml(upSrc.displayUrl)}">打开</button>
+        <button class="btn btn-xs" data-action="copy-url" data-url="${escapeHtml(upSrc.originUrl || upSrc.displayUrl)}">复制</button>
+        <button class="btn btn-xs" data-action="check-ext-upstream" data-ext-dir="${escapeHtml(ext.dirName)}" ${checkingUpstream || isUpdatingExt ? "disabled" : ""}>检查</button>
+        <button class="btn ${live?.hasUpdate ? "btn-update" : ""} btn-xs" data-action="update-ext-upstream" data-ext-dir="${escapeHtml(ext.dirName)}" ${isUpdatingExt ? "disabled" : ""}>${isUpdatingExt ? "更新中..." : "拉取更新"}</button>
+      </div>
+    </div>`;
+  } else if (ext.githubUrl) {
+    extUpstreamHtml = `<div class="ext-gh-row">
+      <span class="muted">GitHub：</span>
+      <code>${escapeHtml(ext.githubUrl)}</code>
+      ${ext.isOfficial ? `<span class="badge">官方市场托管</span>` : ""}
+      <button class="btn btn-xs" data-action="open-external-url" data-url="${escapeHtml(ext.githubUrl)}">打开</button>
+      <button class="btn btn-xs" data-action="copy-url" data-url="${escapeHtml(ext.githubUrl)}">复制</button>
+    </div>`;
+  }
+
   const detailsHtml = isExpanded
     ? `<div class="ext-details">
         <div class="ext-details-desc">${escapeHtml(descText)}</div>
@@ -953,16 +1078,7 @@ function renderExtensionCard(ext: ExtensionItem): string {
               </div>`
             : ""
         }
-        ${
-          ext.githubUrl
-            ? `<div class="ext-gh-row">
-                <span class="muted">GitHub：</span>
-                <code>${escapeHtml(ext.githubUrl)}</code>
-                <button class="btn btn-xs" data-action="open-external-url" data-url="${escapeHtml(ext.githubUrl)}">打开</button>
-                <button class="btn btn-xs" data-action="copy-url" data-url="${escapeHtml(ext.githubUrl)}">复制</button>
-              </div>`
-            : ""
-        }
+        ${extUpstreamHtml}
         ${
           canSync
             ? `<div class="ext-gh-row">
@@ -994,7 +1110,9 @@ function renderExtensionCard(ext: ExtensionItem): string {
         <div class="ext-main" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
           <div class="ext-head">
             <span class="ext-title" title="${escapeHtml(ext.title)}">${escapeHtml(ext.title)}</span>
-            ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
+            ${renderVersionBadge(ext.version, ext.upstreamSource?.localCommitShort)}
+            ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : `<span class="badge">${escapeHtml(ext.kind)}</span>`}
+            ${live?.hasUpdate ? `<span class="badge official">有更新</span>` : ""}
             ${ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`}
             ${ext.hasMcp ? `<span class="meta-sep">· 含 MCP</span>` : ""}
             ${ext.skillCount > 0 ? `<span class="meta-sep">· ${ext.skillCount} 技能</span>` : ""}
@@ -1002,6 +1120,11 @@ function renderExtensionCard(ext: ExtensionItem): string {
           <div class="ext-desc" title="${escapeHtml(descText)}">${escapeHtml(descText)}</div>
         </div>
         <div class="ext-right">
+          ${
+            live?.hasUpdate
+              ? `<button class="btn btn-update btn-sm" data-action="update-ext-upstream" data-ext-dir="${escapeHtml(ext.dirName)}" ${isUpdatingExt ? "disabled" : ""} title="从原 GitHub 作者仓库拉取更新">${isUpdatingExt ? "更新中..." : "更新"}</button>`
+              : ""
+          }
           <button class="btn btn-ghost btn-sm" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
             ${isExpanded ? "收起 ▴" : "详情 ▾"}
           </button>
@@ -1028,76 +1151,147 @@ function renderGroupedPacks(
   return `<div class="pack-list">${packs.map((p) => renderPackCard(p, scope)).join("")}</div>`;
 }
 
-function getOfficialMarketExts(): ExtensionItem[] {
-  if (!state) return [];
-  return (state.installedExtensions || []).filter(
-    (e) => e.dirName !== "skill-vault" && e.isOfficial
+function partitionCatalog(s: VaultState) {
+  const allExts = (s.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
+  const officialExts = allExts.filter((e) => e.isOfficial);
+  const officialDirSet = new Set(officialExts.map((e) => e.dirName));
+  const officialPacks = s.packs.filter((p) => p.isOfficial && !officialDirSet.has(p.id));
+
+  const nonOfficialPacks = s.packs.filter((p) => !p.isOfficial && !officialDirSet.has(p.id));
+  const nonOfficialPackIdSet = new Set(nonOfficialPacks.map((p) => p.id));
+  const nonOfficialExts = allExts.filter(
+    (e) => !e.isOfficial && !nonOfficialPackIdSet.has(e.dirName)
   );
+
+  return {
+    officialExts,
+    officialDirSet,
+    officialPacks,
+    nonOfficialPacks,
+    nonOfficialPackIdSet,
+    nonOfficialExts,
+    allVisiblePacks: [...officialPacks, ...nonOfficialPacks],
+  };
 }
 
-function getOfficialExtDirSet(): Set<string> {
-  return new Set(getOfficialMarketExts().map((e) => e.dirName));
+function filterExtensions(exts: ExtensionItem[]): ExtensionItem[] {
+  const q = searchQuery.trim().toLowerCase();
+  return exts.filter((ext) => {
+    if (filterMode === "enabled" && !ext.enabled) return false;
+    if (filterMode === "disabled" && ext.enabled) return false;
+    if (!q) return true;
+    return (
+      ext.title.toLowerCase().includes(q) ||
+      ext.name.toLowerCase().includes(q) ||
+      ext.dirName.toLowerCase().includes(q) ||
+      (ext.description || "").toLowerCase().includes(q) ||
+      (ext.githubUrl || "").toLowerCase().includes(q)
+    );
+  });
+}
+
+function renderCatalogList(
+  packs: PackItem[],
+  exts: ExtensionItem[],
+  scope: "workspace" | "global",
+  emptyText: string
+): string {
+  type Entry =
+    | { kind: "pack"; item: PackItem; activeRank: number; weight: number; title: string }
+    | { kind: "ext"; item: ExtensionItem; activeRank: number; weight: number; title: string };
+
+  const entries: Entry[] = [
+    ...packs.map((p) => {
+      const st = scope === "workspace" ? p.wsState : p.globalState;
+      const activeRank = st === "all" ? 2 : st === "partial" ? 1 : 0;
+      return {
+        kind: "pack" as const,
+        item: p,
+        activeRank,
+        weight: p.skillCount,
+        title: p.title,
+      };
+    }),
+    ...exts.map((e) => ({
+      kind: "ext" as const,
+      item: e,
+      activeRank: e.enabled ? 2 : 0,
+      weight: e.skillCount,
+      title: e.title,
+    })),
+  ];
+
+  if (entries.length === 0) {
+    return `<div class="empty-box">${escapeHtml(emptyText)}</div>`;
+  }
+
+  entries.sort((a, b) => {
+    if (a.activeRank !== b.activeRank) return b.activeRank - a.activeRank;
+    if (a.weight !== b.weight) return b.weight - a.weight;
+    return a.title.localeCompare(b.title, "zh-CN");
+  });
+
+  return `<div class="pack-list">${entries
+    .map((entry) =>
+      entry.kind === "pack"
+        ? renderPackCard(entry.item, scope)
+        : renderExtensionCard(entry.item)
+    )
+    .join("")}</div>`;
 }
 
 function renderGlobalTab(): string {
   if (!state) return "";
 
-  const allExts = (state.installedExtensions || []).filter((e) => e.dirName !== "skill-vault");
-  // 官方市场插件：仅包含从 Antigravity 官方插件市场安装的插件
-  const marketExts = getOfficialMarketExts();
-  const officialDirSet = getOfficialExtDirSet();
-  const enabledMarketCount = marketExts.filter((e) => e.enabled).length;
+  const {
+    officialExts,
+    officialPacks,
+    nonOfficialPacks,
+    nonOfficialExts,
+    allVisiblePacks,
+  } = partitionCatalog(state);
 
-  // 扩展与主题：非官方的纯工具/界面/主题/监测面板类扩展（skillCount === 0），不与官方市场插件及下方 Skill 套装重复
-  const systemExts = allExts.filter(
-    (e) => !e.isOfficial && (e.skillCount === 0 || e.dirName.includes("theme") || e.hasSidecars)
+  const officialTotal = officialExts.length + officialPacks.length;
+  const officialEnabledCount =
+    officialExts.filter((e) => e.enabled).length +
+    officialPacks.filter((p) => p.globalState !== "none").length;
+
+  const skillSuiteTotal = nonOfficialPacks.length + nonOfficialExts.length;
+  const officialListHtml = renderCatalogList(
+    officialPacks,
+    officialExts,
+    "global",
+    "未检测到官方插件或官方套装"
   );
-  const enabledSysCount = systemExts.filter((e) => e.enabled).length;
-
-  // 全局常驻 Skill 套装：自动剔除已在上方「官方市场插件」中展示的官方插件，避免重复
-  const nonOfficialGlobalPacks = state.packs.filter((p) => !officialDirSet.has(p.id));
+  const skillSuiteListHtml = renderCatalogList(
+    nonOfficialPacks,
+    nonOfficialExts,
+    "global",
+    "暂无非官方 Skill 套装或扩展"
+  );
 
   return `
     <div class="page-head">
       <h2>全局常驻</h2>
-      <p class="page-sub">集中管理 Antigravity 官方市场插件、主题/工具扩展，以及所有工作区启动时自动开启的全局 Skill 套装。</p>
+      <p class="page-sub">统一归类为「官方」与「Skill 套装」两大分组，已开启项自动置顶；开启全局常驻后，所有新打开的工作区都会自动加载。</p>
     </div>
+
+    ${renderUpstreamBar(allVisiblePacks, nonOfficialExts)}
 
     <section class="card-block">
       <button class="fold-section-head" data-action="toggle-fold-market-exts">
         <div class="fold-head-left">
           <span class="fold-caret">${foldMarketExts ? "▸" : "▾"}</span>
-          <h3>官方市场插件</h3>
-          <span class="badge ${enabledMarketCount > 0 ? "ok" : ""}">已开 ${enabledMarketCount} / ${marketExts.length}</span>
+          <h3>官方</h3>
+          <span class="badge ${officialEnabledCount > 0 ? "ok" : ""}">已开 ${officialEnabledCount} / ${officialTotal}</span>
         </div>
         <span class="fold-toggle-txt">${foldMarketExts ? "展开" : "收起"}</span>
       </button>
       ${
         foldMarketExts
           ? ""
-          : `<p class="muted desc-p">自动同步展示从 Antigravity 官方插件市场安装的插件；支持一键启停与卸载，不与下方 Skill 套装重复。</p>
-             <div class="ext-list">
-               ${marketExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到官方市场插件</div>`}
-             </div>`
-      }
-    </section>
-
-    <section class="card-block">
-      <button class="fold-section-head" data-action="toggle-fold-sys-exts">
-        <div class="fold-head-left">
-          <span class="fold-caret">${foldSystemExts ? "▸" : "▾"}</span>
-          <h3>扩展与主题</h3>
-          <span class="badge ${enabledSysCount > 0 ? "ok" : ""}">已开 ${enabledSysCount} / ${systemExts.length}</span>
-        </div>
-        <span class="fold-toggle-txt">${foldSystemExts ? "展开" : "收起"}</span>
-      </button>
-      ${
-        foldSystemExts
-          ? ""
-          : `<p class="muted desc-p">自动识别本机安装的主题皮肤、Token 监测面板、工具加速等系统扩展；支持一键开关与卸载。</p>
-             <div class="ext-list">
-               ${systemExts.map(renderExtensionCard).join("") || `<div class="empty-box">未检测到主题或工具类扩展插件</div>`}
-             </div>`
+          : `<p class="muted desc-p">所有官方插件与官方 GitHub 技能套装集中在此管理，不与下方 Skill 套装重复。</p>
+             ${officialListHtml}`
       }
     </section>
 
@@ -1106,8 +1300,9 @@ function renderGlobalTab(): string {
         <button class="fold-section-head" style="flex:1;" data-action="toggle-fold-global-packs">
           <div class="fold-head-left">
             <span class="fold-caret">${foldGlobalPacks ? "▸" : "▾"}</span>
-            <h3>全局常驻 Skill 套装（所有工作区自动带上）</h3>
-            <span class="badge ${state.globalSkills.length > 0 ? "ok" : ""}">已设 ${state.globalSkills.length} 项</span>
+            <h3>Skill 套装</h3>
+            <span class="badge">共 ${skillSuiteTotal} 项</span>
+            <span class="badge ${state.globalSkills.length > 0 ? "ok" : ""}">全局常驻 ${state.globalSkills.length} 项</span>
           </div>
           <span class="fold-toggle-txt">${foldGlobalPacks ? "展开" : "收起"}</span>
         </button>
@@ -1116,11 +1311,10 @@ function renderGlobalTab(): string {
         foldGlobalPacks
           ? ""
           : `<div class="section-head">
-               <p class="muted desc-p">开启后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>，无论打开哪个新工作区都会自动加载。</p>
+               <p class="muted desc-p">所有非官方 Skill 套装与扩展集中在此管理；开启全局常驻后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>。</p>
                <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
              </div>
-             ${renderUpstreamBar(nonOfficialGlobalPacks)}
-             ${renderGroupedPacks(nonOfficialGlobalPacks, "global")}`
+             ${skillSuiteListHtml}`
       }
     </section>
   `;
@@ -1129,24 +1323,28 @@ function renderGlobalTab(): string {
 function renderWorkspaceTab(): string {
   if (!state) return "";
   const wsSet = new Set(state.enabledSkills);
-  const officialExts = getOfficialMarketExts();
-  const officialDirSet = getOfficialExtDirSet();
-  const nonOfficialPacks = state.packs.filter((p) => !officialDirSet.has(p.id));
-  const filteredPacks = filterPacks(nonOfficialPacks, "workspace");
+  const {
+    officialExts,
+    officialDirSet,
+    officialPacks,
+    nonOfficialPacks,
+    nonOfficialExts,
+    allVisiblePacks,
+  } = partitionCatalog(state);
 
+  const filteredOfficialExts = filterExtensions(officialExts);
+  const filteredOfficialPacks = filterPacks(officialPacks, "workspace");
+  const filteredNonOfficialPacks = filterPacks(nonOfficialPacks, "workspace");
+  const filteredNonOfficialExts = filterExtensions(nonOfficialExts);
+
+  const officialTotal = officialExts.length + officialPacks.length;
+  const enabledOfficialCount =
+    officialExts.filter((e) => e.enabled).length +
+    officialPacks.filter((p) => p.wsState !== "none").length;
+
+  const skillSuiteTotal = nonOfficialPacks.length + nonOfficialExts.length;
+  const allCatalogCount = officialTotal + skillSuiteTotal;
   const q = searchQuery.trim().toLowerCase();
-  const filteredOfficialExts = officialExts.filter((ext) => {
-    if (filterMode === "enabled" && !ext.enabled) return false;
-    if (filterMode === "disabled" && ext.enabled) return false;
-    if (!q) return true;
-    return (
-      ext.title.toLowerCase().includes(q) ||
-      ext.name.toLowerCase().includes(q) ||
-      ext.dirName.toLowerCase().includes(q) ||
-      (ext.description || "").toLowerCase().includes(q)
-    );
-  });
-  const enabledOfficialCount = officialExts.filter((e) => e.enabled).length;
 
   const presetChips = state.presets
     .map(
@@ -1160,22 +1358,37 @@ function renderWorkspaceTab(): string {
     )
     .join("");
 
-  const listHtml =
+  const officialListHtml = renderCatalogList(
+    filteredOfficialPacks,
+    filteredOfficialExts,
+    "workspace",
+    "没有匹配的官方插件或套装"
+  );
+
+  const skillSuiteListHtml =
     viewMode === "packs"
-      ? renderGroupedPacks(filteredPacks, "workspace")
+      ? renderCatalogList(
+          filteredNonOfficialPacks,
+          filteredNonOfficialExts,
+          "workspace",
+          "没有匹配的 Skill 套装或扩展"
+        )
       : (() => {
-          const flat = state!.skills.filter((s) => {
-            if (officialDirSet.has(s.source)) return false;
-            const on = wsSet.has(s.dirName);
-            if (filterMode === "enabled" && !on) return false;
-            if (filterMode === "disabled" && on) return false;
-            if (!q) return true;
-            return (
-              s.dirName.toLowerCase().includes(q) ||
-              s.description.toLowerCase().includes(q) ||
-              s.source.toLowerCase().includes(q)
-            );
-          });
+          const officialPackIdSet = new Set(officialPacks.map((p) => p.id));
+          const flat = state!.skills
+            .filter((s) => {
+              if (officialDirSet.has(s.source) || officialPackIdSet.has(s.source)) return false;
+              const on = wsSet.has(s.dirName);
+              if (filterMode === "enabled" && !on) return false;
+              if (filterMode === "disabled" && on) return false;
+              if (!q) return true;
+              return (
+                s.dirName.toLowerCase().includes(q) ||
+                s.description.toLowerCase().includes(q) ||
+                s.source.toLowerCase().includes(q)
+              );
+            })
+            .sort((a, b) => Number(wsSet.has(b.dirName)) - Number(wsSet.has(a.dirName)) || a.dirName.localeCompare(b.dirName));
           if (flat.length === 0) return `<div class="empty-box">没有匹配的技能</div>`;
           return `<div class="flat-box">${flat
             .map((s) => {
@@ -1189,6 +1402,7 @@ function renderWorkspaceTab(): string {
                 <div class="sub-info">
                   <div class="sub-head">
                     <span class="sub-name">${escapeHtml(s.dirName)}</span>
+                    ${s.version ? renderVersionBadge(s.version, s.commit?.slice(0, 7)) : ""}
                     <span class="badge">${escapeHtml(s.source)}</span>
                   </div>
                   <div class="sub-desc">${escapeHtml(s.description || "（无简介）")}</div>
@@ -1280,7 +1494,7 @@ function renderWorkspaceTab(): string {
       </div>
       <div class="filter-row">
         <div class="seg-group">
-          <button class="seg ${filterMode === "all" ? "active" : ""}" data-action="set-filter" data-val="all">全部 (${nonOfficialPacks.length + officialExts.length})</button>
+          <button class="seg ${filterMode === "all" ? "active" : ""}" data-action="set-filter" data-val="all">全部 (${allCatalogCount})</button>
           <button class="seg ${filterMode === "enabled" ? "active" : ""}" data-action="set-filter" data-val="enabled">已开启</button>
           <button class="seg ${filterMode === "disabled" ? "active" : ""}" data-action="set-filter" data-val="disabled">未开启</button>
         </div>
@@ -1291,32 +1505,39 @@ function renderWorkspaceTab(): string {
       </div>
     </section>
 
+    ${renderUpstreamBar(allVisiblePacks, nonOfficialExts)}
+
     ${
-      officialExts.length > 0
-        ? `<section class="card-block" style="margin-bottom:14px;">
+      officialTotal > 0
+        ? `<section class="card-block" style="margin-bottom:16px;">
             <button class="fold-section-head" data-action="toggle-fold-ws-market-exts">
               <div class="fold-head-left">
                 <span class="fold-caret">${foldWsMarketExts ? "▸" : "▾"}</span>
-                <h3>官方市场插件</h3>
-                <span class="badge ${enabledOfficialCount > 0 ? "ok" : ""}">已开 ${enabledOfficialCount} / ${officialExts.length}</span>
+                <h3>官方</h3>
+                <span class="badge ${enabledOfficialCount > 0 ? "ok" : ""}">已开 ${enabledOfficialCount} / ${officialTotal}</span>
               </div>
               <span class="fold-toggle-txt">${foldWsMarketExts ? "展开" : "收起"}</span>
             </button>
             ${
               foldWsMarketExts
                 ? ""
-                : `<p class="muted desc-p">需要时随时一键打开或关闭官方市场插件（含内置 Skill 与 MCP 服务，与全局插件状态实时同步）。</p>
-                   <div class="ext-list">
-                     ${filteredOfficialExts.map(renderExtensionCard).join("") || `<div class="empty-box">没有匹配的官方市场插件</div>`}
-                   </div>`
+                : `<p class="muted desc-p">所有官方插件与官方 GitHub 套装；官方插件开关与全局状态实时同步，官方套装按工作区独立勾选。</p>
+                   ${officialListHtml}`
             }
           </section>`
         : ""
     }
 
-    <section class="packs-stage">
-      ${renderUpstreamBar(nonOfficialPacks)}
-      ${listHtml}
+    <section class="card-block">
+      <button class="fold-section-head" data-action="toggle-fold-ws-skill-packs">
+        <div class="fold-head-left">
+          <span class="fold-caret">${foldWsSkillPacks ? "▸" : "▾"}</span>
+          <h3>Skill 套装</h3>
+          <span class="badge">共 ${skillSuiteTotal} 项</span>
+        </div>
+        <span class="fold-toggle-txt">${foldWsSkillPacks ? "展开" : "收起"}</span>
+      </button>
+      ${foldWsSkillPacks ? "" : skillSuiteListHtml}
     </section>
   `;
 }
@@ -1820,8 +2041,8 @@ function render() {
                     <span class="update-dot"></span>
                     <span>发现新版本 · 一键更新</span>
                   </button>`
-                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.12.0")}）">
-                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.12.0")}</span>
+                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.1")}）">
+                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.1")}</span>
                     <span class="update-sep">·</span>
                     <span>${checkingSelfUpdate ? "检测中..." : "检查更新"}</span>
                   </button>`
@@ -2117,6 +2338,81 @@ function bindEvents() {
               ok: false,
               title: "检查 GitHub 上游更新失败",
               detail: formatMcpErrorHint(res.error || "请检查网络连接或 Git 配置"),
+            };
+            render();
+          }
+          break;
+        }
+        case "check-ext-upstream": {
+          const extDirName = el.dataset.extDir || "";
+          if (!extDirName || checkingUpstream) return;
+          checkingUpstream = true;
+          render();
+          const res = await callServerResult<UpstreamCheckResult>("app_check_upstream_updates", {
+            extDirName,
+            force: true,
+          });
+          checkingUpstream = false;
+          if (res.data) {
+            if (!upstreamCheck) {
+              upstreamCheck = res.data;
+            } else {
+              upstreamCheck = {
+                ...upstreamCheck,
+                checkedAt: res.data.checkedAt,
+                extensions: { ...(upstreamCheck.extensions || {}), ...(res.data.extensions || {}) },
+              };
+            }
+            const eSt = res.data.extensions?.[extDirName];
+            render();
+            if (eSt?.hasUpdate) showToast(`「${eSt.title}」发现原 GitHub 作者仓库新提交，可点击拉取更新`, "info");
+            else if (eSt?.hasUntracked) showToast(`「${eSt.title}」尚未记录本地版本，点击「拉取更新」即可同步最新并建立基线`, "info");
+            else if (eSt?.hasError) showToast(`「${eSt.title}」上游检测失败，请展开查看详情`, "err");
+            else showToast(`「${eSt?.title || extDirName}」已是最新版本`, "ok");
+          } else {
+            render();
+          }
+          break;
+        }
+        case "update-ext-upstream": {
+          const extDirName = el.dataset.extDir || "";
+          if (!extDirName || updatingExtIds.has(extDirName)) return;
+          const ext = (state!.installedExtensions || []).find((e) => e.dirName === extDirName);
+          updatingExtIds.add(extDirName);
+          setBusy(`正在从原 GitHub 作者仓库更新「${ext?.title || extDirName}」...`);
+          render();
+          const res = await callServerResult<VaultState>("app_update_extension_upstream", {
+            extDirName,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          updatingExtIds.delete(extDirName);
+          setBusy("");
+          if (res.data) {
+            const rep = res.data.extensionUpdateReport;
+            if (rep?.upstreamCheck) upstreamCheck = rep.upstreamCheck;
+            const detailParts = [
+              rep?.unchanged
+                ? `文件内容无变化，已同步最新 commit 版本基线（${rep.newCommit || ""}）`
+                : `已从 ${rep?.repoSlug || "GitHub"} 更新 ${rep?.updatedFilesCount || 0} 个文件（${rep?.previousCommit ? `${rep.previousCommit} → ` : ""}${rep?.newCommit || ""}）`,
+              rep?.note || "",
+            ].filter(Boolean);
+            lastUpstreamNotice = {
+              ok: true,
+              title: `「${rep?.title || ext?.title || extDirName}」上游更新完成`,
+              detail: detailParts.join("\n"),
+            };
+            applyState(res.data);
+            showToast(
+              rep?.unchanged
+                ? `「${rep?.title || extDirName}」已是最新，已同步版本基线`
+                : `「${rep?.title || extDirName}」已更新至最新！`,
+              "ok"
+            );
+          } else {
+            lastUpstreamNotice = {
+              ok: false,
+              title: `「${ext?.title || extDirName}」上游更新失败（本地扩展未改动）`,
+              detail: formatMcpErrorHint(res.error || "拉取失败"),
             };
             render();
           }
@@ -2569,8 +2865,8 @@ function bindEvents() {
           foldWsMarketExts = !foldWsMarketExts;
           render();
           break;
-        case "toggle-fold-sys-exts":
-          foldSystemExts = !foldSystemExts;
+        case "toggle-fold-ws-skill-packs":
+          foldWsSkillPacks = !foldWsSkillPacks;
           render();
           break;
         case "toggle-fold-global-packs":

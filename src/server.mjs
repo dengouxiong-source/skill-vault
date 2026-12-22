@@ -287,20 +287,29 @@ regAppOnly(
 );
 regAppOnly(
   "app_check_upstream_updates",
-  "检测统一仓库中来自 GitHub 的 Skill 套装是否有上游新提交",
+  "检测统一仓库中来自原 GitHub 作者仓库的 Skill 套装与非官方扩展是否有上游新提交",
   z.object({
     packId: z.string().optional(),
+    extDirName: z.string().optional(),
     force: z.boolean().optional(),
     includeOfficial: z.boolean().optional(),
   })
 );
 regAppOnly(
   "app_update_pack_upstream",
-  "从 GitHub 上游安全原子更新指定 Skill 套装",
+  "从原 GitHub 作者仓库安全原子更新指定 Skill 套装",
   z.object({
     packId: z.string(),
     sourceKey: z.string().optional(),
     includeNewSkills: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_update_extension_upstream",
+  "从原 GitHub 作者仓库安全更新指定非官方扩展（自动保留本地配置与运行数据）",
+  z.object({
+    extDirName: z.string(),
     workspacePath: z.string().optional(),
   })
 );
