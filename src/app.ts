@@ -183,12 +183,6 @@ interface WorkspaceEntry {
   lastOpenedAt: string;
 }
 
-interface PresetItem {
-  id: string;
-  name: string;
-  skills: string[];
-}
-
 interface ImportableItem {
   dirName: string;
   source: string;
@@ -264,7 +258,6 @@ interface VaultState {
   workspaceConfigPath: string;
   globalConfigPath: string;
   otherEntriesCount: number;
-  presets: PresetItem[];
   importables: ImportableItem[];
   installedExtensions: ExtensionItem[];
   syncInfo?: SyncInfo;
@@ -325,19 +318,21 @@ type ViewMode = "packs" | "flat";
 type ExportPlatform = "deepseek" | "claude" | "chatgpt" | "other";
 
 const ICONS = {
-  global: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>`,
-  workspace: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M9 13l2 2 4-4"/></svg>`,
-  export: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`,
-  install: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`,
-  sync: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="M8 16l4-4 4 4"/><path d="M12 12v9"/></svg>`,
-  refresh: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
-  folder: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>`,
-  shieldWarn: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8.3-8 9-4.6-.7-8-4.2-8-9V6l8-3z"/><path d="M12 8v4"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>`,
-  lock: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
-  search: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
-  trash: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`,
-  zip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l7 5z"/><path d="M14 3v5h7"/><path d="M10 12h4M10 16h4"/></svg>`,
-  brand: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L4 7.5 12 12l8-4.5L12 3z"/><path d="M4 12.5L12 17l8-4.5"/><path d="M4 17.5L12 22l8-4.5"/></svg>`,
+  // 左侧导航与操作双色矢量图标（保留左侧导航图标，移除无意义的列表项图标）
+  global: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.20" stroke="currentColor" stroke-width="1.85"/><path d="M3.6 9.5h16.8M3.6 14.5h16.8M12 3a13.5 13.5 0 0 0 0 18M12 3a13.5 13.5 0 0 1 0 18" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>`,
+  workspace: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><rect x="3" y="4" width="8" height="7" rx="2.2" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.85"/><rect x="13" y="4" width="8" height="10" rx="2.2" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.85"/><rect x="3" y="13" width="8" height="7" rx="2.2" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.85"/><rect x="13" y="16" width="8" height="4" rx="1.8" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.85"/></svg>`,
+  export: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M4 14.5v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  install: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2L12 3z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/><path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="1.95" stroke-linecap="round"/></svg>`,
+  sync: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M19.5 16.5A4.5 4.5 0 0 0 18 7.7h-1.2A7 7 0 1 0 4.5 14.8" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 15l3-3 3 3M12 12v8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  refresh: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
+  folder: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none"><path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/></svg>`,
+  lock: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none"><rect x="4" y="11" width="16" height="10" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`,
+  zip: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M20 8.5V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8.5L20 8.5z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5.5h6M10 12h4M10 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  chevron: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  brand: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 2.8L3.8 7.4 12 12l8.2-4.6L12 2.8z" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M3.8 12.2L12 16.8l8.2-4.6" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.8 16.8L12 21.4l8.2-4.6" stroke="currentColor" stroke-width="1.85" stroke-opacity="0.72" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 
 const isStandaloneWeb =
@@ -359,8 +354,8 @@ let editingPackId = "";
 let editPackTitle = "";
 let editPackDesc = "";
 let showAddWorkspace = false;
+let showWsDropdown = false;
 let showEditVaultDir = false;
-let showSavePreset = false;
 let foldMarketExts = false;
 let foldWsMarketExts = false;
 let foldWsSkillPacks = false;
@@ -377,7 +372,6 @@ let deleteTimer: number | null = null;
 // 表单状态
 let newWsPath = "";
 let editVaultInput = "";
-let newPresetName = "";
 let ghInput = "";
 let ghPackName = "";
 let ghFilter = "";
@@ -782,20 +776,22 @@ function renderUpstreamBar(visiblePacks: PackItem[], visibleExts: ExtensionItem[
 
   const checked = Boolean(upstreamCheck);
   const anyUpdating = updatingPackIds.size > 0 || updatingExtIds.size > 0;
-  const statusBadges = !checked
-    ? `<span class="badge">已关联 ${totalSources} 个原 GitHub 作者源</span>`
-    : [
-        updateItems > 0 ? `<span class="badge official">${updateItems} 项有新提交</span>` : "",
-        untrackedItems > 0 ? `<span class="badge info">${untrackedItems} 项待记录版本</span>` : "",
-        updateItems === 0 && untrackedItems === 0 && errorSources === 0
-          ? `<span class="badge ok">全部 ${totalSources} 个作者源已是最新</span>`
-          : upToDateSources > 0
-          ? `<span class="badge ok">${upToDateSources} 个已是最新</span>`
-          : "",
-        errorSources > 0 ? `<span class="badge err">${errorSources} 个检测失败</span>` : "",
-      ]
-        .filter(Boolean)
-        .join("");
+  let statusText = `已关联 ${totalSources} 个 GitHub 作者源`;
+  let statusClass = "";
+  if (checked) {
+    const parts: string[] = [];
+    if (updateItems > 0) parts.push(`${updateItems} 项有新提交`);
+    if (untrackedItems > 0) parts.push(`${untrackedItems} 项待记录基线`);
+    if (errorSources > 0) parts.push(`${errorSources} 个检测失败`);
+    if (parts.length === 0) {
+      statusText = `全部 ${totalSources} 个作者源已是最新`;
+      statusClass = "ok";
+    } else {
+      if (upToDateSources > 0) parts.push(`${upToDateSources} 个最新`);
+      statusText = parts.join(" · ");
+      statusClass = updateItems > 0 ? "warn" : errorSources > 0 ? "err" : "";
+    }
+  }
 
   const noticeHtml = lastUpstreamNotice
     ? `<div class="upstream-notice-box ${lastUpstreamNotice.ok ? "" : "err"}">
@@ -808,30 +804,29 @@ function renderUpstreamBar(visiblePacks: PackItem[], visibleExts: ExtensionItem[
     : "";
 
   return `
-    <div class="upstream-bar top-level ${updateItems > 0 ? "has-update" : ""}">
-      <div class="upstream-bar-head">
-        <div class="upstream-bar-left">
-          <span class="strong-label">GitHub 上游同步</span>
-          ${statusBadges}
-        </div>
-        <div class="upstream-bar-right">
-          <button class="btn btn-sm" data-action="check-upstream-updates" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
-            ${checkingUpstream ? "检测中..." : "检查 GitHub 更新"}
-          </button>
-          ${
-            updateItems > 0
-              ? `<button class="btn btn-update btn-sm" data-action="update-all-upstream" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
-                  一键更新全部 (${updateItems})
-                </button>`
-              : untrackedItems > 0
-              ? `<button class="btn btn-sm" data-action="update-all-upstream-untracked" ${checkingUpstream || anyUpdating ? "disabled" : ""} title="首次从原 GitHub 作者仓库拉取最新文件并建立 commit 版本基线，后续即可精准提醒更新">
-                  拉取并同步版本 (${untrackedItems})
-                </button>`
-              : ""
-          }
-        </div>
+    <div class="upstream-bar ${updateItems > 0 ? "has-update" : ""}">
+      <div class="upstream-bar-left">
+        <span class="upstream-dot ${statusClass}"></span>
+        <span class="strong-label">GitHub 上游</span>
+        <span class="meta-dot">·</span>
+        <span class="upstream-status-text ${statusClass}">${escapeHtml(statusText)}</span>
       </div>
-      <div class="upstream-bar-sub">统一按原 GitHub 作者仓库检测与拉取更新（自动跳过个人 Skill 备份库）</div>
+      <div class="upstream-bar-right">
+        <button class="btn btn-tonal btn-sm" data-action="check-upstream-updates" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
+          ${checkingUpstream ? "检测中..." : "检查更新"}
+        </button>
+        ${
+          updateItems > 0
+            ? `<button class="btn btn-update btn-sm" data-action="update-all-upstream" ${checkingUpstream || anyUpdating ? "disabled" : ""}>
+                一键更新全部 (${updateItems})
+              </button>`
+            : untrackedItems > 0
+            ? `<button class="btn btn-sm" data-action="update-all-upstream-untracked" ${checkingUpstream || anyUpdating ? "disabled" : ""} title="首次从原 GitHub 作者仓库拉取最新文件并建立 commit 版本基线，后续即可精准提醒更新">
+                同步基线 (${untrackedItems})
+              </button>`
+            : ""
+        }
+      </div>
     </div>
     ${noticeHtml}
   `;
@@ -855,7 +850,7 @@ function formatVersionLabel(rawVersion?: string, shortCommit?: string): { text: 
 
 function renderVersionBadge(rawVersion?: string, shortCommit?: string): string {
   const { text, title } = formatVersionLabel(rawVersion, shortCommit);
-  return `<span class="badge ver" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
+  return `<span class="meta-ver" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
 }
 
 function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
@@ -872,13 +867,6 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
   const packUp = upstreamCheck?.packs?.[pack.id] || null;
   const isUpdatingPack = updatingPackIds.has(pack.id);
   const upstreamSources = pack.upstreamSources || [];
-
-  const stateBadge =
-    packState === "all"
-      ? `<span class="status-dot ok"><i class="dot"></i>${pack.isBundle ? "整包已开" : "已开启"}</span>`
-      : packState === "partial"
-      ? `<span class="status-dot warn"><i class="dot"></i>已开 ${enabledCount}/${pack.skillCount}</span>`
-      : "";
 
   const upstreamDetailsHtml =
     upstreamSources.length > 0
@@ -928,8 +916,8 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
       ? `<div class="origin-row">
           <span class="origin-label">GitHub 地址：</span>
           <code class="origin-url">${escapeHtml(pack.githubUrl)}</code>
-          <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="open-external-url" data-url="${escapeHtml(pack.githubUrl)}">打开</button>
-          <button class="btn btn-sm" style="padding:2px 9px;font-size:12.5px;" data-action="copy-url" data-url="${escapeHtml(pack.githubUrl)}">复制</button>
+          <button class="btn btn-tonal btn-xs" data-action="open-external-url" data-url="${escapeHtml(pack.githubUrl)}">打开</button>
+          <button class="btn btn-tonal btn-xs" data-action="copy-url" data-url="${escapeHtml(pack.githubUrl)}">复制</button>
         </div>`
       : "";
 
@@ -983,14 +971,15 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
     : "";
 
   const packMetaParts = [
-    stateBadge,
-    pack.isBundle ? `<span class="meta-sep">${pack.skillCount} 技能</span>` : "",
+    renderVersionBadge(pack.version, pack.versionCommit || pack.upstreamSources?.[0]?.localCommitShort),
+    pack.isOfficial ? `<span class="meta-official">官方</span>` : "",
+    pack.isBundle ? `<span>${pack.skillCount} 技能</span>` : "",
+    packState === "partial" ? `<span class="meta-warn">已开 ${enabledCount}/${pack.skillCount}</span>` : "",
+    packUp?.hasUpdate ? `<span class="meta-warn">有更新</span>` : "",
+    pack.isMixedGithubPack ? `<span class="meta-warn" title="包含多个不同 GitHub 仓库，展开后可一键安全拆分">多仓混包</span>` : "",
     !pack.exportable ? `<span class="meta-warn" title="${escapeHtml(pack.exportBlockReason)}">仅 Antigravity</span>` : "",
   ].filter(Boolean);
-  const packMetaHtml =
-    packMetaParts.length > 0
-      ? `<span class="head-meta">${packMetaParts.join(`<span class="meta-dot">·</span>`)}</span>`
-      : "";
+  const packMetaHtml = `<span class="row-meta">${packMetaParts.join(`<span class="meta-dot">·</span>`)}</span>`;
 
   return `
     <div class="pack-card state-${packState}">
@@ -1007,11 +996,6 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
         <div class="pack-main" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
           <div class="pack-head">
             <span class="pack-title" title="${escapeHtml(pack.title)}">${escapeHtml(pack.title)}</span>
-            <span class="head-badges">
-              ${renderVersionBadge(pack.version, pack.versionCommit || pack.upstreamSources?.[0]?.localCommitShort)}
-              ${pack.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
-              ${packUp?.hasUpdate ? `<span class="badge official">有更新</span>` : pack.isMixedGithubPack ? `<span class="badge warn" title="包含多个不同 GitHub 仓库，展开后可一键安全拆分">多仓混包</span>` : ""}
-            </span>
             ${packMetaHtml}
           </div>
           <div class="pack-desc" title="${escapeHtml(pack.description)}">${escapeHtml(pack.description)}</div>
@@ -1023,12 +1007,12 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
               ? `<button class="btn btn-update btn-sm" data-action="update-pack-upstream" data-pack="${escapeHtml(pack.id)}" ${isUpdatingPack ? "disabled" : ""} title="从 GitHub 上游拉取最新技能文件">${isUpdatingPack ? "更新中..." : "更新"}</button>`
               : ""
           }
-          <button class="btn btn-ghost btn-sm" data-action="start-rename-pack" data-pack="${escapeHtml(pack.id)}" title="自定义中文名称与备注">改名</button>
-          <button class="btn btn-ghost btn-sm" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
-            ${isExpanded ? "收起 ▴" : `展开 (${pack.skillCount}) ▾`}
+          <button class="btn btn-tonal btn-sm" data-action="start-rename-pack" data-pack="${escapeHtml(pack.id)}" title="自定义中文名称与备注">改名</button>
+          <button class="btn btn-tonal btn-sm btn-icon-text" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
+            <span>${isExpanded ? "收起" : "展开"}</span><span class="btn-chevron ${isExpanded ? "up" : ""}">${ICONS.chevron}</span>
           </button>
           <button class="btn btn-ghost-danger btn-sm btn-icon-text" data-action="ask-delete-pack" data-pack="${escapeHtml(pack.id)}" title="整包删除该套装（含 3 秒确认）">
-            ${ICONS.trash}<span>删除</span>
+            ${ICONS.trash}<span class="btn-label-hide">删除</span>
           </button>
         </div>
       </div>
@@ -1097,37 +1081,41 @@ function renderExtensionCard(ext: ExtensionItem): string {
   const fullExtVer = ext.version ? (/^[a-z]/i.test(ext.version) ? ext.version : `v${ext.version}`) : "";
   const detailsHtml = isExpanded
     ? `<div class="ext-details">
-        <div class="ext-details-desc">${escapeHtml(descText)}</div>
-        ${
-          fullExtVer.length > 12
-            ? `<div class="ext-gh-row"><span class="muted">完整版本：</span><code>${escapeHtml(fullExtVer)}</code></div>`
-            : ""
-        }
-        ${
-          ext.skillNames && ext.skillNames.length > 0
-            ? `<div class="ext-skill-chips">
-                <span class="muted" style="font-size:var(--text-sm);">内置技能 (${ext.skillNames.length})：</span>
-                ${ext.skillNames.map((s) => `<span class="ext-skill-chip">${escapeHtml(s)}</span>`).join("")}
-              </div>`
-            : ""
-        }
-        ${extUpstreamHtml}
-        ${
-          canSync
-            ? `<div class="ext-gh-row">
-                <button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}" title="重新同步整包进仓库（${ext.skillCount} 技能）">同步进仓库 (${ext.skillCount})</button>
-              </div>`
-            : ""
-        }
+        <div class="ext-details-inner">
+          <div class="ext-details-desc">${escapeHtml(descText)}</div>
+          ${
+            fullExtVer.length > 12
+              ? `<div class="ext-gh-row"><span class="muted">完整版本：</span><code>${escapeHtml(fullExtVer)}</code></div>`
+              : ""
+          }
+          ${
+            ext.skillNames && ext.skillNames.length > 0
+              ? `<div class="ext-skill-chips">
+                  <span class="muted">内置技能 (${ext.skillNames.length})：</span>
+                  ${ext.skillNames.map((s) => `<span class="ext-skill-chip">${escapeHtml(s)}</span>`).join("")}
+                </div>`
+              : ""
+          }
+          ${extUpstreamHtml}
+          ${
+            canSync
+              ? `<div class="ext-gh-row">
+                  <button class="btn btn-xs" data-action="sync-ext-pack" data-dir="${escapeHtml(ext.dirName)}" title="重新同步整包进仓库（${ext.skillCount} 技能）">同步进仓库 (${ext.skillCount})</button>
+                </div>`
+              : ""
+          }
+        </div>
       </div>`
     : "";
 
   const extMetaParts = [
-    ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`,
-    ext.hasMcp ? `<span class="meta-sep">含 MCP</span>` : "",
-    ext.skillCount > 0 ? `<span class="meta-sep">${ext.skillCount} 技能</span>` : "",
+    renderVersionBadge(ext.version, ext.upstreamSource?.localCommitShort),
+    ext.isOfficial ? `<span class="meta-official">官方</span>` : `<span>${escapeHtml(ext.kind)}</span>`,
+    ext.hasMcp ? `<span>含 MCP</span>` : "",
+    ext.skillCount > 0 ? `<span>${ext.skillCount} 技能</span>` : "",
+    live?.hasUpdate ? `<span class="meta-warn">有更新</span>` : "",
   ].filter(Boolean);
-  const extMetaHtml = `<span class="head-meta">${extMetaParts.join(`<span class="meta-dot">·</span>`)}</span>`;
+  const extMetaHtml = `<span class="row-meta">${extMetaParts.join(`<span class="meta-dot">·</span>`)}</span>`;
 
   return `
     <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
@@ -1150,11 +1138,6 @@ function renderExtensionCard(ext: ExtensionItem): string {
         <div class="ext-main" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
           <div class="ext-head">
             <span class="ext-title" title="${escapeHtml(ext.title)}">${escapeHtml(ext.title)}</span>
-            <span class="head-badges">
-              ${renderVersionBadge(ext.version, ext.upstreamSource?.localCommitShort)}
-              ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : `<span class="badge">${escapeHtml(ext.kind)}</span>`}
-              ${live?.hasUpdate ? `<span class="badge official">有更新</span>` : ""}
-            </span>
             ${extMetaHtml}
           </div>
           <div class="ext-desc" title="${escapeHtml(descText)}">${escapeHtml(descText)}</div>
@@ -1165,13 +1148,13 @@ function renderExtensionCard(ext: ExtensionItem): string {
               ? `<button class="btn btn-update btn-sm" data-action="update-ext-upstream" data-ext-dir="${escapeHtml(ext.dirName)}" ${isUpdatingExt ? "disabled" : ""} title="从原 GitHub 作者仓库拉取更新">${isUpdatingExt ? "更新中..." : "更新"}</button>`
               : ""
           }
-          <button class="btn btn-ghost btn-sm" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
-            ${isExpanded ? "收起 ▴" : "详情 ▾"}
+          <button class="btn btn-tonal btn-sm btn-icon-text" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
+            <span>${isExpanded ? "收起" : "详情"}</span><span class="btn-chevron ${isExpanded ? "up" : ""}">${ICONS.chevron}</span>
           </button>
           ${
             ext.dirName !== "skill-vault"
               ? `<button class="btn btn-ghost-danger btn-sm btn-icon-text" data-action="ask-delete-ext" data-ext="${escapeHtml(ext.cliName || ext.name)}" data-title="${escapeHtml(ext.title)}" data-skills="${ext.skillCount}" title="卸载整个插件">
-                  ${ICONS.trash}<span>卸载</span>
+                  ${ICONS.trash}<span class="btn-label-hide">卸载</span>
                 </button>`
               : ""
           }
@@ -1313,49 +1296,47 @@ function renderGlobalTab(): string {
   return `
     <div class="page-head">
       <h2>全局常驻</h2>
-      <p class="page-sub">统一归类为「官方」与「Skill 套装」两大分组，已开启项自动置顶；开启全局常驻后，所有新打开的工作区都会自动加载。</p>
+      <p class="page-sub">开启后所有工作区自动加载，已开启项置顶显示。</p>
     </div>
 
     ${renderUpstreamBar(allVisiblePacks, nonOfficialExts)}
 
-    <section class="card-block">
-      <button class="fold-section-head" data-action="toggle-fold-market-exts">
-        <div class="fold-head-left">
-          <span class="fold-caret">${foldMarketExts ? "▸" : "▾"}</span>
-          <h3>官方</h3>
-          <span class="badge ${officialEnabledCount > 0 ? "ok" : ""}">已开 ${officialEnabledCount} / ${officialTotal}</span>
-        </div>
-        <span class="fold-toggle-txt">${foldMarketExts ? "展开" : "收起"}</span>
-      </button>
-      ${
-        foldMarketExts
-          ? ""
-          : `<p class="muted desc-p">所有官方插件与官方 GitHub 技能套装集中在此管理，不与下方 Skill 套装重复。</p>
-             ${officialListHtml}`
-      }
-    </section>
-
-    <section class="card-block">
-      <div class="section-head">
-        <button class="fold-section-head" style="flex:1;" data-action="toggle-fold-global-packs">
+    <section class="catalog-section ${foldMarketExts ? "is-collapsed" : "is-open"}">
+      <div class="catalog-section-head">
+        <button class="fold-section-head" data-action="toggle-fold-market-exts">
           <div class="fold-head-left">
-            <span class="fold-caret">${foldGlobalPacks ? "▸" : "▾"}</span>
-            <h3>Skill 套装</h3>
-            <span class="badge">共 ${skillSuiteTotal} 项</span>
-            <span class="badge ${state.globalSkills.length > 0 ? "ok" : ""}">全局常驻 ${state.globalSkills.length} 项</span>
+            <span class="section-accent-bar"></span>
+            <h3>官方</h3>
+            <span class="fold-count-pill ${officialEnabledCount > 0 ? "active" : ""}">已开 ${officialEnabledCount} / ${officialTotal}</span>
           </div>
-          <span class="fold-toggle-txt">${foldGlobalPacks ? "展开" : "收起"}</span>
+          <span class="fold-pill"><span>${foldMarketExts ? "展开" : "收起"}</span><span class="btn-chevron ${foldMarketExts ? "" : "up"}">${ICONS.chevron}</span></span>
         </button>
       </div>
-      ${
-        foldGlobalPacks
-          ? ""
-          : `<div class="section-head">
-               <p class="muted desc-p">所有非官方 Skill 套装与扩展集中在此管理；开启全局常驻后自动写入 <code>${escapeHtml(state.globalConfigPath || "~/.gemini/config/skills.json")}</code>。</p>
-               <button class="btn btn-sm" data-action="clear-global-skills" ${state.globalSkills.length === 0 ? "disabled" : ""}>清空全局常驻</button>
-             </div>
-             ${skillSuiteListHtml}`
-      }
+      ${foldMarketExts ? "" : officialListHtml}
+    </section>
+
+    <section class="catalog-section ${foldGlobalPacks ? "is-collapsed" : "is-open"}">
+      <div class="catalog-section-head">
+        <button class="fold-section-head" data-action="toggle-fold-global-packs">
+          <div class="fold-head-left">
+            <span class="section-accent-bar"></span>
+            <h3>Skill 套装</h3>
+            <span class="fold-count-pill">共 ${skillSuiteTotal} 项</span>
+            ${state.globalSkills.length > 0 ? `<span class="fold-count-pill active">全局常驻 ${state.globalSkills.length} 项</span>` : ""}
+          </div>
+        </button>
+        <div class="section-head-actions">
+          ${
+            !foldGlobalPacks && state.globalSkills.length > 0
+              ? `<button class="btn btn-tonal btn-sm" data-action="clear-global-skills">清空常驻</button>`
+              : ""
+          }
+          <button class="fold-pill" data-action="toggle-fold-global-packs">
+            <span>${foldGlobalPacks ? "展开" : "收起"}</span><span class="btn-chevron ${foldGlobalPacks ? "" : "up"}">${ICONS.chevron}</span>
+          </button>
+        </div>
+      </div>
+      ${foldGlobalPacks ? "" : skillSuiteListHtml}
     </section>
   `;
 }
@@ -1385,18 +1366,6 @@ function renderWorkspaceTab(): string {
   const skillSuiteTotal = nonOfficialPacks.length + nonOfficialExts.length;
   const allCatalogCount = officialTotal + skillSuiteTotal;
   const q = searchQuery.trim().toLowerCase();
-
-  const presetChips = state.presets
-    .map(
-      (p) => `
-      <span class="preset-chip">
-        <button class="preset-apply" data-action="apply-preset" data-id="${escapeHtml(p.id)}" title="点击叠加启用 ${escapeHtml(p.skills.join(", "))}">
-          ${escapeHtml(p.name)} <span class="muted">(${p.skills.length})</span>
-        </button>
-        <button class="preset-del" data-action="delete-preset" data-id="${escapeHtml(p.id)}" title="删除预设">×</button>
-      </span>`
-    )
-    .join("");
 
   const officialListHtml = renderCatalogList(
     filteredOfficialPacks,
@@ -1445,84 +1414,103 @@ function renderWorkspaceTab(): string {
                     ${s.version ? renderVersionBadge(s.version, s.commit?.slice(0, 7)) : ""}
                     <span class="badge">${escapeHtml(s.source)}</span>
                   </div>
-                  <div class="sub-desc">${escapeHtml(s.description || "（无简介）")}</div>
+                  <div class="sub-desc" title="${escapeHtml(s.description || "")}">${escapeHtml(s.description || "（无简介）")}</div>
                 </div>
               </div>`;
             })
             .join("")}</div>`;
         })();
 
+  const activeWsIndex = state.workspaces.findIndex(
+    (w) => w.path.toLowerCase() === state!.activeWorkspace.toLowerCase()
+  );
+  const activeWsEntry = activeWsIndex >= 0 ? state.workspaces[activeWsIndex] : null;
+  const activeWsLabel = activeWsEntry
+    ? `${activeWsIndex === 0 ? "★ " : ""}${activeWsEntry.name} (${activeWsEntry.path})`
+    : state.activeWorkspace || "请先添加工作区目录";
+
   return `
     <div class="page-head">
       <h2>工作区套装</h2>
-      <p class="page-sub">按项目独立启用或关闭技能套装，避免无关 Skill 在每轮对话白白消耗 Token。</p>
+      <p class="page-sub">按项目隔离技能套装，减少无关 Skill 的上下文消耗。</p>
     </div>
 
     <section class="ws-panel">
       <div class="ws-select-wrap">
-        <label class="field-label strong-label">当前配置的工作区</label>
         <div class="ws-select-row">
-          <select id="ws-select" class="select select-lg">
+          <div class="ws-dropdown" id="ws-dropdown">
+            <button
+              type="button"
+              id="ws-select"
+              class="ws-dropdown-trigger"
+              data-action="toggle-ws-dropdown"
+              aria-haspopup="listbox"
+              aria-expanded="${showWsDropdown ? "true" : "false"}"
+              title="${escapeHtml(activeWsLabel)}"
+            >
+              <span class="ws-dropdown-text">${escapeHtml(activeWsLabel)}</span>
+              <span class="btn-chevron ${showWsDropdown ? "up" : ""}">${ICONS.chevron}</span>
+            </button>
             ${
-              state.workspaces.length === 0
-                ? `<option value="">（请先点击右侧「+ 添加目录」选择工作区）</option>`
-                : state.workspaces
-                    .map(
-                      (w, idx) =>
-                        `<option value="${escapeHtml(w.path)}" ${
-                          w.path.toLowerCase() === state!.activeWorkspace.toLowerCase() ? "selected" : ""
-                        }>${idx === 0 ? "★ " : ""}${escapeHtml(w.name)} — ${escapeHtml(w.path)}</option>`
-                    )
-                    .join("")
+              showWsDropdown
+                ? `<div class="ws-dropdown-menu" role="listbox">
+                    ${
+                      state.workspaces.length === 0
+                        ? `<div class="ws-dropdown-empty">暂无已记录工作区，请点击右侧「+ 添加目录」</div>`
+                        : state.workspaces
+                            .map((w, idx) => {
+                              const isActive = w.path.toLowerCase() === state!.activeWorkspace.toLowerCase();
+                              return `<button
+                                type="button"
+                                class="ws-dropdown-item ${isActive ? "active" : ""}"
+                                role="option"
+                                aria-selected="${isActive ? "true" : "false"}"
+                                data-action="select-workspace"
+                                data-ws-path="${escapeHtml(w.path)}"
+                              >
+                                <div class="ws-dropdown-item-main">
+                                  <span class="ws-dropdown-item-name">${idx === 0 ? "★ " : ""}${escapeHtml(w.name)}</span>
+                                  <span class="ws-dropdown-item-path">${escapeHtml(w.path)}</span>
+                                </div>
+                                ${isActive ? `<span class="ws-dropdown-check">${ICONS.check}</span>` : ""}
+                              </button>`;
+                            })
+                            .join("")
+                    }
+                  </div>`
+                : ""
             }
-          </select>
-          <button class="btn btn-md" data-action="toggle-add-ws">+ 添加目录</button>
+          </div>
+          <button class="btn btn-tonal btn-md" data-action="toggle-add-ws">+ 添加目录</button>
         </div>
       </div>
 
       ${
         showAddWorkspace
           ? `<div class="inline-form">
-              <input id="new-ws-input" class="input" style="flex:1;" placeholder="输入项目绝对路径，例如 F:\\AIGC\\other" value="${escapeHtml(newWsPath)}" />
-              <button class="btn btn-md" data-action="browse-new-ws">浏览文件夹</button>
+              <input id="new-ws-input" class="input" placeholder="输入项目绝对路径，例如 F:\\AIGC\\other" value="${escapeHtml(newWsPath)}" />
+              <button class="btn btn-md" data-action="browse-new-ws">浏览</button>
               <button class="btn btn-primary btn-md" data-action="submit-add-ws">添加并切换</button>
-              <button class="btn btn-md" data-action="toggle-add-ws">取消</button>
+              <button class="btn btn-ghost btn-md" data-action="toggle-add-ws">取消</button>
             </div>`
           : ""
       }
 
       <div class="stats-bar">
         <div class="stats-left">
-          <span class="stat-pill strong">工作区已开 <b>${state.enabledSkills.length}</b> 项</span>
-          <span class="stat-pill">全局常驻 <b>${state.globalSkills.length}</b> 项</span>
+          <span class="stat-item strong">工作区已开 <b>${state.enabledSkills.length}</b> 项</span>
+          <span class="stat-item">全局常驻 <b>${state.globalSkills.length}</b> 项</span>
         </div>
         <div class="stats-right">
-          <button class="btn btn-sm" data-action="toggle-save-preset" ${state.enabledSkills.length === 0 ? "disabled" : ""}>+ 存为预设</button>
-          <button class="btn btn-sm" data-action="clear-ws-skills" ${state.enabledSkills.length === 0 ? "disabled" : ""}>清空工作区</button>
+          <button class="btn btn-tonal btn-sm" data-action="clear-ws-skills" ${state.enabledSkills.length === 0 ? "disabled" : ""}>清空工作区</button>
         </div>
       </div>
-
-      ${
-        showSavePreset
-          ? `<div class="inline-form">
-              <input id="preset-name-input" class="input" placeholder="输入预设名称，例如：短剧分镜套装" value="${escapeHtml(newPresetName)}" />
-              <button class="btn btn-primary btn-sm" data-action="submit-save-preset">保存</button>
-              <button class="btn btn-sm" data-action="toggle-save-preset">取消</button>
-            </div>`
-          : ""
-      }
-
-      ${
-        state.presets.length > 0
-          ? `<div class="presets-row"><span class="label-inline">快捷预设：</span>${presetChips}</div>`
-          : ""
-      }
 
       <div class="ws-hint ${state.activeWorkspace ? "" : "warn"}">
         ${
           state.activeWorkspace
-            ? `已自动绑定配置：<code>${escapeHtml(state.workspaceConfigPath)}</code> · 多技能插件已按套装聚合，拨动开关即刻生效`
-            : "请先选择或添加一个工作区路径，再勾选要为该工作区启用的技能套装。"
+            ? `配置文件：<code>${escapeHtml(state.workspaceConfigPath)}</code>`
+            : "请先选择或添加一个工作区目录，再开启所需技能套装。"
         }
       </div>
     </section>
@@ -1530,17 +1518,17 @@ function renderWorkspaceTab(): string {
     <section class="toolbar">
       <div class="search-box">
         <span class="search-ico">${ICONS.search}</span>
-        <input id="search-input" class="input search-input" placeholder="搜索套装中文名、原插件名或用途..." value="${escapeHtml(searchQuery)}" />
+        <input id="search-input" class="input search-input" placeholder="搜索套装名称、插件名或用途..." value="${escapeHtml(searchQuery)}" />
       </div>
-      <div class="filter-row">
+      <div class="toolbar-controls">
         <div class="seg-group">
           <button class="seg ${filterMode === "all" ? "active" : ""}" data-action="set-filter" data-val="all">全部 (${allCatalogCount})</button>
-          <button class="seg ${filterMode === "enabled" ? "active" : ""}" data-action="set-filter" data-val="enabled">已开启</button>
-          <button class="seg ${filterMode === "disabled" ? "active" : ""}" data-action="set-filter" data-val="disabled">未开启</button>
+          <button class="seg ${filterMode === "enabled" ? "active" : ""}" data-action="set-filter" data-val="enabled">已开</button>
+          <button class="seg ${filterMode === "disabled" ? "active" : ""}" data-action="set-filter" data-val="disabled">未开</button>
         </div>
         <div class="seg-group">
-          <button class="seg ${viewMode === "packs" ? "active" : ""}" data-action="set-view" data-val="packs">按套装视图</button>
-          <button class="seg ${viewMode === "flat" ? "active" : ""}" data-action="set-view" data-val="flat">全部展开</button>
+          <button class="seg ${viewMode === "packs" ? "active" : ""}" data-action="set-view" data-val="packs">套装</button>
+          <button class="seg ${viewMode === "flat" ? "active" : ""}" data-action="set-view" data-val="flat">平铺</button>
         </div>
       </div>
     </section>
@@ -1549,34 +1537,33 @@ function renderWorkspaceTab(): string {
 
     ${
       officialTotal > 0
-        ? `<section class="card-block" style="margin-bottom:16px;">
-            <button class="fold-section-head" data-action="toggle-fold-ws-market-exts">
-              <div class="fold-head-left">
-                <span class="fold-caret">${foldWsMarketExts ? "▸" : "▾"}</span>
-                <h3>官方</h3>
-                <span class="badge ${enabledOfficialCount > 0 ? "ok" : ""}">已开 ${enabledOfficialCount} / ${officialTotal}</span>
-              </div>
-              <span class="fold-toggle-txt">${foldWsMarketExts ? "展开" : "收起"}</span>
-            </button>
-            ${
-              foldWsMarketExts
-                ? ""
-                : `<p class="muted desc-p">所有官方插件与官方 GitHub 套装；官方插件开关与全局状态实时同步，官方套装按工作区独立勾选。</p>
-                   ${officialListHtml}`
-            }
+        ? `<section class="catalog-section ${foldWsMarketExts ? "is-collapsed" : "is-open"}">
+            <div class="catalog-section-head">
+              <button class="fold-section-head" data-action="toggle-fold-ws-market-exts">
+                <div class="fold-head-left">
+                  <span class="section-accent-bar"></span>
+                  <h3>官方</h3>
+                  <span class="fold-count-pill ${enabledOfficialCount > 0 ? "active" : ""}">已开 ${enabledOfficialCount} / ${officialTotal}</span>
+                </div>
+                <span class="fold-pill"><span>${foldWsMarketExts ? "展开" : "收起"}</span><span class="btn-chevron ${foldWsMarketExts ? "" : "up"}">${ICONS.chevron}</span></span>
+              </button>
+            </div>
+            ${foldWsMarketExts ? "" : officialListHtml}
           </section>`
         : ""
     }
 
-    <section class="card-block">
-      <button class="fold-section-head" data-action="toggle-fold-ws-skill-packs">
-        <div class="fold-head-left">
-          <span class="fold-caret">${foldWsSkillPacks ? "▸" : "▾"}</span>
-          <h3>Skill 套装</h3>
-          <span class="badge">共 ${skillSuiteTotal} 项</span>
-        </div>
-        <span class="fold-toggle-txt">${foldWsSkillPacks ? "展开" : "收起"}</span>
-      </button>
+    <section class="catalog-section ${foldWsSkillPacks ? "is-collapsed" : "is-open"}">
+      <div class="catalog-section-head">
+        <button class="fold-section-head" data-action="toggle-fold-ws-skill-packs">
+          <div class="fold-head-left">
+            <span class="section-accent-bar"></span>
+            <h3>Skill 套装</h3>
+            <span class="fold-count-pill">共 ${skillSuiteTotal} 项</span>
+          </div>
+          <span class="fold-pill"><span>${foldWsSkillPacks ? "展开" : "收起"}</span><span class="btn-chevron ${foldWsSkillPacks ? "" : "up"}">${ICONS.chevron}</span></span>
+        </button>
+      </div>
       ${foldWsSkillPacks ? "" : skillSuiteListHtml}
     </section>
   `;
@@ -1606,10 +1593,10 @@ function renderExportTab(): string {
           <div class="pack-main">
             <div class="pack-head">
               <span class="pack-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</span>
-              <span class="head-badges">
-                ${p.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
-                <span class="badge bundle">套装 · ${p.exportableCount} 技能</span>
-                ${checked ? `<span class="badge ok">已选中打包</span>` : ""}
+              <span class="row-meta">
+                ${p.isOfficial ? `<span class="meta-official">官方</span><span class="meta-dot">·</span>` : ""}
+                <span>${p.exportableCount} 技能</span>
+                ${checked ? `<span class="meta-dot">·</span><span class="meta-ok">已选中</span>` : ""}
               </span>
             </div>
             <div class="pack-desc" title="${escapeHtml(p.description)}">${escapeHtml(p.description)}</div>
@@ -1627,7 +1614,7 @@ function renderExportTab(): string {
         <div class="blocked-main">
           <div class="blocked-head">
             <span class="blocked-title">${escapeHtml(p.title)}</span>
-            <span class="badge warn">不可导出</span>
+            <span class="row-meta"><span class="meta-dot">·</span><span>技能套件</span></span>
           </div>
           <div class="blocked-reason">${escapeHtml(p.exportBlockReason || "依赖 Antigravity 专属运行时")}</div>
         </div>
@@ -1640,10 +1627,9 @@ function renderExportTab(): string {
         <div class="blocked-main">
           <div class="blocked-head">
             <span class="blocked-title">${escapeHtml(e.title)}</span>
-            <span class="badge">${escapeHtml(e.kind)}</span>
-            <span class="badge warn">不可导出</span>
+            <span class="row-meta"><span class="meta-dot">·</span><span>${escapeHtml(e.kind || "系统扩展")}</span></span>
           </div>
-          <div class="blocked-reason">Antigravity 专属系统级扩展/主题插件，无法打包导出给外部 AI 软件运行</div>
+          <div class="blocked-reason">Antigravity 专属系统扩展或主题插件，无法打包导出给外部 AI 软件运行</div>
         </div>
       </div>`
     ),
@@ -1652,38 +1638,38 @@ function renderExportTab(): string {
   return `
     <div class="page-head">
       <h2>Skill 导出</h2>
-      <p class="page-sub">直接勾选需要导出的通用 Skill 套装，打包为完整标准的 <code>.zip</code> Skill 压缩包（含完整目录结构、<code>SKILL.md</code> 与附属脚本资源）。</p>
+      <p class="page-sub">勾选通用 Skill 套装，导出标准 <code>.zip</code> 压缩包用于外部 AI 平台。</p>
     </div>
 
-    <div class="notice-banner">
-      <span class="notice-ico">${ICONS.shieldWarn}</span>
-      <div class="notice-body">
-        <div class="notice-title">导出范围提醒：已自动排除只能由 Antigravity 运行的技能与插件</div>
-        <div class="notice-text">本页仅列出可跨平台运行的通用 Skill 套装。依赖 Antigravity 内置浏览器、本地 MCP 工具、主题或侧边栏的专属项（共 <b>${blockedPacks.length + systemOnlyExts.length}</b> 项）已在下方自动隔离并禁止导出。</div>
+    <section class="catalog-section is-open">
+      <div class="catalog-section-head">
+        <div class="fold-head-left">
+          <span class="section-accent-bar"></span>
+          <h3 class="section-head-title">可导出套装</h3>
+          <span class="fold-count-pill">共 ${exportablePacks.length} 个 · 已排除 ${blockedPacks.length + systemOnlyExts.length} 项专属扩展</span>
+        </div>
       </div>
-    </div>
-
-    <section class="card-block">
-      <h3>勾选要导出的 Skill 套装（共 ${exportablePacks.length} 个可导出）</h3>
 
       <div class="pack-list">
         ${packCardsHtml || `<div class="empty-box">暂无可跨平台导出的通用 Skill 套装</div>`}
       </div>
+    </section>
 
+    <section class="card-block">
       <div class="export-footer-bar">
         <div class="platform-row">
-          <span class="strong-label">目标 AI 平台：</span>
+          <span class="field-label">目标平台</span>
           <div class="seg-group">
             <button class="seg ${exportPlatform === "deepseek" ? "active" : ""}" data-action="set-export-platform" data-val="deepseek">DeepSeek</button>
             <button class="seg ${exportPlatform === "claude" ? "active" : ""}" data-action="set-export-platform" data-val="claude">Claude</button>
             <button class="seg ${exportPlatform === "chatgpt" ? "active" : ""}" data-action="set-export-platform" data-val="chatgpt">ChatGPT</button>
-            <button class="seg ${exportPlatform === "other" ? "active" : ""}" data-action="set-export-platform" data-val="other">其余大模型</button>
+            <button class="seg ${exportPlatform === "other" ? "active" : ""}" data-action="set-export-platform" data-val="other">其他</button>
           </div>
         </div>
 
         <div class="export-actions">
           <button class="btn btn-primary btn-lg btn-icon-text" data-action="export-skill-zip" ${selectedPacks.length === 0 ? "disabled" : ""}>
-            ${ICONS.zip}<span>一键打包导出 Skill（已选 ${selectedPacks.length} 套装 / ${selectedSkillTotal} 技能）</span>
+            ${ICONS.zip}<span>打包导出 (${selectedPacks.length} 套装 / ${selectedSkillTotal} 技能)</span>
           </button>
         </div>
       </div>
@@ -1698,10 +1684,10 @@ function renderExportTab(): string {
               </div>
               <div class="export-result-path">保存路径：<code>${escapeHtml(lastExportZip.zipPath)}</code></div>
               <div class="export-result-ops">
-                <button class="btn btn-sm" data-action="reveal-export-zip">打开所在文件夹定位</button>
+                <button class="btn btn-sm" data-action="reveal-export-zip">打开所在文件夹</button>
                 ${
                   isStandaloneWeb
-                    ? `<a class="btn btn-primary btn-sm" href="/api/download?file=${encodeURIComponent(lastExportZip.zipFileName)}" download>直接下载 .zip 包</a>`
+                    ? `<a class="btn btn-primary btn-sm" href="/api/download?file=${encodeURIComponent(lastExportZip.zipFileName)}" download>下载 .zip</a>`
                     : ""
                 }
               </div>
@@ -1712,9 +1698,8 @@ function renderExportTab(): string {
 
     ${
       blockedItemsHtml
-        ? `<section class="card-block blocked-section">
-            <h3>已自动隔离：仅限 Antigravity 使用（不可导出）</h3>
-            <p class="muted desc-p">以下技能套件或系统扩展强依赖 Antigravity 本地环境，已禁止导出：</p>
+        ? `<section class="card-block">
+            <h3>仅限 Antigravity 运行（已自动排除）</h3>
             <div class="blocked-list">${blockedItemsHtml}</div>
           </section>`
         : ""
@@ -1726,8 +1711,8 @@ function renderInstallTab(): string {
   if (!state) return "";
   return `
     <div class="page-head">
-      <h2>安装新skill</h2>
-      <p class="page-sub">从 GitHub 仓库或本地目录安装新 Skill 到统一仓库 <code>${escapeHtml(state.vaultDir)}</code>；若 GitHub 仓库包含多个 Skill，将按 Antigravity <code>/plugin</code> 规范自动完整打包成一个插件进入反重力。</p>
+      <h2>安装新 Skill</h2>
+      <p class="page-sub">从 GitHub 或本地文件夹收纳至 <code>${escapeHtml(state.vaultDir)}</code>，多 Skill 仓库自动打包为插件。</p>
     </div>
 
     <div class="card-block">
@@ -1748,18 +1733,20 @@ function renderInstallTab(): string {
         <label class="field-label">只安装指定 Skill（可选，留空则整包安装）</label>
         <input id="gh-filter" class="input" placeholder="例如：deep-research, gemini-frontend-design" value="${escapeHtml(ghFilter)}" />
 
-        <label class="check-row">
-          <input id="gh-pkg-plugin" type="checkbox" ${ghPackageAsPlugin ? "checked" : ""} />
-          <span>多 Skill 仓库自动按 <code>/plugin</code> 规范完整打包为一个独立插件进入 Antigravity（推荐）</span>
-        </label>
-        <label class="check-row">
-          <input id="gh-auto-ws" type="checkbox" ${ghAutoEnableWs ? "checked" : ""} />
-          <span>安装后立即为当前工作区整包开启</span>
-        </label>
-        <label class="check-row">
-          <input id="gh-auto-global" type="checkbox" ${ghAutoEnableGlobal ? "checked" : ""} />
-          <span>安装后立即设为全局常驻</span>
-        </label>
+        <div class="check-group">
+          <label class="check-row">
+            <input id="gh-pkg-plugin" type="checkbox" ${ghPackageAsPlugin ? "checked" : ""} />
+            <span>多 Skill 仓库自动按 <code>/plugin</code> 规范完整打包为一个独立插件进入 Antigravity（推荐）</span>
+          </label>
+          <label class="check-row">
+            <input id="gh-auto-ws" type="checkbox" ${ghAutoEnableWs ? "checked" : ""} />
+            <span>安装后立即为当前工作区整包开启</span>
+          </label>
+          <label class="check-row">
+            <input id="gh-auto-global" type="checkbox" ${ghAutoEnableGlobal ? "checked" : ""} />
+            <span>安装后立即设为全局常驻</span>
+          </label>
+        </div>
 
         <div>
           <button class="btn btn-primary btn-md" data-action="install-github">拉取并整包安装</button>
@@ -1774,14 +1761,16 @@ function renderInstallTab(): string {
         <label class="field-label">本地文件夹绝对路径</label>
         <div class="ws-select-row">
           <input id="local-input" class="input" placeholder="例如：D:\\my-skills\\my-pack" value="${escapeHtml(localInput)}" />
-          <button class="btn btn-md" data-action="browse-local-install">浏览</button>
+          <button class="btn btn-tonal btn-md" data-action="browse-local-install">浏览</button>
         </div>
         <label class="field-label">中文套装名称（可选）</label>
         <input id="local-pack-name" class="input" placeholder="例如：我的自定义文案套装" value="${escapeHtml(localPackName)}" />
-        <label class="check-row">
-          <input id="local-auto-ws" type="checkbox" ${localAutoEnableWs ? "checked" : ""} />
-          <span>导入后立即在当前工作区开启</span>
-        </label>
+        <div class="check-group">
+          <label class="check-row">
+            <input id="local-auto-ws" type="checkbox" ${localAutoEnableWs ? "checked" : ""} />
+            <span>导入后立即在当前工作区开启</span>
+          </label>
+        </div>
         <div>
           <button class="btn btn-primary btn-md" data-action="install-local">导入到统一仓库</button>
         </div>
@@ -1808,60 +1797,83 @@ function renderSyncTab(): string {
   return `
     <div class="page-head">
       <h2>换机同步</h2>
-      <p class="page-sub">把统一 Skill 仓库、扩展插件镜像、全局规则（GEMINI.md）、全局开关和「已删除记录」完整打包备份，换新电脑后一键拉取并全部复原到 Antigravity。</p>
+      <p class="page-sub">备份 Skill 仓库、插件镜像、<span class="nowrap-inline">全局规则（<code>GEMINI.md</code>）</span>与启停状态，换机一键还原。</p>
+    </div>
+
+    <div class="sync-overview-card">
+      <div class="kpi-grid">
+        <div class="kpi-cell">
+          <span class="kpi-label">同步快照</span>
+          <span class="kpi-val ${info?.hasSnapshot ? "accent" : "warn"}">${info?.hasSnapshot ? "已生成" : "未生成"}</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">已备插件</span>
+          <span class="kpi-val">${info?.pluginsCount ?? 0}</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">全局常驻</span>
+          <span class="kpi-val">${info?.globalSkillsCount ?? 0}</span>
+        </div>
+        <div class="kpi-cell kpi-cell-half">
+          <span class="kpi-label">全局规则</span>
+          <span class="kpi-val">${info?.globalRulesCount ?? 0}</span>
+        </div>
+        <div class="kpi-cell kpi-cell-half">
+          <span class="kpi-label">删除记录</span>
+          <span class="kpi-val">${info?.deletedPluginsCount ?? 0}</span>
+        </div>
+        <div class="kpi-cell kpi-cell-wide">
+          <span class="kpi-label">Git 身份</span>
+          <span class="kpi-val ${!gitInstalled || !gitIdentityReady ? "warn" : "ok"}" title="${escapeHtml(info?.gitUserName || "")}">${!gitInstalled ? "未安装" : gitIdentityReady ? escapeHtml(info?.gitUserName || "已配置") : "未配置"}</span>
+        </div>
+      </div>
+      <div class="sync-meta-strip">
+        <div class="sync-meta-line">
+          <span class="sync-meta-item"><span class="meta-key">最近快照</span><code class="sync-meta-code" title="${escapeHtml(timeText)}">${escapeHtml(timeText)}</code></span>
+          ${info?.sourceHost ? `<span class="sync-meta-item"><span class="meta-key">来源设备</span><code class="sync-meta-code" title="${escapeHtml(info.sourceHost)}">${escapeHtml(info.sourceHost)}</code></span>` : ""}
+        </div>
+        ${info?.gitRemote ? `<div class="sync-meta-line"><span class="sync-meta-item"><span class="meta-key">远端仓库</span><code class="sync-meta-code" title="${escapeHtml(info.gitRemote)}">${escapeHtml(info.gitRemote)}</code></span></div>` : ""}
+      </div>
     </div>
 
     <section class="card-block">
-      <h3>当前仓库同步状态</h3>
-      <div class="stats-bar">
-        <div class="stats-left">
-          <span class="stat-pill strong">同步快照：<b>${info?.hasSnapshot ? "已生成" : "未生成"}</b></span>
-          <span class="stat-pill">已记录插件 <b>${info?.pluginsCount ?? 0}</b> 个</span>
-          <span class="stat-pill">全局常驻 <b>${info?.globalSkillsCount ?? 0}</b> 项</span>
-          <span class="stat-pill">全局规则 <b>${info?.globalRulesCount ?? 0}</b> 份</span>
-          <span class="stat-pill">同步删除记录 <b>${info?.deletedPluginsCount ?? 0}</b> 条</span>
-          <span class="stat-pill">全局 Git 身份：<b>${!gitInstalled ? "未安装 Git" : gitIdentityReady ? escapeHtml(info?.gitUserName || "已配置") : "未配置"}</b></span>
-        </div>
-      </div>
-      <div class="ws-hint">最近快照时间：<code>${escapeHtml(timeText)}</code>${info?.sourceHost ? ` · 来源设备：<code>${escapeHtml(info.sourceHost)}</code>` : ""}${info?.gitRemote ? ` · Git 远端：<code>${escapeHtml(info.gitRemote)}</code>` : ""}</div>
-    </section>
-
-    <section class="card-block">
-      <h3>① 旧电脑：备份与推送同步</h3>
+      <h3>旧电脑备份与推送</h3>
       <p class="muted desc-p">生成同步快照会把当前本机全部扩展插件（官方市场 ID + 第三方扩展完整镜像）、启停状态、全局常驻配置和删除记录一并存入本地 Skill 文件夹，拷到新电脑即可直接同步恢复。</p>
       <div class="form-col">
         <div class="export-actions">
           <button class="btn btn-primary btn-md" data-action="toggle-snapshot-picker">一键生成换机同步快照</button>
           ${
             lastSnapshotSavedDir
-              ? `<button class="btn btn-sm" data-action="reveal-snapshot-dir">打开备份文件夹</button>`
+              ? `<button class="btn btn-tonal btn-md" data-action="reveal-snapshot-dir">打开备份文件夹</button>`
               : ""
           }
         </div>
 
         ${
           showSnapshotPicker
-            ? `<div class="origin-meta-box" style="gap:10px; padding:13px 15px;">
-                <div class="strong-label">选择同步快照的保存位置：</div>
-                <label class="check-row">
-                  <input type="radio" name="snap-mode" data-action="set-snap-mode" value="current" ${snapshotSaveMode === "current" ? "checked" : ""} />
-                  <span>保存在当前仓库文件夹（<code>${escapeHtml(state.vaultDir)}</code>）</span>
-                </label>
-                <label class="check-row">
-                  <input type="radio" name="snap-mode" data-action="set-snap-mode" value="custom" ${snapshotSaveMode === "custom" ? "checked" : ""} />
-                  <span>更换保存位置（另存一份完整 Skill + 快照备份到其他文件夹）</span>
-                </label>
+            ? `<div class="snapshot-picker-box">
+                <div class="strong-label">选择同步快照的保存位置</div>
+                <div class="check-group">
+                  <label class="check-row">
+                    <input type="radio" name="snap-mode" data-action="set-snap-mode" value="current" ${snapshotSaveMode === "current" ? "checked" : ""} />
+                    <span>保存在当前仓库文件夹（<code>${escapeHtml(state.vaultDir)}</code>）</span>
+                  </label>
+                  <label class="check-row">
+                    <input type="radio" name="snap-mode" data-action="set-snap-mode" value="custom" ${snapshotSaveMode === "custom" ? "checked" : ""} />
+                    <span>更换保存位置（另存一份完整 Skill + 快照备份到其他文件夹）</span>
+                  </label>
+                </div>
                 ${
                   snapshotSaveMode === "custom"
                     ? `<div class="ws-select-row">
                         <input id="snapshot-custom-dir" class="input" placeholder="输入或选择目标备份文件夹，例如 E:\\U盘备份\\skill" value="${escapeHtml(snapshotCustomDir)}" />
-                        <button class="btn btn-md" data-action="browse-snapshot-dir">浏览文件夹</button>
+                        <button class="btn btn-tonal btn-md" data-action="browse-snapshot-dir">浏览文件夹</button>
                       </div>`
                     : ""
                 }
                 <div class="export-actions">
                   <button class="btn btn-primary btn-sm" data-action="confirm-create-snapshot">开始生成快照</button>
-                  <button class="btn btn-sm" data-action="toggle-snapshot-picker">取消</button>
+                  <button class="btn btn-tonal btn-sm" data-action="toggle-snapshot-picker">取消</button>
                 </div>
               </div>`
             : ""
@@ -1870,17 +1882,17 @@ function renderSyncTab(): string {
         <div class="git-config-box">
           <button class="fold-section-head" data-action="toggle-fold-git-config">
             <div class="fold-head-left">
-              <span class="fold-caret">${isGitConfigFolded ? "▸" : "▾"}</span>
-              <span class="strong-label">配置全局 Git 身份（推送到 GitHub 必备，请自行填写）</span>
+              <span class="section-accent-bar"></span>
+              <span class="strong-label">全局 Git 身份</span>
               ${
                 !gitInstalled
-                  ? `<span class="badge warn">本机未检测到 Git</span>`
+                  ? `<span class="badge warn">未检测到 Git</span>`
                   : gitIdentityReady
                     ? `<span class="badge ok">已配置：${escapeHtml(info?.gitUserName || "")}</span>`
                     : `<span class="badge warn">未配置 · 需先填写</span>`
               }
             </div>
-            <span class="fold-toggle-txt">${isGitConfigFolded ? "展开" : "收起"}</span>
+            <span class="fold-pill"><span>${isGitConfigFolded ? "展开" : "收起"}</span><span class="btn-chevron ${isGitConfigFolded ? "" : "up"}">${ICONS.chevron}</span></span>
           </button>
           ${
             isGitConfigFolded
@@ -1926,7 +1938,7 @@ function renderSyncTab(): string {
           }
         </div>
 
-        <label class="field-label" style="margin-top:6px;">推送到你自己的 GitHub 私有仓库（如 <code>用户名/my-skills-backup</code>，需本机已登录 Git 凭据 / PAT）</label>
+        <label class="field-label" style="margin-top:6px;">推送到你自己的 GitHub 私有仓库（如 <code class="nowrap-inline">用户名/my-skills-backup</code>，需本机已登录 Git 凭据 / PAT）</label>
         <div class="ws-select-row">
           <input id="sync-remote-input" class="input" placeholder="例如：dengouxiong-source/my-skills-backup 或完整 https://github.com/..." value="${escapeHtml(syncRemoteUrl)}" />
           <button class="btn btn-primary btn-md" data-action="sync-git-push">快照并推送到 GitHub</button>
@@ -1957,31 +1969,37 @@ function renderSyncTab(): string {
     </section>
 
     <section class="card-block">
-      <h3>② 新电脑：拉取仓库并一键同步到 Antigravity</h3>
+      <h3>新电脑拉取与恢复</h3>
       <p class="muted desc-p">在新电脑安装好 <code>skill-vault</code> 插件后，选择下面任意一种方式，即可自动安装官方插件、还原第三方扩展、恢复开关状态，并同步清理已删除的旧插件。</p>
 
       <div class="form-col">
-        <label class="field-label strong-label">方式 A：从已拷贝 / 网盘同步过来的本地文件夹一键恢复</label>
-        <div class="ws-select-row">
-          <input id="sync-local-folder" class="input" placeholder="输入或选择新电脑上的 Skill 仓库路径，例如 D:\\skill" value="${escapeHtml(syncLocalFolderInput)}" />
-          <button class="btn btn-md" data-action="browse-sync-local">浏览</button>
-          <button class="btn btn-primary btn-md" data-action="sync-restore-local">一键同步恢复到本机</button>
+        <div class="sync-method-block">
+          <label class="field-label strong-label">方式 A：从已拷贝 / 网盘同步过来的本地文件夹一键恢复</label>
+          <div class="ws-select-row">
+            <input id="sync-local-folder" class="input" placeholder="输入或选择新电脑上的 Skill 仓库路径，例如 D:\\skill" value="${escapeHtml(syncLocalFolderInput)}" />
+            <button class="btn btn-tonal btn-md" data-action="browse-sync-local">浏览</button>
+            <button class="btn btn-primary btn-md" data-action="sync-restore-local">一键同步恢复到本机</button>
+          </div>
         </div>
 
-        <label class="field-label strong-label" style="margin-top:8px;">方式 B：从私有 Git 备份库拉取并一键恢复（自动同步到当前仓库 <code>${escapeHtml(state.vaultDir)}</code>）</label>
-        <div class="ws-select-row">
-          <input id="sync-pull-remote" class="input" placeholder="你的私有 Git 备份库地址，例如：dengouxiong-source/my-skills-backup" value="${escapeHtml(syncRemoteUrl)}" />
-          <button class="btn btn-primary btn-md" data-action="sync-git-pull">从 Git 拉取并一键恢复</button>
+        <div class="sync-method-block">
+          <label class="field-label strong-label">方式 B：从私有 Git 备份库拉取并一键恢复（自动同步到当前仓库 <code>${escapeHtml(state.vaultDir)}</code>）</label>
+          <div class="ws-select-row">
+            <input id="sync-pull-remote" class="input" placeholder="你的私有 Git 备份库地址，例如：dengouxiong-source/my-skills-backup" value="${escapeHtml(syncRemoteUrl)}" />
+            <button class="btn btn-primary btn-md" data-action="sync-git-pull">从 Git 拉取并一键恢复</button>
+          </div>
         </div>
 
-        <label class="check-row" style="margin-top:6px;">
-          <input id="sync-update-existing" type="checkbox" ${syncUpdateExisting ? "checked" : ""} />
-          <span>覆盖更新已安装的本地备份插件（跳过本机版本更高的插件，不删除本地运行数据）</span>
-        </label>
-        <label class="check-row">
-          <input id="sync-auto-stash" type="checkbox" ${syncAutoStash ? "checked" : ""} />
-          <span>拉取前自动暂存本地未提交改动（<code>git stash -u</code>；远端无新提交时自动恢复，有新提交则保留防冲突）</span>
-        </label>
+        <div class="check-group">
+          <label class="check-row">
+            <input id="sync-update-existing" type="checkbox" ${syncUpdateExisting ? "checked" : ""} />
+            <span>覆盖更新已安装的本地备份插件（跳过本机版本更高的插件，不删除本地运行数据）</span>
+          </label>
+          <label class="check-row">
+            <input id="sync-auto-stash" type="checkbox" ${syncAutoStash ? "checked" : ""} />
+            <span>拉取前自动暂存本地未提交改动（<code>git stash -u</code>；远端无新提交时自动恢复，有新提交则保留防冲突）</span>
+          </label>
+        </div>
       </div>
 
       ${
@@ -2066,83 +2084,87 @@ function render() {
 
   const exportablePackCount = state.packs.filter((p) => p.exportable).length;
 
+  const verText = escapeHtml(selfUpdateInfo?.currentVersion || "2.15.0");
+  const updateBtnHtml = selfUpdateInfo?.hasUpdate
+    ? `<button class="update-pill has-update" data-action="run-self-update" title="发现远端新提交（${escapeHtml(selfUpdateInfo.localCommit || "本地")} → ${escapeHtml(selfUpdateInfo.remoteCommit)}），点击一键更新本地插件">
+        <span class="update-dot"></span>
+        <span>一键更新</span>
+      </button>`
+    : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${verText}）">
+        <span>v${verText}</span>
+        <span class="meta-dot">·</span>
+        <span>${checkingSelfUpdate ? "检测中" : "检查更新"}</span>
+      </button>`;
+
   root.innerHTML = `
     <div class="app-shell">
-      <header class="topbar">
-        <div class="topbar-inner">
-          <div class="topbar-brand">
+      <aside class="sidebar" aria-label="主导航">
+        <div class="sidebar-brand">
+          <div class="brand-left">
             <div class="brand-icon">${ICONS.brand}</div>
             <div class="brand-meta">
               <div class="brand-title">Skill 仓库</div>
-              <div class="mode-badge">${state.packs.length} 套装 · ${state.skills.length} 技能</div>
+              <div class="brand-sub">${state.packs.length} 套装 · ${state.skills.length} 技能</div>
             </div>
           </div>
 
-          <div class="topbar-update">
-            ${
-              selfUpdateInfo?.hasUpdate
-                ? `<button class="update-pill has-update" data-action="run-self-update" title="发现远端新提交（${escapeHtml(selfUpdateInfo.localCommit || "本地")} → ${escapeHtml(selfUpdateInfo.remoteCommit)}），点击一键更新本地插件">
-                    <span class="update-dot"></span>
-                    <span>发现新版本 · 一键更新</span>
-                  </button>`
-                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.3")}）">
-                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.3")}</span>
-                    <span class="update-sep">·</span>
-                    <span>${checkingSelfUpdate ? "检测中..." : "检查更新"}</span>
-                  </button>`
-            }
+          <div class="mobile-head-actions">
+            ${updateBtnHtml}
+            <button class="icon-btn" data-action="pick-vault-folder" title="切换本地仓库目录（当前：${escapeHtml(state.vaultDir)}）">${ICONS.folder}</button>
+            <button class="icon-btn" data-action="refresh" title="刷新同步状态">${ICONS.refresh}</button>
           </div>
         </div>
-      </header>
 
-      <div class="body-shell">
-        <aside class="left-dock-rail" aria-label="主导航">
-          <nav class="left-dock">
-            <button class="nav-item ${currentTab === "global" ? "active" : ""}" data-action="switch-tab" data-tab="global">
-              <span class="nav-count">${state.globalSkills.length}</span>
-              <span class="nav-ico">${ICONS.global}</span>
-              <span class="nav-label">全局常驻</span>
-            </button>
-            <button class="nav-item ${currentTab === "workspace" ? "active" : ""}" data-action="switch-tab" data-tab="workspace">
-              <span class="nav-count">${state.enabledSkills.length}</span>
-              <span class="nav-ico">${ICONS.workspace}</span>
-              <span class="nav-label">工作区套装</span>
-            </button>
-            <button class="nav-item ${currentTab === "export" ? "active" : ""}" data-action="switch-tab" data-tab="export">
-              <span class="nav-count">${exportablePackCount}</span>
-              <span class="nav-ico">${ICONS.export}</span>
-              <span class="nav-label">Skill 导出</span>
-            </button>
-            <button class="nav-item ${currentTab === "install" ? "active" : ""}" data-action="switch-tab" data-tab="install">
-              <span class="nav-ico">${ICONS.install}</span>
-              <span class="nav-label">安装新skill</span>
-            </button>
-            <button class="nav-item ${currentTab === "sync" ? "active" : ""}" data-action="switch-tab" data-tab="sync">
-              <span class="nav-ico">${ICONS.sync}</span>
-              <span class="nav-label">换机同步</span>
-            </button>
+        <nav class="sidebar-nav">
+          <button class="nav-item ${currentTab === "global" ? "active" : ""}" data-action="switch-tab" data-tab="global">
+            <span class="nav-ico tone-blue">${ICONS.global}</span>
+            <span class="nav-label"><span class="nav-full">全局常驻</span><span class="nav-short">全局</span></span>
+            <span class="nav-count">${state.globalSkills.length}</span>
+          </button>
+          <button class="nav-item ${currentTab === "workspace" ? "active" : ""}" data-action="switch-tab" data-tab="workspace">
+            <span class="nav-ico tone-green">${ICONS.workspace}</span>
+            <span class="nav-label"><span class="nav-full">工作区套装</span><span class="nav-short">工作区</span></span>
+            <span class="nav-count">${state.enabledSkills.length}</span>
+          </button>
+          <button class="nav-item ${currentTab === "export" ? "active" : ""}" data-action="switch-tab" data-tab="export">
+            <span class="nav-ico tone-orange">${ICONS.export}</span>
+            <span class="nav-label"><span class="nav-full">Skill 导出</span><span class="nav-short">导出</span></span>
+            <span class="nav-count">${exportablePackCount}</span>
+          </button>
+          <button class="nav-item ${currentTab === "install" ? "active" : ""}" data-action="switch-tab" data-tab="install">
+            <span class="nav-ico tone-indigo">${ICONS.install}</span>
+            <span class="nav-label"><span class="nav-full">安装新 Skill</span><span class="nav-short">安装</span></span>
+          </button>
+          <button class="nav-item ${currentTab === "sync" ? "active" : ""}" data-action="switch-tab" data-tab="sync">
+            <span class="nav-ico tone-purple">${ICONS.sync}</span>
+            <span class="nav-label"><span class="nav-full">换机同步</span><span class="nav-short">同步</span></span>
+          </button>
+        </nav>
 
-            <div class="dock-sep"></div>
+        <div class="sidebar-footer">
+          <button class="vault-path-btn" data-action="pick-vault-folder" title="点击切换本地 Skill 仓库目录：${escapeHtml(state.vaultDir)}">
+            <span class="vault-path-ico tone-teal">${ICONS.folder}</span>
+            <span class="vault-path-text">
+              <span class="vault-path-top">本地仓库</span>
+              <span class="vault-path-val">${escapeHtml(state.vaultDir)}</span>
+            </span>
+          </button>
 
-            <button class="nav-item dock-vault-btn" data-action="pick-vault-folder" title="当前本地仓库：${escapeHtml(state.vaultDir)}（点击弹出系统文件夹选择框切换）">
-              <span class="nav-ico">${ICONS.folder}</span>
-              <span class="nav-label">本地仓库</span>
-              <span class="dock-vault-path">${escapeHtml(state.vaultDir)}</span>
-            </button>
+          <div class="sidebar-util-row">
+            ${updateBtnHtml}
+            <button class="icon-btn" data-action="refresh" title="刷新同步状态">${ICONS.refresh}</button>
+          </div>
+        </div>
+      </aside>
 
-            <button class="dock-refresh-btn" data-action="refresh" title="刷新同步状态">
-              ${ICONS.refresh}<span>刷新</span>
-            </button>
-          </nav>
-        </aside>
-
-        <div class="content-pane">
+      <div class="content-pane">
+        <div class="content-inner">
           ${
             showEditVaultDir
               ? `<div class="vault-edit-bar">
                   <input id="vault-dir-input" class="input" placeholder="统一仓库目录，例如 H:\\skill" value="${escapeHtml(editVaultInput)}" />
                   <button class="btn btn-primary btn-sm" data-action="save-vault-dir">保存路径</button>
-                  <button class="btn btn-sm" data-action="toggle-edit-vault">取消</button>
+                  <button class="btn btn-ghost btn-sm" data-action="toggle-edit-vault">取消</button>
                 </div>`
               : ""
           }
@@ -2177,13 +2199,6 @@ function bindEvents() {
   const root = document.getElementById("app");
   if (!root) return;
 
-  const wsSelect = document.getElementById("ws-select") as HTMLSelectElement | null;
-  if (wsSelect) {
-    wsSelect.onchange = () => {
-      if (wsSelect.value) void refreshState(wsSelect.value);
-    };
-  }
-
   const searchInput = document.getElementById("search-input") as HTMLInputElement | null;
   if (searchInput) {
     searchInput.oninput = () => {
@@ -2204,7 +2219,6 @@ function bindEvents() {
   };
   bindInput("new-ws-input", (v) => (newWsPath = v));
   bindInput("vault-dir-input", (v) => (editVaultInput = v));
-  bindInput("preset-name-input", (v) => (newPresetName = v));
   bindInput("edit-pack-title", (v) => (editPackTitle = v));
   bindInput("edit-pack-desc", (v) => (editPackDesc = v));
   bindInput("gh-input", (v) => (ghInput = v));
@@ -2304,7 +2318,7 @@ function bindEvents() {
   root.querySelectorAll<HTMLElement>("[data-action]").forEach((el) => {
     if (el.tagName === "INPUT") return;
     const action = el.dataset.action;
-    el.onclick = async () => {
+    el.onclick = async (ev) => {
       if (!state && action !== "refresh") return;
       switch (action) {
         case "refresh":
@@ -2622,10 +2636,27 @@ function bindEvents() {
           break;
         }
         case "switch-tab":
+          showWsDropdown = false;
           currentTab = (el.dataset.tab as TabKey) || "global";
           render();
           window.scrollTo(0, 0);
           break;
+        case "toggle-ws-dropdown":
+          ev.stopPropagation();
+          showWsDropdown = !showWsDropdown;
+          render();
+          break;
+        case "select-workspace": {
+          ev.stopPropagation();
+          const targetWs = el.dataset.wsPath || "";
+          showWsDropdown = false;
+          if (targetWs && targetWs.toLowerCase() !== state!.activeWorkspace.toLowerCase()) {
+            await refreshState(targetWs);
+          } else {
+            render();
+          }
+          break;
+        }
         case "set-filter":
           filterMode = (el.dataset.val as FilterMode) || "all";
           render();
@@ -2857,50 +2888,6 @@ function bindEvents() {
         case "clear-global-skills":
           await saveGlobalSkills([], "已清空所有全局常驻技能");
           break;
-        case "toggle-save-preset":
-          showSavePreset = !showSavePreset;
-          render();
-          break;
-        case "submit-save-preset": {
-          if (!newPresetName.trim()) {
-            showToast("请输入预设名称", "err");
-            return;
-          }
-          const next = await callServer<VaultState>("app_manage_preset", {
-            action: "save",
-            name: newPresetName.trim(),
-            skills: state!.enabledSkills,
-            workspacePath: state!.activeWorkspace || undefined,
-          });
-          if (next) {
-            newPresetName = "";
-            showSavePreset = false;
-            applyState(next);
-            showToast("预设方案已保存", "ok");
-          }
-          break;
-        }
-        case "apply-preset": {
-          const preset = state!.presets.find((p) => p.id === el.dataset.id);
-          if (!preset) return;
-          const avail = new Set(state!.skills.map((s) => s.dirName));
-          const valid = preset.skills.filter((s) => avail.has(s));
-          const merged = Array.from(new Set([...state!.enabledSkills, ...valid]));
-          await saveWorkspaceSkills(merged, `已套用预设「${preset.name}」（+${valid.length} 项）`);
-          break;
-        }
-        case "delete-preset": {
-          const next = await callServer<VaultState>("app_manage_preset", {
-            action: "delete",
-            id: el.dataset.id,
-            workspacePath: state!.activeWorkspace || undefined,
-          });
-          if (next) {
-            applyState(next);
-            showToast("已删除预设", "info");
-          }
-          break;
-        }
         case "toggle-fold-market-exts":
           foldMarketExts = !foldMarketExts;
           render();
@@ -3284,6 +3271,25 @@ async function init() {
   window.setTimeout(() => {
     if (!state) void refreshState();
   }, 350);
+}
+
+if (typeof window !== "undefined") {
+  document.addEventListener("click", (ev) => {
+    if (!showWsDropdown) return;
+    const target = ev.target as Node | null;
+    if (!target || !target.isConnected) return;
+    const dd = document.getElementById("ws-dropdown");
+    if (dd && !dd.contains(target)) {
+      showWsDropdown = false;
+      render();
+    }
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && showWsDropdown) {
+      showWsDropdown = false;
+      render();
+    }
+  });
 }
 
 void init();
