@@ -229,6 +229,7 @@ interface SyncInfo {
   sourceHost: string;
   pluginsCount: number;
   globalSkillsCount: number;
+  globalRulesCount?: number;
   deletedPluginsCount: number;
   isGitRepo: boolean;
   gitRemote: string;
@@ -246,6 +247,7 @@ interface SyncReport {
   toggledStates: number;
   deletedCleaned: string[];
   globalSkillsRestored: number;
+  globalRulesRestored?: string[];
   gitStashRef?: string;
   warnings: string[];
 }
@@ -266,7 +268,7 @@ interface VaultState {
   importables: ImportableItem[];
   installedExtensions: ExtensionItem[];
   syncInfo?: SyncInfo;
-  syncSnapshot?: { savedDir: string; pluginsCount: number; globalSkillsCount: number; updatedAt: string } | null;
+  syncSnapshot?: { savedDir: string; pluginsCount: number; globalSkillsCount: number; globalRulesCount?: number; updatedAt: string } | null;
   syncReport?: SyncReport | null;
   gitConfigResult?: { userName: string; userEmail: string; commands: string[] } | null;
   syncPush?: {
@@ -276,7 +278,7 @@ interface VaultState {
     userName: string;
     userEmail: string;
     pushedAt: string;
-    snapshot: { savedDir: string; pluginsCount: number; globalSkillsCount: number };
+    snapshot: { savedDir: string; pluginsCount: number; globalSkillsCount: number; globalRulesCount?: number };
   } | null;
   installed?: string[];
   packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
@@ -1806,7 +1808,7 @@ function renderSyncTab(): string {
   return `
     <div class="page-head">
       <h2>换机同步</h2>
-      <p class="page-sub">把统一 Skill 仓库、扩展插件镜像、全局开关和「已删除记录」完整打包备份，换新电脑后一键拉取并全部复原到 Antigravity。</p>
+      <p class="page-sub">把统一 Skill 仓库、扩展插件镜像、全局规则（GEMINI.md）、全局开关和「已删除记录」完整打包备份，换新电脑后一键拉取并全部复原到 Antigravity。</p>
     </div>
 
     <section class="card-block">
@@ -1816,6 +1818,7 @@ function renderSyncTab(): string {
           <span class="stat-pill strong">同步快照：<b>${info?.hasSnapshot ? "已生成" : "未生成"}</b></span>
           <span class="stat-pill">已记录插件 <b>${info?.pluginsCount ?? 0}</b> 个</span>
           <span class="stat-pill">全局常驻 <b>${info?.globalSkillsCount ?? 0}</b> 项</span>
+          <span class="stat-pill">全局规则 <b>${info?.globalRulesCount ?? 0}</b> 份</span>
           <span class="stat-pill">同步删除记录 <b>${info?.deletedPluginsCount ?? 0}</b> 条</span>
           <span class="stat-pill">全局 Git 身份：<b>${!gitInstalled ? "未安装 Git" : gitIdentityReady ? escapeHtml(info?.gitUserName || "已配置") : "未配置"}</b></span>
         </div>
@@ -2000,6 +2003,7 @@ function renderSyncTab(): string {
                 <span class="badge ok">本机同步完成</span>
                 <span class="export-result-name">全局常驻已恢复 ${lastSyncReport.globalSkillsRestored} 项 · 已同步 ${lastSyncReport.toggledStates} 个扩展启停状态</span>
               </div>
+              ${lastSyncReport.globalRulesRestored && lastSyncReport.globalRulesRestored.length > 0 ? `<div class="export-result-path">已恢复全局规则：<code>${escapeHtml(lastSyncReport.globalRulesRestored.join("、"))}</code></div>` : ""}
               ${lastSyncReport.installedOfficial.length > 0 ? `<div class="export-result-path">已自动安装官方插件：<code>${escapeHtml(lastSyncReport.installedOfficial.join("、"))}</code></div>` : ""}
               ${lastSyncReport.restoredPlugins.length > 0 ? `<div class="export-result-path">已还原第三方扩展：<code>${escapeHtml(lastSyncReport.restoredPlugins.join("、"))}</code></div>` : ""}
               ${lastSyncReport.updatedPlugins && lastSyncReport.updatedPlugins.length > 0 ? `<div class="export-result-path">已覆盖更新本地备份插件：<code>${escapeHtml(lastSyncReport.updatedPlugins.join("、"))}</code></div>` : ""}

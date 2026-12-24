@@ -37977,10 +37977,11 @@ function installSkillsFromGitHub({
     const args = ["clone", "--depth", "1"];
     if (parsed.branch) args.push("--branch", parsed.branch);
     args.push(parsed.repoUrl, cloneDir);
-    execFileSync("git", args, {
-      stdio: "pipe",
-      timeout: 9e4,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+    runGit(args, {
+      actionLabel: "\u514B\u9686 GitHub \u4ED3\u5E93",
+      timeout: 18e4,
+      nonInteractive: true,
+      network: true
     });
     let headCommit = "";
     try {
@@ -38360,17 +38361,236 @@ function formatGitError(err, actionLabel = "Git \u64CD\u4F5C") {
   return rawMsg ? `${reason}
 \u8BE6\u60C5\uFF1A${rawMsg}` : reason;
 }
-function runGit(args, { actionLabel = "Git \u64CD\u4F5C", timeout = 3e4, nonInteractive = false } = {}) {
+var GIT_NETWORK_SUBCOMMANDS = /* @__PURE__ */ new Set(["clone", "fetch", "pull", "push", "ls-remote"]);
+var WIN_PROXY_CACHE_TTL_MS = 5e3;
+var winProxyCache = { checkedAt: 0, value: null };
+var gitExplicitProxyCache = /* @__PURE__ */ new Map();
+function getGitSubcommand(args) {
+  if (!Array.isArray(args)) return "";
+  for (let i = 0; i < args.length; i++) {
+    const token = String(args[i] || "");
+    if (token === "-C" || token === "-c" || token === "--git-dir" || token === "--work-tree" || token === "--namespace") {
+      i++;
+      continue;
+    }
+    if (token.startsWith("-")) continue;
+    return token.toLowerCase();
+  }
+  return "";
+}
+function getGitRepoDirArg(args) {
+  if (!Array.isArray(args)) return "";
+  for (let i = 0; i < args.length - 1; i++) {
+    if (args[i] === "-C") return String(args[i + 1] || "");
+  }
+  return "";
+}
+function normalizeProxyEntry(value, defaultScheme = "http") {
+  const cleaned = String(value || "").trim();
+  if (!cleaned) return "";
+  if (/^socks:\/\//i.test(cleaned)) {
+    return `socks5h://${cleaned.slice("socks://".length)}`;
+  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(cleaned)) {
+    return cleaned;
+  }
+  return `${defaultScheme}://${cleaned}`;
+}
+function parseWindowsProxyServer(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  if (text.includes("=")) {
+    const map2 = {};
+    for (const part of text.split(";")) {
+      const idx = part.indexOf("=");
+      if (idx <= 0) continue;
+      const key = part.slice(0, idx).trim().toLowerCase();
+      const val = part.slice(idx + 1).trim();
+      if (key && val) map2[key] = val;
+    }
+    const httpProxy = map2.http ? normalizeProxyEntry(map2.http, "http") : "";
+    const httpsProxy = map2.https ? normalizeProxyEntry(map2.https, "http") : "";
+    const socksProxy = map2.socks ? normalizeProxyEntry(map2.socks, "socks5h") : "";
+    const resolvedHttps = httpsProxy || httpProxy || socksProxy;
+    const resolvedHttp = httpProxy || httpsProxy || socksProxy;
+    if (!resolvedHttp && !resolvedHttps) return null;
+    return { http: resolvedHttp, https: resolvedHttps, raw: text };
+  }
+  const normalized = normalizeProxyEntry(text, "http");
+  if (!normalized) return null;
+  return { http: normalized, https: normalized, raw: text };
+}
+function detectWindowsSystemProxy({ force = false } = {}) {
+  const disabled = { enabled: false, http: "", https: "", raw: "" };
+  if (process.platform !== "win32") return disabled;
+  const now = Date.now();
+  if (!force && winProxyCache.value && now - winProxyCache.checkedAt < WIN_PROXY_CACHE_TTL_MS) {
+    return winProxyCache.value;
+  }
+  let result = disabled;
   try {
-    const env = nonInteractive ? { ...process.env, GIT_TERMINAL_PROMPT: "0" } : process.env;
+    const out = execFileSync(
+      "reg.exe",
+      ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 3e3
+      }
+    );
+    const enableMatch = out.match(/^\s*ProxyEnable\s+REG_DWORD\s+(0x[0-9a-f]+|\d+)/im);
+    const enabled = enableMatch ? Number.parseInt(enableMatch[1], enableMatch[1].toLowerCase().startsWith("0x") ? 16 : 10) === 1 : false;
+    if (enabled) {
+      const serverMatch = out.match(/^\s*ProxyServer\s+REG_(?:SZ|EXPAND_SZ)\s+(.+)$/im);
+      const parsed = serverMatch ? parseWindowsProxyServer(serverMatch[1]) : null;
+      if (parsed) {
+        result = { enabled: true, ...parsed };
+      }
+    }
+  } catch {
+    result = disabled;
+  }
+  winProxyCache = { checkedAt: now, value: result };
+  return result;
+}
+function hasExplicitEnvProxy(envObj = process.env) {
+  return Boolean(
+    envObj.HTTPS_PROXY || envObj.https_proxy || envObj.HTTP_PROXY || envObj.http_proxy || envObj.ALL_PROXY || envObj.all_proxy
+  );
+}
+function hasExplicitGitProxy(repoDir = "") {
+  const now = Date.now();
+  const useRepoDir = repoDir && fs.existsSync(repoDir) ? repoDir : "";
+  const repoKey = useRepoDir || "__global__";
+  const cached2 = gitExplicitProxyCache.get(repoKey);
+  if (cached2 && now - cached2.checkedAt < WIN_PROXY_CACHE_TTL_MS) {
+    return cached2.value;
+  }
+  let configured = false;
+  try {
+    const cfgArgs = useRepoDir ? ["-C", useRepoDir, "config", "--get-regexp", "^(https?\\.proxy|http\\.https://github\\.com\\.proxy)$"] : ["config", "--get-regexp", "^(https?\\.proxy|http\\.https://github\\.com\\.proxy)$"];
+    const out = execFileSync("git", cfgArgs, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 3e3
+    });
+    configured = String(out || "").split(/\r?\n/).some((line) => {
+      const idx = line.indexOf(" ");
+      return idx > 0 && line.slice(idx + 1).trim().length > 0;
+    });
+  } catch {
+    configured = false;
+  }
+  gitExplicitProxyCache.set(repoKey, { checkedAt: now, value: configured });
+  return configured;
+}
+function buildGitExecutionEnv(args, { nonInteractive = false, network } = {}) {
+  const baseEnv = nonInteractive ? { ...process.env, GIT_TERMINAL_PROMPT: "0" } : { ...process.env };
+  const isNetwork = typeof network === "boolean" ? network : GIT_NETWORK_SUBCOMMANDS.has(getGitSubcommand(args));
+  if (!isNetwork || process.platform !== "win32") {
+    return { env: baseEnv, baseEnv, injectedProxies: [] };
+  }
+  if (hasExplicitEnvProxy(baseEnv) || hasExplicitGitProxy(getGitRepoDirArg(args))) {
+    return { env: baseEnv, baseEnv, injectedProxies: [] };
+  }
+  const sysProxy = detectWindowsSystemProxy();
+  if (!sysProxy.enabled || !sysProxy.http && !sysProxy.https) {
+    return { env: baseEnv, baseEnv, injectedProxies: [] };
+  }
+  const env = { ...baseEnv };
+  const injectedProxies = [];
+  if (sysProxy.http) {
+    env.HTTP_PROXY = sysProxy.http;
+    env.http_proxy = sysProxy.http;
+    injectedProxies.push(sysProxy.http);
+  }
+  if (sysProxy.https) {
+    env.HTTPS_PROXY = sysProxy.https;
+    env.https_proxy = sysProxy.https;
+    if (!injectedProxies.includes(sysProxy.https)) injectedProxies.push(sysProxy.https);
+  }
+  if (!env.NO_PROXY && !env.no_proxy) {
+    env.NO_PROXY = "localhost,127.0.0.1,::1";
+    env.no_proxy = "localhost,127.0.0.1,::1";
+  }
+  return { env, baseEnv, injectedProxies };
+}
+function isInjectedProxyError(err, injectedProxies = []) {
+  if (!Array.isArray(injectedProxies) || injectedProxies.length === 0) return false;
+  const stderr = Buffer.isBuffer(err?.stderr) ? err.stderr.toString("utf8") : String(err?.stderr || "");
+  const stdout = Buffer.isBuffer(err?.stdout) ? err.stdout.toString("utf8") : String(err?.stdout || "");
+  const rawMsg = `${stderr}
+${stdout}
+${err?.message || ""}`;
+  if (/Could not resolve proxy|Could not connect to proxy|Proxy CONNECT aborted|Received HTTP code (?:407|502|503|504) from proxy|Unsupported proxy/i.test(
+    rawMsg
+  )) {
+    return true;
+  }
+  const lower = rawMsg.toLowerCase();
+  for (const proxyUrl of injectedProxies) {
+    try {
+      const u = new URL(proxyUrl);
+      const host = (u.hostname || "").toLowerCase();
+      const port = u.port || "";
+      if (host && lower.includes(host) && (!port || rawMsg.includes(port)) && /Failed to connect|Could not connect|Connection refused|Connection reset|timed out|ECONNREFUSED|Recv failure|Empty reply/i.test(
+        rawMsg
+      )) {
+        return true;
+      }
+    } catch {
+    }
+  }
+  return false;
+}
+function runGit(args, { actionLabel = "Git \u64CD\u4F5C", timeout = 3e4, nonInteractive = false, network } = {}) {
+  const { env, baseEnv, injectedProxies } = buildGitExecutionEnv(args, { nonInteractive, network });
+  try {
     return execFileSync("git", args, {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       timeout,
+      maxBuffer: 8 * 1024 * 1024,
       env
     }).trim();
   } catch (err) {
+    if (isInjectedProxyError(err, injectedProxies)) {
+      winProxyCache = { checkedAt: 0, value: null };
+      try {
+        return execFileSync("git", args, {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout,
+          maxBuffer: 8 * 1024 * 1024,
+          env: baseEnv
+        }).trim();
+      } catch (retryErr) {
+        throw new Error(formatGitError(retryErr, actionLabel));
+      }
+    }
     throw new Error(formatGitError(err, actionLabel));
+  }
+}
+async function runGitAsync(args, { timeout = 3e4, maxBuffer = 4 * 1024 * 1024, nonInteractive = false, network } = {}) {
+  const { env, baseEnv, injectedProxies } = buildGitExecutionEnv(args, { nonInteractive, network });
+  try {
+    return await execFileAsync("git", args, {
+      encoding: "utf8",
+      timeout,
+      maxBuffer,
+      env
+    });
+  } catch (err) {
+    if (isInjectedProxyError(err, injectedProxies)) {
+      winProxyCache = { checkedAt: 0, value: null };
+      return await execFileAsync("git", args, {
+        encoding: "utf8",
+        timeout,
+        maxBuffer,
+        env: baseEnv
+      });
+    }
+    throw err;
   }
 }
 function getGlobalGitIdentity() {
@@ -38454,6 +38674,7 @@ function getSyncInfo(vaultDir) {
     sourceHost: manifest?.sourceHost || "",
     pluginsCount: Array.isArray(manifest?.plugins) ? manifest.plugins.length : 0,
     globalSkillsCount: Array.isArray(manifest?.globalSkills) ? manifest.globalSkills.length : 0,
+    globalRulesCount: Array.isArray(manifest?.globalRules) ? manifest.globalRules.length : listBackedUpUserRuleFiles(path.join(targetVault, USER_RULES_BACKUP_DIR)).length,
     deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
     isGitRepo,
     gitRemote,
@@ -38462,6 +38683,141 @@ function getSyncInfo(vaultDir) {
     gitUserEmail: identity.userEmail,
     gitIdentityConfigured: identity.configured
   };
+}
+var USER_RULES_BACKUP_DIR = "_user_rules";
+function collectLocalGlobalRuleFiles(homeGeminiDir = getHomeGeminiDir()) {
+  const base = normalizeFsPath(homeGeminiDir);
+  const found = [];
+  const fixedRelPaths = [
+    "GEMINI.md",
+    "AGENTS.md",
+    path.join("config", "GEMINI.md"),
+    path.join("config", "AGENTS.md")
+  ];
+  for (const rel of fixedRelPaths) {
+    const full = path.join(base, rel);
+    try {
+      if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+        found.push({ rel: rel.replace(/\\/g, "/"), fullPath: full });
+      }
+    } catch {
+    }
+  }
+  const globalRulesDir = path.join(base, "config", "rules");
+  if (fs.existsSync(globalRulesDir)) {
+    const walkRules = (dir, prefix) => {
+      let entries = [];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        const rel = `${prefix}/${entry.name}`;
+        if (entry.isDirectory()) {
+          walkRules(full, rel);
+        } else if (entry.isFile() && /\.md$/i.test(entry.name)) {
+          found.push({ rel, fullPath: full });
+        }
+      }
+    };
+    walkRules(globalRulesDir, "config/rules");
+  }
+  found.sort((a, b) => a.rel.localeCompare(b.rel));
+  return found;
+}
+function listBackedUpUserRuleFiles(rulesBackupRoot) {
+  if (!fs.existsSync(rulesBackupRoot)) return [];
+  const found = [];
+  const walk = (dir, prefix = "") => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(full, rel);
+      else if (entry.isFile() && /\.md$/i.test(entry.name)) found.push(rel);
+    }
+  };
+  walk(rulesBackupRoot, "");
+  found.sort((a, b) => a.localeCompare(b));
+  return found;
+}
+function normalizeRuleTextForCompare(filePath) {
+  return fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
+}
+function isSafeGlobalRuleRelPath(rel) {
+  const norm = String(rel || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!norm || norm.includes("..") || !/\.md$/i.test(norm)) return false;
+  return norm === "GEMINI.md" || norm === "AGENTS.md" || norm === "config/GEMINI.md" || norm === "config/AGENTS.md" || norm.startsWith("config/rules/");
+}
+function backupGlobalUserRulesToVault(vaultDir, homeGeminiDir = getHomeGeminiDir()) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const rulesBackupRoot = path.join(targetVault, USER_RULES_BACKUP_DIR);
+  const localRules = collectLocalGlobalRuleFiles(homeGeminiDir);
+  if (fs.existsSync(rulesBackupRoot)) {
+    fs.rmSync(rulesBackupRoot, { recursive: true, force: true });
+  }
+  const backedUp = [];
+  for (const item of localRules) {
+    const dest = path.join(rulesBackupRoot, ...item.rel.split("/"));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(item.fullPath, dest);
+    backedUp.push(item.rel);
+  }
+  return backedUp;
+}
+function restoreGlobalUserRulesFromVault(vaultDir, dataDir, { updateExisting = true, manifestRules = null, homeGeminiDir = getHomeGeminiDir() } = {}) {
+  const targetVault = normalizeFsPath(vaultDir);
+  const rulesBackupRoot = path.join(targetVault, USER_RULES_BACKUP_DIR);
+  const relList = Array.isArray(manifestRules) && manifestRules.length > 0 ? manifestRules : listBackedUpUserRuleFiles(rulesBackupRoot);
+  const restored = [];
+  const skippedExisting = [];
+  const warnings = [];
+  if (relList.length === 0) return { restored, skippedExisting, warnings };
+  const baseHome = normalizeFsPath(homeGeminiDir);
+  const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const backupBaseDir = path.join(resolveDataDir(dataDir), "rules-backups", stamp);
+  for (const rawRel of relList) {
+    const rel = String(rawRel || "").replace(/\\/g, "/");
+    if (!isSafeGlobalRuleRelPath(rel)) continue;
+    const src = path.join(rulesBackupRoot, ...rel.split("/"));
+    if (!fs.existsSync(src) || !fs.statSync(src).isFile()) continue;
+    const dest = path.join(baseHome, ...rel.split("/"));
+    const resolvedDest = normalizeFsPath(dest);
+    if (!resolvedDest.startsWith(baseHome + path.sep)) continue;
+    try {
+      if (!fs.existsSync(resolvedDest)) {
+        fs.mkdirSync(path.dirname(resolvedDest), { recursive: true });
+        fs.copyFileSync(src, resolvedDest);
+        restored.push(rel);
+      } else {
+        const srcText = normalizeRuleTextForCompare(src);
+        const dstText = normalizeRuleTextForCompare(resolvedDest);
+        if (srcText === dstText) continue;
+        if (!updateExisting) {
+          skippedExisting.push(rel);
+          continue;
+        }
+        const bakPath = path.join(backupBaseDir, ...rel.split("/"));
+        fs.mkdirSync(path.dirname(bakPath), { recursive: true });
+        fs.copyFileSync(resolvedDest, bakPath);
+        fs.copyFileSync(src, resolvedDest);
+        restored.push(rel);
+        warnings.push(`\u5DF2\u66F4\u65B0\u5168\u5C40\u89C4\u5219 ${rel}\uFF08\u672C\u673A\u65E7\u7248\u5DF2\u81EA\u52A8\u5907\u4EFD\u5230 ${bakPath}\uFF09`);
+      }
+    } catch (err) {
+      warnings.push(`\u6062\u590D\u5168\u5C40\u89C4\u5219 ${rel} \u5931\u8D25: ${err.message}`);
+    }
+  }
+  return { restored, skippedExisting, warnings };
 }
 function copyPluginDirForBackup(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
@@ -38516,11 +38872,13 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
       }
     }
   }
+  const backedUpRules = backupGlobalUserRulesToVault(targetVault);
   const manifest = {
     version: 1,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     sourceHost: os.hostname(),
     globalSkills: glCfg.enabledSkills || [],
+    globalRules: backedUpRules,
     plugins: pluginEntries,
     deletedPlugins: Array.from(prevDeleted).sort()
   };
@@ -38557,6 +38915,7 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
     savedDir,
     pluginsCount: pluginEntries.length,
     globalSkillsCount: manifest.globalSkills.length,
+    globalRulesCount: backedUpRules.length,
     deletedPluginsCount: manifest.deletedPlugins.length,
     updatedAt: manifest.updatedAt
   };
@@ -38729,6 +39088,7 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
     toggledStates: 0,
     deletedCleaned: [],
     globalSkillsRestored: 0,
+    globalRulesRestored: [],
     gitStashRef: "",
     warnings: []
   };
@@ -38821,6 +39181,19 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
   const validGlobalSkills = (manifest.globalSkills || []).filter((s) => availableSkillSet.has(s));
   writeGlobalSkillsConfig(validGlobalSkills, targetVault);
   report.globalSkillsRestored = validGlobalSkills.length;
+  const rulesRes = restoreGlobalUserRulesFromVault(targetVault, dataDir, {
+    updateExisting,
+    manifestRules: manifest.globalRules
+  });
+  report.globalRulesRestored = rulesRes.restored;
+  if (rulesRes.skippedExisting.length > 0) {
+    report.warnings.push(
+      `\u4EE5\u4E0B\u672C\u673A\u5DF2\u6709\u5168\u5C40\u89C4\u5219\u56E0\u672A\u52FE\u9009\u300C\u8986\u76D6\u66F4\u65B0\u300D\u5DF2\u4FDD\u7559\u672A\u6539\uFF1A${rulesRes.skippedExisting.join("\u3001")}`
+    );
+  }
+  if (rulesRes.warnings.length > 0) {
+    report.warnings.push(...rulesRes.warnings);
+  }
   const shadowSkills = detectShadowingStandaloneSkills(targetVault, manifest);
   if (shadowSkills.length > 0) {
     const staleCount = shadowSkills.filter((x) => x.differs).length;
@@ -38914,7 +39287,8 @@ function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
   runGit(["-C", targetVault, "push", "-u", "origin", "main"], {
     actionLabel: "\u63A8\u9001\u5230 GitHub",
     timeout: 24e4,
-    nonInteractive: true
+    nonInteractive: true,
+    network: true
   });
   return {
     pushed: true,
@@ -38974,8 +39348,9 @@ function gitPullVaultBackup({
     try {
       runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
         actionLabel: "\u4ECE Git \u62C9\u53D6\u6700\u65B0\u5907\u4EFD",
-        timeout: 9e4,
-        nonInteractive: true
+        timeout: 24e4,
+        nonInteractive: true,
+        network: true
       });
     } catch (err) {
       if (stashRef) {
@@ -39012,8 +39387,9 @@ function gitPullVaultBackup({
       try {
         runGit(["clone", resolvedUrl, cloneTmp], {
           actionLabel: "\u514B\u9686 Git \u5907\u4EFD\u4ED3\u5E93",
-          timeout: 12e4,
-          nonInteractive: true
+          timeout: 24e4,
+          nonInteractive: true,
+          network: true
         });
         for (const e of fs.readdirSync(cloneTmp, { withFileTypes: true })) {
           const srcPath = path.join(cloneTmp, e.name);
@@ -39035,8 +39411,9 @@ function gitPullVaultBackup({
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       runGit(["clone", resolvedUrl, dest], {
         actionLabel: "\u514B\u9686 Git \u5907\u4EFD\u4ED3\u5E93",
-        timeout: 12e4,
-        nonInteractive: true
+        timeout: 24e4,
+        nonInteractive: true,
+        network: true
       });
     }
   }
@@ -39378,19 +39755,19 @@ function checkPluginSelfUpdate({ force = false } = {}) {
   let remoteCommit = "";
   let error62 = "";
   try {
-    const out = execFileSync("git", ["ls-remote", repoUrl, "refs/heads/main"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 1e4,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }
-    }).trim();
+    const out = runGit(["ls-remote", repoUrl, "refs/heads/main"], {
+      actionLabel: "\u68C0\u67E5\u63D2\u4EF6\u66F4\u65B0",
+      timeout: 15e3,
+      nonInteractive: true,
+      network: true
+    });
     const firstToken = out.split(/\s+/)[0] || "";
     if (/^[0-9a-f]{40}$/i.test(firstToken)) {
       remoteFull = firstToken;
       remoteCommit = firstToken.slice(0, 7);
     }
   } catch (err) {
-    error62 = formatGitError(err, "\u68C0\u67E5\u63D2\u4EF6\u66F4\u65B0");
+    error62 = err instanceof Error ? err.message : formatGitError(err, "\u68C0\u67E5\u63D2\u4EF6\u66F4\u65B0");
   }
   const hasUpdate = Boolean(remoteFull && (!localFull || remoteFull !== localFull));
   const result = {
@@ -39438,13 +39815,15 @@ function runPluginSelfUpdate() {
     }
     runGit(["-C", pluginRoot, "fetch", "origin", "main"], {
       actionLabel: "\u83B7\u53D6\u8FDC\u7AEF\u6700\u65B0\u7248\u672C",
-      timeout: 45e3,
-      nonInteractive: true
+      timeout: 6e4,
+      nonInteractive: true,
+      network: true
     });
     runGit(["-C", pluginRoot, "pull", "--ff-only", "origin", "main"], {
       actionLabel: "\u66F4\u65B0\u672C\u5730 Skill \u4ED3\u5E93\u63D2\u4EF6",
-      timeout: 6e4,
-      nonInteractive: true
+      timeout: 9e4,
+      nonInteractive: true,
+      network: true
     });
     try {
       newCommit = execFileSync("git", ["-C", pluginRoot, "rev-parse", "--short", "HEAD"], {
@@ -39461,8 +39840,9 @@ function runPluginSelfUpdate() {
     try {
       runGit(["clone", "--depth", "1", "--branch", "main", repoUrl, cloneTmp], {
         actionLabel: "\u4E0B\u8F7D\u6700\u65B0\u63D2\u4EF6\u7248\u672C",
-        timeout: 9e4,
-        nonInteractive: true
+        timeout: 12e4,
+        nonInteractive: true,
+        network: true
       });
       const copyEntries = ["dist", "src", "assets", "skills", "plugin.json", "package.json", "README.md", "mcp_config.json", "hooks.json", "start-web.sh", "\u542F\u52A8Skill\u4ED3\u5E93\u9762\u677F.bat"];
       for (const rel of copyEntries) {
@@ -39526,16 +39906,15 @@ function writeUpstreamCache(dataDir, cache) {
   }
 }
 async function queryGitRemoteHead(repoUrl, branch = "") {
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
   const refsToTry = branch ? [`refs/heads/${branch}`, "HEAD"] : ["HEAD"];
   let lastErr = null;
   for (const ref of refsToTry) {
     try {
-      const { stdout } = await execFileAsync("git", ["ls-remote", repoUrl, ref], {
-        encoding: "utf8",
-        timeout: 12e3,
+      const { stdout } = await runGitAsync(["ls-remote", repoUrl, ref], {
+        timeout: 15e3,
         maxBuffer: 2 * 1024 * 1024,
-        env
+        nonInteractive: true,
+        network: true
       });
       const firstLine = String(stdout || "").trim().split(/\r?\n/)[0] || "";
       const token = firstLine.split(/\s+/)[0] || "";
@@ -39784,11 +40163,11 @@ async function updatePackFromUpstream({
       const cloneArgs = ["clone", "--depth", "1"];
       if (src.branch) cloneArgs.push("--branch", src.branch);
       cloneArgs.push(src.repoUrl, cloneDir);
-      await execFileAsync("git", cloneArgs, {
-        encoding: "utf8",
-        timeout: 9e4,
+      await runGitAsync(cloneArgs, {
+        timeout: 15e4,
         maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+        nonInteractive: true,
+        network: true
       });
       const { stdout: headOut } = await execFileAsync("git", ["-C", cloneDir, "rev-parse", "HEAD"], {
         encoding: "utf8",
@@ -40049,8 +40428,9 @@ async function updateExtensionFromUpstream({
     if (src.branch) pullArgs.push(src.branch);
     runGit(pullArgs, {
       actionLabel: `\u62C9\u53D6\u300C${ext.title}\u300DGitHub \u66F4\u65B0`,
-      timeout: 6e4,
-      nonInteractive: true
+      timeout: 12e4,
+      nonInteractive: true,
+      network: true
     });
     headCommit = readLocalExtensionCommit(ext.pluginPath);
     updatedFilesCount = prevHead && headCommit && prevHead !== headCommit ? 1 : 0;
@@ -40061,11 +40441,11 @@ async function updateExtensionFromUpstream({
       const cloneArgs = ["clone", "--depth", "1"];
       if (src.branch) cloneArgs.push("--branch", src.branch);
       cloneArgs.push(src.repoUrl, cloneDir);
-      await execFileAsync("git", cloneArgs, {
-        encoding: "utf8",
-        timeout: 9e4,
+      await runGitAsync(cloneArgs, {
+        timeout: 15e4,
         maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }
+        nonInteractive: true,
+        network: true
       });
       const { stdout: headOut } = await execFileAsync("git", ["-C", cloneDir, "rev-parse", "HEAD"], {
         encoding: "utf8",
