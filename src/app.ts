@@ -839,8 +839,10 @@ function formatVersionLabel(rawVersion?: string, shortCommit?: string): { text: 
   const v = String(rawVersion || "").trim();
   const c = String(shortCommit || "").trim();
   if (v) {
-    const text = /^[a-z]/i.test(v) ? v : `v${v}`;
-    const title = c ? `当前版本 ${text}（Git 提交 ${c}）` : `当前版本 ${text}`;
+    const full = /^[a-z]/i.test(v) ? v : `v${v}`;
+    const semverMatch = full.match(/^(v?\d+\.\d+(?:\.\d+)?)(?:[-+].+)$/i);
+    const text = full.length > 12 && semverMatch ? semverMatch[1] : full;
+    const title = c ? `当前版本 ${full}（Git 提交 ${c}）` : `当前版本 ${full}`;
     return { text, title };
   }
   if (c) {
@@ -978,6 +980,16 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
       </div>`
     : "";
 
+  const packMetaParts = [
+    stateBadge,
+    pack.isBundle ? `<span class="meta-sep">${pack.skillCount} 技能</span>` : "",
+    !pack.exportable ? `<span class="meta-warn" title="${escapeHtml(pack.exportBlockReason)}">仅 Antigravity</span>` : "",
+  ].filter(Boolean);
+  const packMetaHtml =
+    packMetaParts.length > 0
+      ? `<span class="head-meta">${packMetaParts.join(`<span class="meta-dot">·</span>`)}</span>`
+      : "";
+
   return `
     <div class="pack-card state-${packState}">
       <div class="pack-top">
@@ -992,15 +1004,15 @@ function renderPackCard(pack: PackItem, scope: "workspace" | "global"): string {
 
         <div class="pack-main" data-action="${isWs ? "expand-pack" : "expand-global-pack"}" data-pack="${escapeHtml(pack.id)}">
           <div class="pack-head">
-            <span class="pack-title">${escapeHtml(pack.title)}</span>
-            ${renderVersionBadge(pack.version, pack.versionCommit || pack.upstreamSources?.[0]?.localCommitShort)}
-            ${pack.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
-            ${packUp?.hasUpdate ? `<span class="badge official">有更新</span>` : pack.isMixedGithubPack ? `<span class="badge warn" title="包含多个不同 GitHub 仓库，展开后可一键安全拆分">多仓混包</span>` : ""}
-            ${pack.isBundle ? `<span class="meta-sep">· ${pack.skillCount} 技能</span>` : ""}
-            ${stateBadge}
-            ${!pack.exportable ? `<span class="meta-warn" title="${escapeHtml(pack.exportBlockReason)}">· 仅 Antigravity</span>` : ""}
+            <span class="pack-title" title="${escapeHtml(pack.title)}">${escapeHtml(pack.title)}</span>
+            <span class="head-badges">
+              ${renderVersionBadge(pack.version, pack.versionCommit || pack.upstreamSources?.[0]?.localCommitShort)}
+              ${pack.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
+              ${packUp?.hasUpdate ? `<span class="badge official">有更新</span>` : pack.isMixedGithubPack ? `<span class="badge warn" title="包含多个不同 GitHub 仓库，展开后可一键安全拆分">多仓混包</span>` : ""}
+            </span>
+            ${packMetaHtml}
           </div>
-          <div class="pack-desc">${escapeHtml(pack.description)}</div>
+          <div class="pack-desc" title="${escapeHtml(pack.description)}">${escapeHtml(pack.description)}</div>
         </div>
 
         <div class="pack-right">
@@ -1080,9 +1092,15 @@ function renderExtensionCard(ext: ExtensionItem): string {
     </div>`;
   }
 
+  const fullExtVer = ext.version ? (/^[a-z]/i.test(ext.version) ? ext.version : `v${ext.version}`) : "";
   const detailsHtml = isExpanded
     ? `<div class="ext-details">
         <div class="ext-details-desc">${escapeHtml(descText)}</div>
+        ${
+          fullExtVer.length > 12
+            ? `<div class="ext-gh-row"><span class="muted">完整版本：</span><code>${escapeHtml(fullExtVer)}</code></div>`
+            : ""
+        }
         ${
           ext.skillNames && ext.skillNames.length > 0
             ? `<div class="ext-skill-chips">
@@ -1101,6 +1119,13 @@ function renderExtensionCard(ext: ExtensionItem): string {
         }
       </div>`
     : "";
+
+  const extMetaParts = [
+    ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`,
+    ext.hasMcp ? `<span class="meta-sep">含 MCP</span>` : "",
+    ext.skillCount > 0 ? `<span class="meta-sep">${ext.skillCount} 技能</span>` : "",
+  ].filter(Boolean);
+  const extMetaHtml = `<span class="head-meta">${extMetaParts.join(`<span class="meta-dot">·</span>`)}</span>`;
 
   return `
     <div class="ext-card ${ext.enabled ? "ext-on" : ""}">
@@ -1123,12 +1148,12 @@ function renderExtensionCard(ext: ExtensionItem): string {
         <div class="ext-main" data-action="expand-ext" data-ext-dir="${escapeHtml(ext.dirName)}">
           <div class="ext-head">
             <span class="ext-title" title="${escapeHtml(ext.title)}">${escapeHtml(ext.title)}</span>
-            ${renderVersionBadge(ext.version, ext.upstreamSource?.localCommitShort)}
-            ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : `<span class="badge">${escapeHtml(ext.kind)}</span>`}
-            ${live?.hasUpdate ? `<span class="badge official">有更新</span>` : ""}
-            ${ext.enabled ? `<span class="status-dot ok"><i class="dot"></i>已开启</span>` : `<span class="meta-sep">已关闭</span>`}
-            ${ext.hasMcp ? `<span class="meta-sep">· 含 MCP</span>` : ""}
-            ${ext.skillCount > 0 ? `<span class="meta-sep">· ${ext.skillCount} 技能</span>` : ""}
+            <span class="head-badges">
+              ${renderVersionBadge(ext.version, ext.upstreamSource?.localCommitShort)}
+              ${ext.isOfficial ? `<span class="badge official">官方插件</span>` : `<span class="badge">${escapeHtml(ext.kind)}</span>`}
+              ${live?.hasUpdate ? `<span class="badge official">有更新</span>` : ""}
+            </span>
+            ${extMetaHtml}
           </div>
           <div class="ext-desc" title="${escapeHtml(descText)}">${escapeHtml(descText)}</div>
         </div>
@@ -1578,12 +1603,14 @@ function renderExportTab(): string {
           </label>
           <div class="pack-main">
             <div class="pack-head">
-              <span class="pack-title">${escapeHtml(p.title)}</span>
-              ${p.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
-              <span class="badge bundle">套装 · ${p.exportableCount} 技能</span>
-              ${checked ? `<span class="badge ok">已选中打包</span>` : ""}
+              <span class="pack-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</span>
+              <span class="head-badges">
+                ${p.isOfficial ? `<span class="badge official">官方插件</span>` : ""}
+                <span class="badge bundle">套装 · ${p.exportableCount} 技能</span>
+                ${checked ? `<span class="badge ok">已选中打包</span>` : ""}
+              </span>
             </div>
-            <div class="pack-desc">${escapeHtml(p.description)}</div>
+            <div class="pack-desc" title="${escapeHtml(p.description)}">${escapeHtml(p.description)}</div>
           </div>
         </div>
       </div>`;
@@ -2054,8 +2081,8 @@ function render() {
                     <span class="update-dot"></span>
                     <span>发现新版本 · 一键更新</span>
                   </button>`
-                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.2")}）">
-                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.2")}</span>
+                : `<button class="update-pill" data-action="check-self-update" ${checkingSelfUpdate ? "disabled" : ""} title="自动检测 GitHub 最新版本（当前 v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.3")}）">
+                    <span>v${escapeHtml(selfUpdateInfo?.currentVersion || "2.13.3")}</span>
                     <span class="update-sep">·</span>
                     <span>${checkingSelfUpdate ? "检测中..." : "检查更新"}</span>
                   </button>`
