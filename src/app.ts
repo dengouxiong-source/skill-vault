@@ -217,16 +217,44 @@ interface ExtensionItem {
   pluginPath: string;
 }
 
+interface SyncSelfCheckItem {
+  id: string;
+  label: string;
+  status: "pass" | "warn" | "fail";
+  summary: string;
+  details?: string[];
+}
+
+interface SyncSelfCheckReport {
+  checkedAt: string;
+  mode: "push" | "pull" | "snapshot" | "manual";
+  ok: boolean;
+  status: "pass" | "warn" | "fail";
+  passCount: number;
+  warnCount: number;
+  failCount: number;
+  totalCount: number;
+  localHead?: string;
+  remoteHead?: string;
+  checks: SyncSelfCheckItem[];
+}
+
 interface SyncInfo {
   hasSnapshot: boolean;
+  manifestVersion?: number;
   updatedAt: string;
   sourceHost: string;
+  vaultSkillsCount?: number;
+  looseSkillsCount?: number;
+  untrackedLooseSkills?: string[];
   pluginsCount: number;
   globalSkillsCount: number;
   globalRulesCount?: number;
   deletedPluginsCount: number;
+  deletedSkillsCount?: number;
   isGitRepo: boolean;
   gitRemote: string;
+  localHead?: string;
   gitInstalled?: boolean;
   gitUserName?: string;
   gitUserEmail?: string;
@@ -240,10 +268,14 @@ interface SyncReport {
   installedOfficial: string[];
   toggledStates: number;
   deletedCleaned: string[];
+  deletedSkillsCleaned?: string[];
   globalSkillsRestored: number;
+  looseSkillsRestored?: string[];
+  looseSkillsUpdated?: string[];
   globalRulesRestored?: string[];
   gitStashRef?: string;
   warnings: string[];
+  selfCheck?: SyncSelfCheckReport | null;
 }
 
 interface VaultState {
@@ -261,8 +293,20 @@ interface VaultState {
   importables: ImportableItem[];
   installedExtensions: ExtensionItem[];
   syncInfo?: SyncInfo;
-  syncSnapshot?: { savedDir: string; pluginsCount: number; globalSkillsCount: number; globalRulesCount?: number; updatedAt: string } | null;
+  syncSnapshot?: {
+    savedDir: string;
+    vaultSkillsCount?: number;
+    looseSkillsCount?: number;
+    autoCollectedLooseSkills?: string[];
+    autoUpdatedLooseSkills?: string[];
+    pluginsCount: number;
+    globalSkillsCount: number;
+    globalRulesCount?: number;
+    updatedAt: string;
+    selfCheck?: SyncSelfCheckReport | null;
+  } | null;
   syncReport?: SyncReport | null;
+  syncSelfCheck?: SyncSelfCheckReport | null;
   gitConfigResult?: { userName: string; userEmail: string; commands: string[] } | null;
   syncPush?: {
     pushed: boolean;
@@ -271,7 +315,19 @@ interface VaultState {
     userName: string;
     userEmail: string;
     pushedAt: string;
-    snapshot: { savedDir: string; pluginsCount: number; globalSkillsCount: number; globalRulesCount?: number };
+    localHead?: string;
+    remoteHead?: string;
+    selfCheck?: SyncSelfCheckReport | null;
+    snapshot: {
+      savedDir: string;
+      vaultSkillsCount?: number;
+      looseSkillsCount?: number;
+      autoCollectedLooseSkills?: string[];
+      autoUpdatedLooseSkills?: string[];
+      pluginsCount: number;
+      globalSkillsCount: number;
+      globalRulesCount?: number;
+    };
   } | null;
   installed?: string[];
   packagedPlugin?: { pluginName: string; pluginDir: string; skillCount: number } | null;
@@ -340,7 +396,7 @@ const isStandaloneWeb =
   window.location.protocol.startsWith("http") &&
   window.self === window.top;
 
-const mcpApp = isStandaloneWeb ? null : new App({ name: "Skill 仓库", version: "2.3.0" }, {});
+const mcpApp = isStandaloneWeb ? null : new App({ name: "Skill 仓库", version: "2.16.0" }, {});
 
 let state: VaultState | null = null;
 let currentTab: TabKey = "global";
@@ -404,6 +460,7 @@ let snapshotSaveMode: "current" | "custom" = "current";
 let snapshotCustomDir = "";
 let lastSnapshotSavedDir = "";
 let lastSyncReport: SyncReport | null = null;
+let lastSyncSelfCheck: SyncSelfCheckReport | null = null;
 let selfUpdateInfo: SelfUpdateInfo | null = null;
 let checkingSelfUpdate = false;
 let selfUpdateCheckedOnce = false;
@@ -508,6 +565,7 @@ const LONG_RUNNING_TOOLS = new Set([
   "app_sync_git_pull",
   "app_sync_restore",
   "app_sync_snapshot",
+  "app_sync_self_check",
   "app_install_skill",
   "app_update_pack_upstream",
   "app_update_extension_upstream",
@@ -582,6 +640,13 @@ function applyState(next: VaultState | null) {
   }
   if (next.syncSnapshot?.savedDir) lastSnapshotSavedDir = next.syncSnapshot.savedDir;
   if (next.syncReport) lastSyncReport = next.syncReport;
+  const nextCheck =
+    next.syncSelfCheck ||
+    next.syncReport?.selfCheck ||
+    next.syncPush?.selfCheck ||
+    next.syncSnapshot?.selfCheck ||
+    null;
+  if (nextCheck) lastSyncSelfCheck = nextCheck;
   const exportablePackIds = new Set(next.packs.filter((p) => p.exportable).map((p) => p.id));
   exportSelectedPackIds = new Set(
     Array.from(exportSelectedPackIds).filter((id) => exportablePackIds.has(id))
@@ -1785,6 +1850,69 @@ function buildGitConfigCmdPreview(name: string, email: string): string {
   return `git config --global user.name "${safeName}" && git config --global user.email "${safeEmail}"`;
 }
 
+function renderSyncSelfCheckCard(check: SyncSelfCheckReport | null): string {
+  if (!check) return "";
+  const modeLabelMap: Record<SyncSelfCheckReport["mode"], string> = {
+    push: "推送后全量自检",
+    pull: "拉取后全量自检",
+    snapshot: "快照后全量自检",
+    manual: "手动全量自检",
+  };
+  const badgeClass = check.status === "pass" ? "ok" : check.status === "warn" ? "warn" : "err";
+  const badgeText =
+    check.status === "pass"
+      ? `自检全部通过 (${check.passCount}/${check.totalCount})`
+      : check.status === "warn"
+        ? `自检有提醒 (${check.passCount} 通过 · ${check.warnCount} 提醒)`
+        : `自检发现异常 (${check.failCount} 失败 · ${check.warnCount} 提醒)`;
+  const timeStr = check.checkedAt ? new Date(check.checkedAt).toLocaleTimeString("zh-CN") : "";
+  const commitText =
+    check.localHead && check.remoteHead
+      ? check.localHead === check.remoteHead
+        ? `本地/远端提交一致：${check.localHead}`
+        : `本地 ${check.localHead} ≠ 远端 ${check.remoteHead}`
+      : check.localHead
+        ? `本地提交：${check.localHead}`
+        : "";
+
+  return `
+    <div class="self-check-card status-${check.status}">
+      <div class="self-check-head">
+        <div class="export-result-head">
+          <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+          <span class="strong-label">${escapeHtml(modeLabelMap[check.mode] || "全量同步自检")}</span>
+          ${commitText ? `<code class="sync-meta-code">${escapeHtml(commitText)}</code>` : ""}
+        </div>
+        ${timeStr ? `<span class="muted small-note">${escapeHtml(timeStr)}</span>` : ""}
+      </div>
+      <div class="self-check-list">
+        ${check.checks
+          .map((item) => {
+            const dotCls = item.status === "pass" ? "ok" : item.status === "warn" ? "warn" : "err";
+            const statusText = item.status === "pass" ? "通过" : item.status === "warn" ? "提醒" : "异常";
+            const detailsHtml =
+              item.details && item.details.length > 0
+                ? `<div class="self-check-details">${item.details.map((d) => `<div>· ${escapeHtml(d)}</div>`).join("")}</div>`
+                : "";
+            return `
+              <div class="self-check-row">
+                <span class="self-check-dot ${dotCls}" title="${statusText}"></span>
+                <div class="self-check-body">
+                  <div class="self-check-main">
+                    <span class="self-check-label">${escapeHtml(item.label)}</span>
+                    <span class="self-check-summary">${escapeHtml(item.summary)}</span>
+                  </div>
+                  ${detailsHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+  `;
+}
+
 function renderSyncTab(): string {
   if (!state) return "";
   const info = state.syncInfo;
@@ -1793,34 +1921,35 @@ function renderSyncTab(): string {
   const gitIdentityReady = Boolean(info?.gitIdentityConfigured);
   const isGitConfigFolded = foldGitConfig !== null ? foldGitConfig : gitIdentityReady;
   const cmdPreview = buildGitConfigCmdPreview(gitUserNameInput, gitUserEmailInput);
+  const untrackedLoose = info?.untrackedLooseSkills || [];
 
   return `
     <div class="page-head">
       <h2>换机同步</h2>
-      <p class="page-sub">备份 Skill 仓库、插件镜像、<span class="nowrap-inline">全局规则（<code>GEMINI.md</code>）</span>与启停状态，换机一键还原。</p>
+      <p class="page-sub">全量备份与拉取 Skill 仓库、本机散装学习技能、插件镜像、<span class="nowrap-inline">全局规则（<code>GEMINI.md</code>）</span>与启停状态，并自动执行全量自检。</p>
     </div>
 
     <div class="sync-overview-card">
       <div class="kpi-grid">
         <div class="kpi-cell">
           <span class="kpi-label">同步快照</span>
-          <span class="kpi-val ${info?.hasSnapshot ? "accent" : "warn"}">${info?.hasSnapshot ? "已生成" : "未生成"}</span>
+          <span class="kpi-val ${info?.hasSnapshot ? "accent" : "warn"}">${info?.hasSnapshot ? `v${info?.manifestVersion || 1} 已生成` : "未生成"}</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">仓库 Skill</span>
+          <span class="kpi-val">${info?.vaultSkillsCount ?? state.skills.length}</span>
         </div>
         <div class="kpi-cell">
           <span class="kpi-label">已备插件</span>
           <span class="kpi-val">${info?.pluginsCount ?? 0}</span>
         </div>
-        <div class="kpi-cell">
-          <span class="kpi-label">全局常驻</span>
-          <span class="kpi-val">${info?.globalSkillsCount ?? 0}</span>
+        <div class="kpi-cell kpi-cell-half">
+          <span class="kpi-label">全局常驻 / 规则</span>
+          <span class="kpi-val">${info?.globalSkillsCount ?? 0} / ${info?.globalRulesCount ?? 0}</span>
         </div>
         <div class="kpi-cell kpi-cell-half">
-          <span class="kpi-label">全局规则</span>
-          <span class="kpi-val">${info?.globalRulesCount ?? 0}</span>
-        </div>
-        <div class="kpi-cell kpi-cell-half">
-          <span class="kpi-label">删除记录</span>
-          <span class="kpi-val">${info?.deletedPluginsCount ?? 0}</span>
+          <span class="kpi-label">删除墓碑</span>
+          <span class="kpi-val">${(info?.deletedPluginsCount ?? 0) + (info?.deletedSkillsCount ?? 0)}</span>
         </div>
         <div class="kpi-cell kpi-cell-wide">
           <span class="kpi-label">Git 身份</span>
@@ -1831,14 +1960,24 @@ function renderSyncTab(): string {
         <div class="sync-meta-line">
           <span class="sync-meta-item"><span class="meta-key">最近快照</span><code class="sync-meta-code" title="${escapeHtml(timeText)}">${escapeHtml(timeText)}</code></span>
           ${info?.sourceHost ? `<span class="sync-meta-item"><span class="meta-key">来源设备</span><code class="sync-meta-code" title="${escapeHtml(info.sourceHost)}">${escapeHtml(info.sourceHost)}</code></span>` : ""}
+          ${info?.localHead ? `<span class="sync-meta-item"><span class="meta-key">本地提交</span><code class="sync-meta-code">${escapeHtml(info.localHead)}</code></span>` : ""}
         </div>
         ${info?.gitRemote ? `<div class="sync-meta-line"><span class="sync-meta-item"><span class="meta-key">远端仓库</span><code class="sync-meta-code" title="${escapeHtml(info.gitRemote)}">${escapeHtml(info.gitRemote)}</code></span></div>` : ""}
       </div>
+      <div class="sync-overview-actions">
+        <button class="btn btn-tonal btn-sm" data-action="sync-self-check">运行全量同步自检</button>
+        ${
+          untrackedLoose.length > 0
+            ? `<span class="badge warn" title="${escapeHtml(untrackedLoose.join("、"))}">发现 ${untrackedLoose.length} 项未入库散装技能（推送时将自动收录）</span>`
+            : `<span class="badge ok">本机散装技能已对齐</span>`
+        }
+      </div>
+      ${renderSyncSelfCheckCard(lastSyncSelfCheck)}
     </div>
 
     <section class="card-block">
-      <h3>旧电脑备份与推送</h3>
-      <p class="muted desc-p">生成同步快照会把当前本机全部扩展插件（官方市场 ID + 第三方扩展完整镜像）、启停状态、全局常驻配置和删除记录一并存入本地 Skill 文件夹，拷到新电脑即可直接同步恢复。</p>
+      <h3>旧电脑全量备份与推送</h3>
+      <p class="muted desc-p">生成快照时会自动扫描并收录 <code>~/.gemini/config/skills/</code> 下的本机自定义/学习沉淀技能，生成全量 Skill 文件指纹、非官方扩展镜像、全局规则与删除墓碑，并在推送后自动校验本地与远端提交一致。</p>
       <div class="form-col">
         <div class="export-actions">
           <button class="btn btn-primary btn-md" data-action="toggle-snapshot-picker">一键生成换机同步快照</button>
@@ -1941,7 +2080,7 @@ function renderSyncTab(): string {
         <label class="field-label" style="margin-top:6px;">推送到你自己的 GitHub 私有仓库（如 <code class="nowrap-inline">用户名/my-skills-backup</code>，需本机已登录 Git 凭据 / PAT）</label>
         <div class="ws-select-row">
           <input id="sync-remote-input" class="input" placeholder="例如：dengouxiong-source/my-skills-backup 或完整 https://github.com/..." value="${escapeHtml(syncRemoteUrl)}" />
-          <button class="btn btn-primary btn-md" data-action="sync-git-push">快照并推送到 GitHub</button>
+          <button class="btn btn-primary btn-md" data-action="sync-git-push">全量快照并推送（含自检）</button>
         </div>
 
         ${
@@ -1969,8 +2108,8 @@ function renderSyncTab(): string {
     </section>
 
     <section class="card-block">
-      <h3>新电脑拉取与恢复</h3>
-      <p class="muted desc-p">在新电脑安装好 <code>skill-vault</code> 插件后，选择下面任意一种方式，即可自动安装官方插件、还原第三方扩展、恢复开关状态，并同步清理已删除的旧插件。</p>
+      <h3>新电脑全量拉取与恢复</h3>
+      <p class="muted desc-p">拉取时先执行全量 <code>git fetch --prune</code> 刷新远端全部提交，再全量还原 Skill、散装自定义技能、官方与第三方插件、全局规则及启停状态，同步清理已删墓碑（先备份再删），最后自动完成 8 项全量自检。</p>
 
       <div class="form-col">
         <div class="sync-method-block">
@@ -1986,7 +2125,7 @@ function renderSyncTab(): string {
           <label class="field-label strong-label">方式 B：从私有 Git 备份库拉取并一键恢复（自动同步到当前仓库 <code>${escapeHtml(state.vaultDir)}</code>）</label>
           <div class="ws-select-row">
             <input id="sync-pull-remote" class="input" placeholder="你的私有 Git 备份库地址，例如：dengouxiong-source/my-skills-backup" value="${escapeHtml(syncRemoteUrl)}" />
-            <button class="btn btn-primary btn-md" data-action="sync-git-pull">从 Git 拉取并一键恢复</button>
+            <button class="btn btn-primary btn-md" data-action="sync-git-pull">全量拉取、恢复并自检</button>
           </div>
         </div>
 
@@ -2022,6 +2161,9 @@ function renderSyncTab(): string {
                 <span class="export-result-name">全局常驻已恢复 ${lastSyncReport.globalSkillsRestored} 项 · 已同步 ${lastSyncReport.toggledStates} 个扩展启停状态</span>
               </div>
               ${lastSyncReport.globalRulesRestored && lastSyncReport.globalRulesRestored.length > 0 ? `<div class="export-result-path">已恢复全局规则：<code>${escapeHtml(lastSyncReport.globalRulesRestored.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.looseSkillsRestored && lastSyncReport.looseSkillsRestored.length > 0 ? `<div class="export-result-path">已还原散装自定义技能：<code>${escapeHtml(lastSyncReport.looseSkillsRestored.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.looseSkillsUpdated && lastSyncReport.looseSkillsUpdated.length > 0 ? `<div class="export-result-path">已覆盖更新散装自定义技能：<code>${escapeHtml(lastSyncReport.looseSkillsUpdated.join("、"))}</code></div>` : ""}
+              ${lastSyncReport.deletedSkillsCleaned && lastSyncReport.deletedSkillsCleaned.length > 0 ? `<div class="export-result-path">已按墓碑清理本机旧散装技能（已先备份）：<code>${escapeHtml(lastSyncReport.deletedSkillsCleaned.join("、"))}</code></div>` : ""}
               ${lastSyncReport.installedOfficial.length > 0 ? `<div class="export-result-path">已自动安装官方插件：<code>${escapeHtml(lastSyncReport.installedOfficial.join("、"))}</code></div>` : ""}
               ${lastSyncReport.restoredPlugins.length > 0 ? `<div class="export-result-path">已还原第三方扩展：<code>${escapeHtml(lastSyncReport.restoredPlugins.join("、"))}</code></div>` : ""}
               ${lastSyncReport.updatedPlugins && lastSyncReport.updatedPlugins.length > 0 ? `<div class="export-result-path">已覆盖更新本地备份插件：<code>${escapeHtml(lastSyncReport.updatedPlugins.join("、"))}</code></div>` : ""}
@@ -3079,7 +3221,7 @@ function bindEvents() {
             render();
             return;
           }
-          setBusy("正在生成快照并推送整个 Skill 仓库到 GitHub...");
+          setBusy("正在自动收录散装技能、生成全量快照并推送到 GitHub（推后将自动自检）...");
           const res = await callServerResult<VaultState>("app_sync_git_push", {
             remoteUrl: remoteTrimmed || undefined,
             userName: gitUserNameInput.trim() || undefined,
@@ -3091,14 +3233,37 @@ function bindEvents() {
           if (res.data) {
             gitIdentityDirty = false;
             const pushInfo = res.data.syncPush;
+            const collected = pushInfo?.snapshot?.autoCollectedLooseSkills || [];
+            const updatedLoose = pushInfo?.snapshot?.autoUpdatedLooseSkills || [];
+            const looseNote = [
+              collected.length > 0 ? `自动收录 ${collected.length} 项散装技能（${collected.join("、")}）` : "",
+              updatedLoose.length > 0 ? `更新 ${updatedLoose.length} 项散装技能` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            const checkSummary = pushInfo?.selfCheck
+              ? `自检 ${pushInfo.selfCheck.passCount}/${pushInfo.selfCheck.totalCount} 通过`
+              : "";
             syncPushFeedback = {
               ok: true,
-              title: pushInfo?.hadChanges ? "已生成快照提交并推送到 GitHub" : "本地与远端已是最新状态，推送完成",
-              detail: `目标仓库：${pushInfo?.remoteUrl || remoteTrimmed || state!.syncInfo?.gitRemote || "origin"} · 提交身份：${pushInfo?.userName || gitUserNameInput} <${pushInfo?.userEmail || gitUserEmailInput}>`,
+              title: pushInfo?.hadChanges ? "已全量快照提交、推送并完成自检" : "本地与远端已是最新状态，自检完成",
+              detail: [
+                `目标仓库：${pushInfo?.remoteUrl || remoteTrimmed || state!.syncInfo?.gitRemote || "origin"}`,
+                pushInfo?.localHead ? `提交：${pushInfo.localHead}` : "",
+                looseNote,
+                checkSummary,
+              ]
+                .filter(Boolean)
+                .join(" · "),
               time: nowStr,
             };
             applyState(res.data);
-            showToast("已成功生成快照并推送到 GitHub 备份库！", "ok");
+            showToast(
+              pushInfo?.selfCheck?.ok === false
+                ? "已推送至 GitHub，但自检存在异常项，请查看上方自检报告"
+                : "已全量推送到 GitHub 并通过同步自检！",
+              pushInfo?.selfCheck?.ok === false ? "info" : "ok"
+            );
           } else {
             syncPushFeedback = {
               ok: false,
@@ -3110,6 +3275,27 @@ function bindEvents() {
           }
           break;
         }
+        case "sync-self-check": {
+          setBusy("正在运行 8 项全量同步自检（含远端提交对齐与文件指纹校验）...");
+          const res = await callServerResult<VaultState>("app_sync_self_check", {
+            checkRemote: true,
+            workspacePath: state!.activeWorkspace || undefined,
+          });
+          setBusy("");
+          if (res.data) {
+            applyState(res.data);
+            const sc = res.data.syncSelfCheck;
+            showToast(
+              sc?.status === "pass"
+                ? `全量同步自检全部通过（${sc.passCount}/${sc.totalCount}）`
+                : sc?.status === "warn"
+                  ? `自检完成：${sc.passCount} 通过，${sc.warnCount} 项提醒`
+                  : `自检发现 ${sc?.failCount || 1} 项异常，请查看详情`,
+              sc?.status === "fail" ? "err" : sc?.status === "warn" ? "info" : "ok"
+            );
+          }
+          break;
+        }
         case "sync-git-pull": {
           if (!syncRemoteUrl.trim()) {
             const msg = "请填写你的私有 Git 备份库地址";
@@ -3118,7 +3304,7 @@ function bindEvents() {
             render();
             return;
           }
-          setBusy(`正在从 Git 拉取到 ${state!.vaultDir} 并一键恢复到本机 Antigravity...`);
+          setBusy(`正在全量拉取至 ${state!.vaultDir}、一键恢复并运行同步自检...`);
           const res = await callServerResult<VaultState>("app_sync_git_pull", {
             remoteUrl: syncRemoteUrl.trim(),
             targetDir: state!.vaultDir,
@@ -3131,7 +3317,13 @@ function bindEvents() {
           if (res.data) {
             syncPullFeedback = null;
             applyState(res.data);
-            showToast("已从 Git 拉取完成并一键同步恢复到本机 Antigravity！", "ok");
+            const sc = res.data.syncSelfCheck || res.data.syncReport?.selfCheck;
+            showToast(
+              sc?.status === "fail"
+                ? `全量拉取已完成，但自检发现 ${sc.failCount} 项异常，请查看自检报告`
+                : "已全量拉取恢复并通过同步自检！",
+              sc?.status === "fail" ? "info" : "ok"
+            );
           } else {
             syncPullFeedback = {
               ok: false,

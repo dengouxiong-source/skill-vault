@@ -1,13 +1,13 @@
 import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);
 
-// src/web-server.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/web-server.mjs
 import http from "node:http";
 import fs3 from "node:fs";
 import path2 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { spawn } from "node:child_process";
 
-// src/vault-core.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/vault-core.mjs
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -81,8 +81,8 @@ var BUILTIN_PACK_META = {
     category: "\u5B98\u65B9\u5957\u4EF6"
   },
   "global-loose": {
-    title: "\u72EC\u7ACB\u81EA\u5B9A\u4E49\u6280\u80FD",
-    description: "\u4ECE\u5168\u5C40\u6563\u88C5\u76EE\u5F55\u5BFC\u5165\u6216\u5355\u72EC\u6DFB\u52A0\u7684\u72EC\u7ACB Skill\u3002",
+    title: "\u672C\u5730\u81EA\u5B9A\u4E49\u6280\u80FD",
+    description: "\u672C\u673A\u81EA\u5B9A\u4E49\u4E0E\u5B66\u4E60\u6C89\u6DC0\u7684\u672C\u5730 Skill\u3002",
     category: "\u72EC\u7ACB\u6280\u80FD"
   },
   manual: {
@@ -1029,6 +1029,47 @@ function deriveGithubPluginDirName(repoSlug, repoPluginMeta, registry) {
   }
   return rawCandidate;
 }
+function hashBufferNormalizedForSync(buf) {
+  const probeLen = Math.min(buf.length, 8192);
+  let isBinary = false;
+  for (let i = 0; i < probeLen; i++) {
+    if (buf[i] === 0) {
+      isBinary = true;
+      break;
+    }
+  }
+  if (isBinary) return buf;
+  return Buffer.from(buf.toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+}
+function hashDirNormalizedForSync(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return { digest: "", fileCount: 0 };
+  const relFiles = [];
+  const walk = (cur, prefix) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(cur, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (SKIP_DIRS.has(e.name) || shouldSkipSyncEntry(e.name)) continue;
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      const full = path.join(cur, e.name);
+      if (e.isDirectory()) walk(full, rel);
+      else if (e.isFile()) relFiles.push({ rel, full });
+    }
+  };
+  walk(dirPath, "");
+  relFiles.sort((a, b) => a.rel.localeCompare(b.rel));
+  const h = crypto.createHash("sha256");
+  for (const f of relFiles) {
+    h.update(f.rel);
+    h.update("\0");
+    h.update(hashBufferNormalizedForSync(fs.readFileSync(f.full)));
+    h.update("\0");
+  }
+  return { digest: h.digest("hex"), fileCount: relFiles.length };
+}
 function hashDirFiltered(dirPath) {
   if (!dirPath || !fs.existsSync(dirPath)) return { digest: "", fileCount: 0 };
   const relFiles = [];
@@ -1394,6 +1435,7 @@ function installSkillsFromGitHub({
       installed.push(dirName);
     }
     saveVaultRegistry(targetVault, registry);
+    clearDeletedSkillsTombstone(targetVault, installed);
     ensureVaultLink(targetVault);
     return { installed, packId: groupId, packagedPlugin, commit: headCommit };
   } finally {
@@ -1436,6 +1478,7 @@ function installSkillsFromLocal({ localPath, sourceLabel, packTitle, vaultDir })
     installed.push(dirName);
   }
   saveVaultRegistry(targetVault, registry);
+  clearDeletedSkillsTombstone(targetVault, installed);
   ensureVaultLink(targetVault);
   return { installed, packId: groupId };
 }
@@ -1449,7 +1492,8 @@ function renamePack(vaultDir, packId, title, description) {
   };
   saveVaultRegistry(targetVault, registry);
 }
-function removeSkillFromVault(skillName, vaultDir, workspacePath) {
+function removeSkillFromVault(skillName, vaultDir, workspacePath, options = {}) {
+  const { removeStandalone = true } = options || {};
   const safeName = String(skillName || "").trim();
   if (!safeName || safeName.includes("/") || safeName.includes("\\") || safeName.includes("..")) {
     throw new Error("\u975E\u6CD5\u7684 Skill \u540D\u79F0");
@@ -1463,6 +1507,15 @@ function removeSkillFromVault(skillName, vaultDir, workspacePath) {
   const registry = loadVaultRegistry(targetVault);
   delete registry.skills[safeName];
   saveVaultRegistry(targetVault, registry);
+  let removedStandalone = false;
+  if (removeStandalone) {
+    const looseRoot = path.join(getHomeGeminiDir(), "config", "skills");
+    const standaloneDir = path.join(looseRoot, safeName);
+    if (samePath(path.dirname(standaloneDir), looseRoot) && fs.existsSync(standaloneDir)) {
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
+      removedStandalone = true;
+    }
+  }
   if (workspacePath && fs.existsSync(normalizeFsPath(workspacePath))) {
     const wsCfg = readWorkspaceSkillsConfig(workspacePath, targetVault);
     if (wsCfg.enabledSkills.includes(safeName)) {
@@ -1480,7 +1533,8 @@ function removeSkillFromVault(skillName, vaultDir, workspacePath) {
       targetVault
     );
   }
-  return { removed: safeName };
+  recordDeletedSkillsTombstone(targetVault, [safeName]);
+  return { removed: safeName, removedStandalone };
 }
 function scanImportableSources(vaultDir) {
   const targetVault = normalizeFsPath(vaultDir);
@@ -1528,6 +1582,44 @@ function scanImportableSources(vaultDir) {
   }
   return candidates.sort((a, b) => a.source.localeCompare(b.source) || a.dirName.localeCompare(b.dirName));
 }
+function recordDeletedSkillsTombstone(targetVault, skillNames) {
+  const cleanNames = Array.from(
+    new Set(
+      (skillNames || []).map((x) => String(x || "").trim()).filter((x) => x && !x.includes("/") && !x.includes("\\") && !x.includes(".."))
+    )
+  );
+  if (cleanNames.length === 0) return;
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (!manifest) return;
+  const removeSet = new Set(cleanNames);
+  manifest.deletedSkills = Array.from(/* @__PURE__ */ new Set([...manifest.deletedSkills || [], ...cleanNames])).sort();
+  if (Array.isArray(manifest.looseSkills)) {
+    manifest.looseSkills = manifest.looseSkills.filter((x) => !removeSet.has(typeof x === "string" ? x : x?.dirName));
+  }
+  if (Array.isArray(manifest.vaultSkills)) {
+    manifest.vaultSkills = manifest.vaultSkills.filter((x) => !removeSet.has(typeof x === "string" ? x : x?.dirName));
+  }
+  if (Array.isArray(manifest.globalSkills)) {
+    manifest.globalSkills = manifest.globalSkills.filter((s) => !removeSet.has(s));
+  }
+  manifest.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+}
+function clearDeletedSkillsTombstone(targetVault, skillNames) {
+  const cleanNames = new Set(
+    (skillNames || []).map((x) => String(x || "").trim()).filter(Boolean)
+  );
+  if (cleanNames.size === 0) return;
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (!manifest || !Array.isArray(manifest.deletedSkills) || manifest.deletedSkills.length === 0) return;
+  const next = manifest.deletedSkills.filter((s) => !cleanNames.has(s));
+  if (next.length === manifest.deletedSkills.length) return;
+  manifest.deletedSkills = next;
+  manifest.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+}
 function removeBackupAndRecordTombstone(targetVault, idsToTombstone) {
   const cleanIds = Array.from(new Set((idsToTombstone || []).map((x) => String(x || "").trim()).filter(Boolean)));
   const backupRoot = path.join(targetVault, "_plugins_backup");
@@ -1558,10 +1650,15 @@ function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspa
   const allSkills = scanVaultSkills(targetVault);
   const toRemove = allSkills.filter((s) => (s.source || "manual") === safeId).map((s) => s.dirName);
   const removeSet = new Set(toRemove);
+  const looseRoot = path.join(getHomeGeminiDir(), "config", "skills");
   for (const dirName of toRemove) {
     const targetDir = path.join(targetVault, dirName);
     if (samePath(path.dirname(targetDir), targetVault) && fs.existsSync(targetDir)) {
       fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+    const standaloneDir = path.join(looseRoot, dirName);
+    if (samePath(path.dirname(standaloneDir), looseRoot) && fs.existsSync(standaloneDir)) {
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
     }
   }
   const registry = loadVaultRegistry(targetVault);
@@ -1594,6 +1691,7 @@ function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspa
     }
   }
   removeBackupAndRecordTombstone(targetVault, tombstoneIds);
+  if (toRemove.length > 0) recordDeletedSkillsTombstone(targetVault, toRemove);
   return { packId: safeId, removedSkillsCount: toRemove.length, uninstalledPlugin };
 }
 function uninstallInstalledExtension(pluginName, dirNameHint = "") {
@@ -1993,7 +2091,8 @@ function getSyncInfo(vaultDir) {
   const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
   const manifest = readJsonSafe(manifestPath, null);
   let gitRemote = "";
-  let isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  let localHead = "";
+  const isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
   if (isGitRepo) {
     try {
       gitRemote = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], {
@@ -2004,18 +2103,38 @@ function getSyncInfo(vaultDir) {
     } catch {
       gitRemote = "";
     }
+    localHead = getGitHeadCommit(targetVault);
   }
   const identity = getGlobalGitIdentity();
+  const managedSet = buildManagedPluginSkillSet(scanInstalledExtensions());
+  const standaloneList = scanStandaloneLooseGlobalSkills(getHomeGeminiDir(), managedSet);
+  const untrackedLooseSkills = [];
+  for (const item of standaloneList) {
+    if (item.isPluginManaged) continue;
+    const vaultSkillDir = path.join(targetVault, item.dirName);
+    if (!fs.existsSync(path.join(vaultSkillDir, "SKILL.md"))) {
+      untrackedLooseSkills.push(item.dirName);
+    } else {
+      const vHash = hashDirNormalizedForSync(vaultSkillDir);
+      if (vHash.digest !== item.digest) untrackedLooseSkills.push(item.dirName);
+    }
+  }
   return {
     hasSnapshot: Boolean(manifest),
+    manifestVersion: manifest?.version || 0,
     updatedAt: manifest?.updatedAt || "",
     sourceHost: manifest?.sourceHost || "",
+    vaultSkillsCount: Array.isArray(manifest?.vaultSkills) ? manifest.vaultSkills.length : scanVaultSkills(targetVault).length,
+    looseSkillsCount: Array.isArray(manifest?.looseSkills) ? manifest.looseSkills.length : 0,
+    untrackedLooseSkills,
     pluginsCount: Array.isArray(manifest?.plugins) ? manifest.plugins.length : 0,
     globalSkillsCount: Array.isArray(manifest?.globalSkills) ? manifest.globalSkills.length : 0,
     globalRulesCount: Array.isArray(manifest?.globalRules) ? manifest.globalRules.length : listBackedUpUserRuleFiles(path.join(targetVault, USER_RULES_BACKUP_DIR)).length,
     deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
+    deletedSkillsCount: Array.isArray(manifest?.deletedSkills) ? manifest.deletedSkills.length : 0,
     isGitRepo,
     gitRemote,
+    localHead: localHead ? localHead.slice(0, 7) : "",
     gitInstalled: identity.gitInstalled,
     gitUserName: identity.userName,
     gitUserEmail: identity.userEmail,
@@ -2167,6 +2286,186 @@ function copyPluginDirForBackup(src, dest) {
     else if (entry.isFile()) fs.copyFileSync(s, d);
   }
 }
+function buildManagedPluginSkillSet(exts = []) {
+  const managed = /* @__PURE__ */ new Set();
+  for (const e of exts || []) {
+    if (!e || e.dirName === "skill-vault") continue;
+    for (const s of e.skillNames || []) managed.add(s);
+  }
+  return managed;
+}
+function scanStandaloneLooseGlobalSkills(homeGeminiDir = getHomeGeminiDir(), managedPluginSkillSet = /* @__PURE__ */ new Set()) {
+  const looseRoot = path.join(normalizeFsPath(homeGeminiDir), "config", "skills");
+  if (!fs.existsSync(looseRoot)) return [];
+  const items = [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(looseRoot, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name) || shouldSkipSyncEntry(entry.name)) continue;
+    const fullPath = path.join(looseRoot, entry.name);
+    if (!fs.existsSync(path.join(fullPath, "SKILL.md"))) continue;
+    const hash = hashDirNormalizedForSync(fullPath);
+    items.push({
+      dirName: entry.name,
+      fullPath,
+      digest: hash.digest,
+      fileCount: hash.fileCount,
+      isPluginManaged: managedPluginSkillSet.has(entry.name)
+    });
+  }
+  items.sort((a, b) => a.dirName.localeCompare(b.dirName));
+  return items;
+}
+function autoCollectLooseGlobalSkillsToVault(targetVault, homeGeminiDir = getHomeGeminiDir(), { managedPluginSkillSet = /* @__PURE__ */ new Set(), deletedSkillsSet = /* @__PURE__ */ new Set() } = {}) {
+  const standaloneItems = scanStandaloneLooseGlobalSkills(homeGeminiDir, managedPluginSkillSet);
+  const registry = loadVaultRegistry(targetVault);
+  let registryDirty = false;
+  const collected = [];
+  const updated = [];
+  const skippedPluginShadow = [];
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  for (const item of standaloneItems) {
+    if (item.isPluginManaged) {
+      skippedPluginShadow.push(item.dirName);
+      continue;
+    }
+    const destDir = path.join(targetVault, item.dirName);
+    let realSrc = item.fullPath;
+    let realDest = destDir;
+    try {
+      realSrc = fs.realpathSync(item.fullPath);
+      if (fs.existsSync(destDir)) realDest = fs.realpathSync(destDir);
+    } catch {
+    }
+    const isSameRealDir = fs.existsSync(destDir) && normalizeFsPath(realSrc) === normalizeFsPath(realDest);
+    const existedInVault = fs.existsSync(path.join(destDir, "SKILL.md"));
+    const prevHash = existedInVault ? hashDirNormalizedForSync(destDir) : { digest: "", fileCount: 0 };
+    if (!isSameRealDir && (!existedInVault || prevHash.digest !== item.digest)) {
+      replaceSkillDirAtomically(item.fullPath, destDir, targetVault);
+      if (existedInVault) updated.push(item.dirName);
+      else collected.push(item.dirName);
+    }
+    const prevReg = registry.skills[item.dirName];
+    if (!prevReg || collected.includes(item.dirName) || updated.includes(item.dirName)) {
+      registry.skills[item.dirName] = {
+        ...prevReg || {},
+        source: prevReg?.source || "global-loose",
+        originPath: item.fullPath,
+        installedAt: prevReg?.installedAt || nowIso,
+        updatedAt: nowIso,
+        installType: prevReg?.installType || "local"
+      };
+      if (!registry.packAliases["global-loose"]) {
+        registry.packAliases["global-loose"] = {
+          title: BUILTIN_PACK_META["global-loose"].title,
+          description: BUILTIN_PACK_META["global-loose"].description
+        };
+      }
+      registryDirty = true;
+    }
+    if (deletedSkillsSet.has(item.dirName)) {
+      deletedSkillsSet.delete(item.dirName);
+    }
+  }
+  const prunedRegistry = [];
+  for (const skillName of Object.keys(registry.skills || {})) {
+    const skillMd = path.join(targetVault, skillName, "SKILL.md");
+    if (!fs.existsSync(skillMd)) {
+      delete registry.skills[skillName];
+      prunedRegistry.push(skillName);
+      registryDirty = true;
+    }
+  }
+  if (registryDirty) {
+    saveVaultRegistry(targetVault, registry);
+  }
+  return {
+    collected,
+    updated,
+    skippedPluginShadow,
+    prunedRegistry,
+    standaloneItems
+  };
+}
+function restoreLooseGlobalSkillsFromVault(targetVault, dataDir, {
+  manifestLooseSkills = [],
+  globalSkillsSet = /* @__PURE__ */ new Set(),
+  deletedSkills = [],
+  updateExisting = true,
+  homeGeminiDir = getHomeGeminiDir()
+} = {}) {
+  const baseHome = normalizeFsPath(homeGeminiDir);
+  const looseRoot = path.join(baseHome, "config", "skills");
+  const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const removedBackupRoot = path.join(resolveDataDir(dataDir), "removed-skills-backup", stamp);
+  const updatedBackupRoot = path.join(resolveDataDir(dataDir), "loose-skills-backup", stamp);
+  const cleanedDeletedSkills = [];
+  const restoredLooseSkills = [];
+  const updatedLooseSkills = [];
+  const skippedLooseSkills = [];
+  const warnings = [];
+  for (const rawName of deletedSkills || []) {
+    const safeName = String(rawName || "").trim();
+    if (!safeName || safeName.includes("/") || safeName.includes("\\") || safeName.includes("..")) continue;
+    const standaloneDir = path.join(looseRoot, safeName);
+    if (!samePath(path.dirname(standaloneDir), looseRoot) || !fs.existsSync(standaloneDir)) continue;
+    try {
+      const bakDir = path.join(removedBackupRoot, safeName);
+      copyDirFiltered(standaloneDir, bakDir);
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
+      cleanedDeletedSkills.push(safeName);
+      warnings.push(`\u5DF2\u6309\u5220\u9664\u5893\u7891\u6E05\u7406\u672C\u673A\u6563\u88C5\u6280\u80FD ${safeName}\uFF08\u539F\u6587\u4EF6\u5DF2\u5B89\u5168\u5907\u4EFD\u5230 ${bakDir}\uFF09`);
+    } catch (err) {
+      warnings.push(`\u6E05\u7406\u5DF2\u5220\u6563\u88C5\u6280\u80FD ${safeName} \u5931\u8D25: ${err.message}`);
+    }
+  }
+  for (const entry of manifestLooseSkills || []) {
+    const dirName = String(typeof entry === "string" ? entry : entry?.dirName || "").trim();
+    if (!dirName || dirName.includes("/") || dirName.includes("\\") || dirName.includes("..")) continue;
+    if (globalSkillsSet.has(dirName)) continue;
+    const srcDir = path.join(targetVault, dirName);
+    if (!fs.existsSync(path.join(srcDir, "SKILL.md"))) {
+      warnings.push(`\u4ED3\u5E93\u4E2D\u7F3A\u5C11\u6563\u88C5\u6280\u80FD ${dirName}\uFF0C\u65E0\u6CD5\u8FD8\u539F\u5230\u672C\u673A`);
+      continue;
+    }
+    const destDir = path.join(looseRoot, dirName);
+    if (!samePath(path.dirname(destDir), looseRoot)) continue;
+    try {
+      if (!fs.existsSync(destDir)) {
+        fs.mkdirSync(looseRoot, { recursive: true });
+        copyDirFiltered(srcDir, destDir);
+        restoredLooseSkills.push(dirName);
+      } else {
+        const srcHash = hashDirNormalizedForSync(srcDir);
+        const dstHash = hashDirNormalizedForSync(destDir);
+        if (srcHash.digest === dstHash.digest) continue;
+        if (!updateExisting) {
+          skippedLooseSkills.push(dirName);
+          continue;
+        }
+        const bakDir = path.join(updatedBackupRoot, dirName);
+        copyDirFiltered(destDir, bakDir);
+        mirrorDirInPlace(srcDir, destDir);
+        updatedLooseSkills.push(dirName);
+        warnings.push(`\u5DF2\u8986\u76D6\u66F4\u65B0\u672C\u673A\u6563\u88C5\u6280\u80FD ${dirName}\uFF08\u672C\u673A\u65E7\u7248\u5DF2\u5907\u4EFD\u5230 ${bakDir}\uFF09`);
+      }
+    } catch (err) {
+      warnings.push(`\u8FD8\u539F\u6563\u88C5\u6280\u80FD ${dirName} \u5931\u8D25: ${err.message}`);
+    }
+  }
+  return {
+    cleanedDeletedSkills,
+    restoredLooseSkills,
+    updatedLooseSkills,
+    skippedLooseSkills,
+    warnings
+  };
+}
 function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   const targetVault = normalizeFsPath(vaultDir);
   fs.mkdirSync(targetVault, { recursive: true });
@@ -2174,10 +2473,18 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   fs.mkdirSync(backupRoot, { recursive: true });
   const prevManifest = readJsonSafe(path.join(targetVault, ".vault-sync-manifest.json"), {});
   const prevDeleted = new Set(Array.isArray(prevManifest?.deletedPlugins) ? prevManifest.deletedPlugins : []);
+  const prevDeletedSkills = new Set(Array.isArray(prevManifest?.deletedSkills) ? prevManifest.deletedSkills : []);
+  const preExts = scanInstalledExtensions().filter((e) => e.dirName !== "skill-vault");
+  const managedPluginSkillSet = buildManagedPluginSkillSet(preExts);
+  const looseSync = autoCollectLooseGlobalSkillsToVault(targetVault, getHomeGeminiDir(), {
+    managedPluginSkillSet,
+    deletedSkillsSet: prevDeletedSkills
+  });
   const skills = scanVaultSkills(targetVault);
   const vaultSkillSet = new Set(skills.map((s) => s.dirName));
-  const exts = scanInstalledExtensions(vaultSkillSet).filter((e) => e.dirName !== "skill-vault");
+  const exts = scanInstalledExtensions(vaultSkillSet, targetVault).filter((e) => e.dirName !== "skill-vault");
   const glCfg = readGlobalSkillsConfig(targetVault);
+  const globalSkillsSet = new Set(glCfg.enabledSkills || []);
   const activeDirNames = /* @__PURE__ */ new Set();
   const pluginEntries = [];
   for (const ext of exts) {
@@ -2211,14 +2518,40 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
     }
   }
   const backedUpRules = backupGlobalUserRulesToVault(targetVault);
+  const standaloneNonPluginSet = new Set(
+    looseSync.standaloneItems.filter((x) => !x.isPluginManaged).map((x) => x.dirName)
+  );
+  const vaultSkillsManifest = [];
+  const looseSkillsManifest = [];
+  for (const s of skills) {
+    const h = hashDirNormalizedForSync(s.skillDir);
+    prevDeletedSkills.delete(s.dirName);
+    vaultSkillsManifest.push({
+      dirName: s.dirName,
+      source: s.source || "manual",
+      digest: h.digest,
+      fileCount: h.fileCount
+    });
+    if (s.source === "global-loose" || standaloneNonPluginSet.has(s.dirName)) {
+      looseSkillsManifest.push({
+        dirName: s.dirName,
+        digest: h.digest,
+        fileCount: h.fileCount,
+        inGlobalSkills: globalSkillsSet.has(s.dirName)
+      });
+    }
+  }
   const manifest = {
-    version: 1,
+    version: 2,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     sourceHost: os.hostname(),
     globalSkills: glCfg.enabledSkills || [],
     globalRules: backedUpRules,
+    vaultSkills: vaultSkillsManifest,
+    looseSkills: looseSkillsManifest,
     plugins: pluginEntries,
-    deletedPlugins: Array.from(prevDeleted).sort()
+    deletedPlugins: Array.from(prevDeleted).sort(),
+    deletedSkills: Array.from(prevDeletedSkills).sort()
   };
   fs.writeFileSync(
     path.join(targetVault, ".vault-sync-manifest.json"),
@@ -2249,18 +2582,26 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
       savedDir = dest;
     }
   }
+  const selfCheck = runVaultSyncSelfCheck(targetVault, { mode: "snapshot", checkRemote: false });
   return {
     savedDir,
+    vaultSkillsCount: vaultSkillsManifest.length,
+    looseSkillsCount: looseSkillsManifest.length,
+    autoCollectedLooseSkills: looseSync.collected,
+    autoUpdatedLooseSkills: looseSync.updated,
+    prunedRegistrySkills: looseSync.prunedRegistry,
     pluginsCount: pluginEntries.length,
     globalSkillsCount: manifest.globalSkills.length,
     globalRulesCount: backedUpRules.length,
     deletedPluginsCount: manifest.deletedPlugins.length,
-    updatedAt: manifest.updatedAt
+    deletedSkillsCount: manifest.deletedSkills.length,
+    updatedAt: manifest.updatedAt,
+    selfCheck
   };
 }
 var RUNTIME_SKIP_NAMES = /* @__PURE__ */ new Set(["daemon.log", ".daemon.pid", ".bundle-cache", "backups"]);
 function shouldSkipSyncEntry(name) {
-  return SKIP_DIRS.has(name) || RUNTIME_SKIP_NAMES.has(name) || name === ".DS_Store" || name.startsWith(".staging-") || /\.(?:log|pid)$/i.test(name);
+  return SKIP_DIRS.has(name) || RUNTIME_SKIP_NAMES.has(name) || name === ".DS_Store" || name.startsWith(".staging-") || name.startsWith(".rollback-") || /\.(?:log|pid)$/i.test(name);
 }
 function parseSemver(ver) {
   const m = String(ver || "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/);
@@ -2408,8 +2749,398 @@ function detectShadowingStandaloneSkills(targetVault, manifest) {
   }
   return found;
 }
+function getGitRefCommit(repoDir, refName) {
+  try {
+    return execFileSync("git", ["-C", repoDir, "rev-parse", "--verify", refName], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5e3
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+function getGitRemoteBranchHead(repoDir, branch = "main") {
+  try {
+    const out = runGit(["-C", repoDir, "ls-remote", "--heads", "origin", branch], {
+      actionLabel: "\u6821\u9A8C\u8FDC\u7AEF\u6700\u65B0\u63D0\u4EA4",
+      timeout: 2e4,
+      nonInteractive: true,
+      network: true
+    });
+    const first = out.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+    return first ? first.split(/\s+/)[0] : "";
+  } catch {
+    return "";
+  }
+}
+function detectGitRemoteDefaultBranch(repoDir) {
+  try {
+    const sym = execFileSync("git", ["-C", repoDir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5e3
+    }).trim();
+    if (sym && sym.startsWith("origin/")) return sym.slice("origin/".length);
+  } catch {
+  }
+  if (getGitRefCommit(repoDir, "refs/remotes/origin/main")) return "main";
+  if (getGitRefCommit(repoDir, "refs/remotes/origin/master")) return "master";
+  return "main";
+}
+function runVaultSyncSelfCheck(vaultDir, options = {}) {
+  const {
+    mode = "manual",
+    checkRemote = false,
+    expectedRemoteHead = "",
+    homeGeminiDir = getHomeGeminiDir()
+  } = options || {};
+  const targetVault = normalizeFsPath(vaultDir);
+  const baseHome = normalizeFsPath(homeGeminiDir);
+  const checks = [];
+  const addCheck = (id, label, status, summary, details = []) => {
+    checks.push({ id, label, status, summary, details });
+  };
+  const linkPath = path.join(baseHome, VAULT_LINK_DIR_NAME);
+  if (!fs.existsSync(targetVault)) {
+    addCheck("vault_link", "\u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5", "fail", `\u7EDF\u4E00\u4ED3\u5E93\u76EE\u5F55\u4E0D\u5B58\u5728\uFF1A${targetVault}`);
+  } else {
+    let linkOk = false;
+    let resolvedLink = "";
+    try {
+      if (fs.existsSync(linkPath)) {
+        resolvedLink = normalizeFsPath(fs.realpathSync(linkPath));
+        const resolvedVault = normalizeFsPath(fs.realpathSync(targetVault));
+        linkOk = resolvedLink === resolvedVault;
+      }
+    } catch {
+      linkOk = false;
+    }
+    if (linkOk) {
+      addCheck("vault_link", "\u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5", "pass", `\u5DF2\u6B63\u786E\u7ED1\u5B9A\u81F3 ${targetVault}`);
+    } else {
+      addCheck(
+        "vault_link",
+        "\u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5",
+        "fail",
+        `~/.gemini/${VAULT_LINK_DIR_NAME} \u672A\u6B63\u786E\u6307\u5411\u5F53\u524D\u4ED3\u5E93`,
+        [resolvedLink ? `\u5F53\u524D\u6307\u5411\uFF1A${resolvedLink}\uFF0C\u671F\u671B\uFF1A${targetVault}` : `\u8054\u63A5\u4E0D\u5B58\u5728\uFF1A${linkPath}`]
+      );
+    }
+  }
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const registryPath = path.join(targetVault, ".vault-registry.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  const registry = readJsonSafe(registryPath, null);
+  const orphanRegSkills = [];
+  if (registry?.skills && typeof registry.skills === "object") {
+    for (const name of Object.keys(registry.skills)) {
+      if (!fs.existsSync(path.join(targetVault, name, "SKILL.md"))) orphanRegSkills.push(name);
+    }
+  }
+  if (!manifest) {
+    addCheck("manifest_registry", "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868", "warn", "\u5C1A\u672A\u751F\u6210 .vault-sync-manifest.json \u5FEB\u7167");
+  } else if (!registry) {
+    addCheck("manifest_registry", "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868", "fail", "\u6CE8\u518C\u8868 .vault-registry.json \u7F3A\u5931\u6216\u635F\u574F");
+  } else if (orphanRegSkills.length > 0) {
+    addCheck(
+      "manifest_registry",
+      "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868",
+      "warn",
+      `\u53D1\u73B0 ${orphanRegSkills.length} \u4E2A\u6307\u5411\u7F3A\u5931\u76EE\u5F55\u7684\u5B64\u513F\u6CE8\u518C\u9879`,
+      orphanRegSkills
+    );
+  } else {
+    addCheck(
+      "manifest_registry",
+      "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868",
+      "pass",
+      `\u6E05\u5355 v${manifest.version || 1} \u4E0E\u6CE8\u518C\u8868\u5B8C\u6574\u4E00\u81F4\uFF08${Object.keys(registry.skills || {}).length} \u6761\u767B\u8BB0\uFF09`
+    );
+  }
+  let localHead = "";
+  let remoteHead = expectedRemoteHead || "";
+  const isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  if (!isGitRepo) {
+    addCheck("git_sync", "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50", "warn", "\u5F53\u524D\u4ED3\u5E93\u5C1A\u672A\u521D\u59CB\u5316\u6216\u7ED1\u5B9A Git \u8FDC\u7AEF");
+  } else {
+    localHead = getGitHeadCommit(targetVault);
+    const branch = detectGitRemoteDefaultBranch(targetVault);
+    let dirty = { dirty: false, count: 0, sample: [] };
+    try {
+      dirty = detectDirtyWorkingTree(targetVault);
+    } catch {
+    }
+    if (!remoteHead && checkRemote) {
+      remoteHead = getGitRemoteBranchHead(targetVault, branch);
+    }
+    if (!remoteHead) {
+      remoteHead = getGitRefCommit(targetVault, `refs/remotes/origin/${branch}`);
+    }
+    const details = [];
+    if (localHead) details.push(`\u672C\u5730 HEAD\uFF1A${localHead.slice(0, 7)}`);
+    if (remoteHead) details.push(`\u8FDC\u7AEF ${branch}\uFF1A${remoteHead.slice(0, 7)}`);
+    if (dirty.dirty) details.push(`\u672A\u63D0\u4EA4\u6539\u52A8\uFF08${dirty.count} \u9879\uFF09\uFF1A${dirty.sample.join("\u3001")}`);
+    if (remoteHead && localHead && localHead !== remoteHead) {
+      addCheck(
+        "git_sync",
+        "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50",
+        mode === "push" || mode === "pull" ? "fail" : "warn",
+        `\u672C\u5730 HEAD (${localHead.slice(0, 7)}) \u4E0E\u8FDC\u7AEF ${branch} (${remoteHead.slice(0, 7)}) \u4E0D\u4E00\u81F4`,
+        details
+      );
+    } else if (dirty.dirty) {
+      addCheck(
+        "git_sync",
+        "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50",
+        mode === "push" ? "warn" : "warn",
+        `\u672C\u5730\u4ED3\u5E93\u6709 ${dirty.count} \u9879\u672A\u63D0\u4EA4\u53D8\u66F4\uFF08\u63A8\u9001\u540E\u53EF\u5BF9\u9F50\uFF09`,
+        details
+      );
+    } else if (localHead && remoteHead) {
+      addCheck(
+        "git_sync",
+        "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50",
+        "pass",
+        `\u672C\u5730\u4E0E\u8FDC\u7AEF ${branch} \u5B8C\u5168\u4E00\u81F4\uFF08${localHead.slice(0, 7)}\uFF09\uFF0C\u5DE5\u4F5C\u533A\u5E72\u51C0`,
+        details
+      );
+    } else {
+      addCheck("git_sync", "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50", "warn", "\u672C\u5730 Git \u6B63\u5E38\uFF0C\u4F46\u5C1A\u672A\u83B7\u53D6\u5230\u8FDC\u7AEF\u63D0\u4EA4\u54C8\u5E0C", details);
+    }
+  }
+  const actualSkills = scanVaultSkills(targetVault);
+  const actualSkillMap = new Map(actualSkills.map((s) => [s.dirName, s]));
+  const manifestVaultSkills = Array.isArray(manifest?.vaultSkills) ? manifest.vaultSkills : [];
+  if (manifestVaultSkills.length > 0) {
+    const missing = [];
+    const mismatched = [];
+    for (const item of manifestVaultSkills) {
+      const name = typeof item === "string" ? item : item?.dirName;
+      if (!name) continue;
+      const actual = actualSkillMap.get(name);
+      if (!actual) {
+        missing.push(name);
+        continue;
+      }
+      if (item?.digest) {
+        const curHash = hashDirNormalizedForSync(actual.skillDir);
+        if (curHash.digest !== item.digest) mismatched.push(name);
+      }
+    }
+    const expectedSet = new Set(manifestVaultSkills.map((x) => typeof x === "string" ? x : x?.dirName));
+    const extraInVault = actualSkills.filter((s) => !expectedSet.has(s.dirName)).map((s) => s.dirName);
+    const details = [];
+    if (missing.length > 0) details.push(`\u7F3A\u5931 Skill\uFF1A${missing.join("\u3001")}`);
+    if (mismatched.length > 0) details.push(`\u5185\u5BB9\u4E0E\u5FEB\u7167\u54C8\u5E0C\u4E0D\u4E00\u81F4\uFF1A${mismatched.join("\u3001")}`);
+    if (extraInVault.length > 0) details.push(`\u4ED3\u5E93\u591A\u51FA\u672A\u5165\u5FEB\u7167 Skill\uFF1A${extraInVault.join("\u3001")}`);
+    if (missing.length > 0 || mismatched.length > 0) {
+      addCheck(
+        "skills_integrity",
+        "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+        "fail",
+        `\u7F3A\u5931 ${missing.length} \u9879 / \u6307\u7EB9\u4E0D\u4E00\u81F4 ${mismatched.length} \u9879\uFF08\u5171\u5E94\u6709 ${manifestVaultSkills.length} \u9879\uFF09`,
+        details
+      );
+    } else if (extraInVault.length > 0) {
+      addCheck(
+        "skills_integrity",
+        "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+        "warn",
+        `\u6E05\u5355 ${manifestVaultSkills.length} \u9879\u5168\u90E8\u901A\u8FC7\u6821\u9A8C\uFF0C\u4F46\u4ED3\u5E93\u53E6\u6709 ${extraInVault.length} \u9879\u672A\u5165\u5FEB\u7167`,
+        details
+      );
+    } else {
+      addCheck(
+        "skills_integrity",
+        "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+        "pass",
+        `\u5168\u90E8 ${manifestVaultSkills.length} \u4E2A Skill \u76EE\u5F55\u5B58\u5728\u4E14 SHA-256 \u6307\u7EB9 100% \u4E00\u81F4`
+      );
+    }
+  } else {
+    addCheck(
+      "skills_integrity",
+      "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+      actualSkills.length > 0 ? "pass" : "warn",
+      `\u5F53\u524D\u4ED3\u5E93\u5171\u6709 ${actualSkills.length} \u4E2A\u6709\u6548 Skill\uFF08\u65E7\u7248\u5FEB\u7167\u4E0D\u542B\u6307\u7EB9\uFF0C\u4E0B\u6B21\u5907\u4EFD\u5C06\u81EA\u52A8\u5347\u7EA7\u4E3A v2 \u6307\u7EB9\u6821\u9A8C\uFF09`
+    );
+  }
+  const glCfg = readGlobalSkillsConfig(targetVault);
+  const expectedGl = Array.isArray(manifest?.globalSkills) ? [...manifest.globalSkills].sort() : [];
+  const actualGl = [...glCfg.enabledSkills || []].sort();
+  const brokenGl = actualGl.filter((s) => !actualSkillMap.has(s));
+  const glDiffers = manifest && JSON.stringify(expectedGl) !== JSON.stringify(actualGl);
+  if (brokenGl.length > 0) {
+    addCheck(
+      "global_skills",
+      "\u5168\u5C40\u5E38\u9A7B\u6280\u80FD\u914D\u7F6E",
+      "fail",
+      `skills.json \u5F15\u7528\u4E86 ${brokenGl.length} \u4E2A\u4ED3\u5E93\u4E2D\u4E0D\u5B58\u5728\u7684 Skill`,
+      brokenGl
+    );
+  } else if (glDiffers) {
+    addCheck(
+      "global_skills",
+      "\u5168\u5C40\u5E38\u9A7B\u6280\u80FD\u914D\u7F6E",
+      "warn",
+      `\u672C\u673A\u5168\u5C40\u5E38\u9A7B\uFF08${actualGl.length} \u9879\uFF09\u4E0E\u5FEB\u7167\u6E05\u5355\uFF08${expectedGl.length} \u9879\uFF09\u4E0D\u4E00\u81F4`,
+      [`\u672C\u673A\uFF1A${actualGl.join("\u3001") || "\u65E0"}`, `\u5FEB\u7167\uFF1A${expectedGl.join("\u3001") || "\u65E0"}`]
+    );
+  } else {
+    addCheck(
+      "global_skills",
+      "\u5168\u5C40\u5E38\u9A7B\u6280\u80FD\u914D\u7F6E",
+      "pass",
+      actualGl.length > 0 ? `\u5DF2\u4E0E\u5FEB\u7167\u5B8C\u5168\u5BF9\u9F50\uFF08${actualGl.length} \u9879\uFF1A${actualGl.join("\u3001")}\uFF09` : "\u5DF2\u4E0E\u5FEB\u7167\u5B8C\u5168\u5BF9\u9F50\uFF08\u5F53\u524D\u65E0\u5168\u5C40\u5E38\u9A7B Skill\uFF09"
+    );
+  }
+  const rulesBackupRoot = path.join(targetVault, USER_RULES_BACKUP_DIR);
+  const expectedRules = Array.isArray(manifest?.globalRules) ? manifest.globalRules : listBackedUpUserRuleFiles(rulesBackupRoot);
+  const localRules = collectLocalGlobalRuleFiles(baseHome);
+  const localRuleMap = new Map(localRules.map((r) => [r.rel, r.fullPath]));
+  const missingRules = [];
+  const diffRules = [];
+  const unbackedLocalRules = [];
+  for (const rel of expectedRules) {
+    const src = path.join(rulesBackupRoot, ...rel.split("/"));
+    const dst = localRuleMap.get(rel);
+    if (!dst || !fs.existsSync(dst)) {
+      missingRules.push(rel);
+      continue;
+    }
+    if (fs.existsSync(src) && normalizeRuleTextForCompare(src) !== normalizeRuleTextForCompare(dst)) {
+      diffRules.push(rel);
+    }
+  }
+  const expectedRuleSet = new Set(expectedRules);
+  for (const item of localRules) {
+    if (!expectedRuleSet.has(item.rel)) unbackedLocalRules.push(item.rel);
+  }
+  if (missingRules.length > 0) {
+    addCheck("global_rules", "\u5168\u5C40\u89C4\u5219\u4E0E\u5B66\u4E60\u6C89\u6DC0", "fail", `\u672C\u673A\u7F3A\u5C11 ${missingRules.length} \u4EFD\u5168\u5C40\u89C4\u5219\u6587\u4EF6`, missingRules);
+  } else if (diffRules.length > 0 || unbackedLocalRules.length > 0) {
+    const details = [];
+    if (diffRules.length > 0) details.push(`\u672C\u673A\u4E0E\u4ED3\u5E93\u5185\u5BB9\u4E0D\u540C\uFF1A${diffRules.join("\u3001")}`);
+    if (unbackedLocalRules.length > 0) details.push(`\u672C\u673A\u65B0\u589E\u672A\u5907\u4EFD\u89C4\u5219\uFF1A${unbackedLocalRules.join("\u3001")}`);
+    addCheck("global_rules", "\u5168\u5C40\u89C4\u5219\u4E0E\u5B66\u4E60\u6C89\u6DC0", "warn", "\u672C\u673A\u5168\u5C40\u89C4\u5219\u4E0E\u4ED3\u5E93\u5907\u4EFD\u5B58\u5728\u5DEE\u5F02", details);
+  } else {
+    addCheck(
+      "global_rules",
+      "\u5168\u5C40\u89C4\u5219\u4E0E\u5B66\u4E60\u6C89\u6DC0",
+      "pass",
+      expectedRules.length > 0 ? `\u5168\u90E8 ${expectedRules.length} \u4EFD\u5168\u5C40\u89C4\u5219\uFF08${expectedRules.join("\u3001")}\uFF09\u9010\u5B57\u4E00\u81F4` : "\u5F53\u524D\u65E0\u5168\u5C40\u89C4\u5219\u6587\u4EF6"
+    );
+  }
+  const installedExts = scanInstalledExtensions(new Set(actualSkills.map((s) => s.dirName)), targetVault).filter(
+    (e) => e.dirName !== "skill-vault"
+  );
+  const extMap = new Map(installedExts.map((e) => [e.dirName, e]));
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  const missingPlugins = [];
+  const stateMismatchPlugins = [];
+  const missingBackupMirror = [];
+  const leftoverTombstonePlugins = [];
+  if (manifest) {
+    for (const p of manifest.plugins || []) {
+      if (p.dirName === "skill-vault") continue;
+      const cur = extMap.get(p.dirName);
+      if (!cur) {
+        missingPlugins.push(p.title || p.dirName);
+      } else if (Boolean(cur.enabled) !== Boolean(p.enabled)) {
+        stateMismatchPlugins.push(`${p.title || p.dirName}\uFF08\u672C\u673A${cur.enabled ? "\u5DF2\u542F\u7528" : "\u5DF2\u7981\u7528"}/\u5FEB\u7167${p.enabled ? "\u5E94\u542F\u7528" : "\u5E94\u7981\u7528"}\uFF09`);
+      }
+      if (p.backedUpLocally && !fs.existsSync(path.join(backupRoot, p.dirName))) {
+        missingBackupMirror.push(p.dirName);
+      }
+    }
+    const deletedPluginSet = new Set(manifest.deletedPlugins || []);
+    for (const e of installedExts) {
+      if (deletedPluginSet.has(e.dirName) || deletedPluginSet.has(e.cliName) || deletedPluginSet.has(e.name)) {
+        leftoverTombstonePlugins.push(e.title || e.dirName);
+      }
+    }
+  }
+  const pluginDetails = [];
+  if (missingPlugins.length > 0) pluginDetails.push(`\u672C\u673A\u7F3A\u5931\u63D2\u4EF6\uFF1A${missingPlugins.join("\u3001")}`);
+  if (stateMismatchPlugins.length > 0) pluginDetails.push(`\u542F\u505C\u72B6\u6001\u4E0D\u4E00\u81F4\uFF1A${stateMismatchPlugins.join("\u3001")}`);
+  if (missingBackupMirror.length > 0) pluginDetails.push(`\u7F3A\u5C11 _plugins_backup \u955C\u50CF\uFF1A${missingBackupMirror.join("\u3001")}`);
+  if (leftoverTombstonePlugins.length > 0) pluginDetails.push(`\u5893\u7891\u5DF2\u5220\u63D2\u4EF6\u4ECD\u6709\u6B8B\u7559\uFF1A${leftoverTombstonePlugins.join("\u3001")}`);
+  if (missingPlugins.length > 0 || missingBackupMirror.length > 0) {
+    addCheck(
+      "plugins_state",
+      "\u6269\u5C55\u63D2\u4EF6\u4E0E\u955C\u50CF\u72B6\u6001",
+      "fail",
+      `\u7F3A\u5931\u63D2\u4EF6 ${missingPlugins.length} \u4E2A / \u7F3A\u5931\u955C\u50CF ${missingBackupMirror.length} \u4E2A`,
+      pluginDetails
+    );
+  } else if (stateMismatchPlugins.length > 0 || leftoverTombstonePlugins.length > 0) {
+    addCheck("plugins_state", "\u6269\u5C55\u63D2\u4EF6\u4E0E\u955C\u50CF\u72B6\u6001", "warn", "\u63D2\u4EF6\u542F\u505C\u72B6\u6001\u6216\u5893\u7891\u6E05\u7406\u5B58\u5728\u504F\u5DEE", pluginDetails);
+  } else {
+    addCheck(
+      "plugins_state",
+      "\u6269\u5C55\u63D2\u4EF6\u4E0E\u955C\u50CF\u72B6\u6001",
+      "pass",
+      `\u5168\u90E8 ${manifest?.plugins?.length ?? installedExts.length} \u4E2A\u63D2\u4EF6\u5DF2\u5C31\u4F4D\u3001\u955C\u50CF\u5B8C\u6574\u4E14\u542F\u505C\u72B6\u6001\u4E00\u81F4`
+    );
+  }
+  const managedSet = buildManagedPluginSkillSet(installedExts);
+  const standaloneList = scanStandaloneLooseGlobalSkills(baseHome, managedSet);
+  const deletedSkillSet = new Set(manifest?.deletedSkills || []);
+  const untrackedLoose = [];
+  const driftedLoose = [];
+  const leftoverDeletedLoose = [];
+  for (const item of standaloneList) {
+    if (item.isPluginManaged) continue;
+    if (deletedSkillSet.has(item.dirName)) {
+      leftoverDeletedLoose.push(item.dirName);
+      continue;
+    }
+    const vSkill = actualSkillMap.get(item.dirName);
+    if (!vSkill) {
+      untrackedLoose.push(item.dirName);
+    } else if (hashDirNormalizedForSync(vSkill.skillDir).digest !== item.digest) {
+      driftedLoose.push(item.dirName);
+    }
+  }
+  const shadowSkills = manifest ? detectShadowingStandaloneSkills(targetVault, manifest) : [];
+  const looseDetails = [];
+  if (untrackedLoose.length > 0) looseDetails.push(`\u672C\u673A ~/.gemini/config/skills/ \u6709\u672A\u5165\u5E93\u6563\u88C5\u6280\u80FD\uFF1A${untrackedLoose.join("\u3001")}\uFF08\u4E0B\u6B21\u63A8\u9001\u5C06\u81EA\u52A8\u6536\u5F55\uFF09`);
+  if (driftedLoose.length > 0) looseDetails.push(`\u672C\u673A\u6563\u88C5\u6280\u80FD\u4E0E\u4ED3\u5E93\u5185\u5BB9\u4E0D\u4E00\u81F4\uFF1A${driftedLoose.join("\u3001")}`);
+  if (leftoverDeletedLoose.length > 0) looseDetails.push(`\u5DF2\u5220\u5893\u7891\u6563\u88C5\u6280\u80FD\u4ECD\u6709\u672C\u673A\u6B8B\u7559\uFF1A${leftoverDeletedLoose.join("\u3001")}`);
+  if (shadowSkills.length > 0) looseDetails.push(`\u4E0E\u63D2\u4EF6\u540C\u540D\u906E\u853D\u526F\u672C\uFF1A${shadowSkills.map((s) => s.name).join("\u3001")}`);
+  if (leftoverDeletedLoose.length > 0) {
+    addCheck("loose_and_shadow", "\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u4E0E\u51B2\u7A81", "fail", `\u53D1\u73B0 ${leftoverDeletedLoose.length} \u9879\u5DF2\u5220\u6563\u88C5\u6280\u80FD\u6B8B\u7559`, looseDetails);
+  } else if (untrackedLoose.length > 0 || driftedLoose.length > 0 || shadowSkills.length > 0) {
+    addCheck("loose_and_shadow", "\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u4E0E\u51B2\u7A81", "warn", `\u53D1\u73B0 ${looseDetails.length} \u7C7B\u6563\u88C5\u6280\u80FD\u5F85\u540C\u6B65\u6216\u51B2\u7A81\u63D0\u793A`, looseDetails);
+  } else {
+    const looseCount = Array.isArray(manifest?.looseSkills) ? manifest.looseSkills.length : 0;
+    addCheck(
+      "loose_and_shadow",
+      "\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u4E0E\u51B2\u7A81",
+      "pass",
+      looseCount > 0 ? `${looseCount} \u9879\u672C\u5730\u81EA\u5B9A\u4E49\u6280\u80FD\u5DF2\u5168\u90E8\u5BF9\u9F50\uFF0C\u65E0\u9634\u5F71\u51B2\u7A81` : "\u65E0\u591A\u4F59\u6563\u88C5\u6280\u80FD\u6B8B\u7559\uFF0C\u65E0\u9634\u5F71\u51B2\u7A81"
+    );
+  }
+  const passCount = checks.filter((c) => c.status === "pass").length;
+  const warnCount = checks.filter((c) => c.status === "warn").length;
+  const failCount = checks.filter((c) => c.status === "fail").length;
+  return {
+    checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    mode,
+    ok: failCount === 0,
+    status: failCount > 0 ? "fail" : warnCount > 0 ? "warn" : "pass",
+    passCount,
+    warnCount,
+    failCount,
+    totalCount: checks.length,
+    localHead: localHead ? localHead.slice(0, 7) : "",
+    remoteHead: remoteHead ? remoteHead.slice(0, 7) : "",
+    checks
+  };
+}
 function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
-  const { updateExisting = true } = options || {};
+  const { updateExisting = true, checkRemote = false, expectedRemoteHead = "" } = options || {};
   const targetVault = normalizeFsPath(vaultDir);
   if (!fs.existsSync(targetVault)) {
     throw new Error(`\u4ED3\u5E93\u76EE\u5F55\u4E0D\u5B58\u5728: ${targetVault}`);
@@ -2425,13 +3156,18 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
     installedOfficial: [],
     toggledStates: 0,
     deletedCleaned: [],
+    deletedSkillsCleaned: [],
     globalSkillsRestored: 0,
+    looseSkillsRestored: [],
+    looseSkillsUpdated: [],
     globalRulesRestored: [],
     gitStashRef: "",
-    warnings: []
+    warnings: [],
+    selfCheck: null
   };
   if (!manifest) {
     report.warnings.push("\u672A\u53D1\u73B0 .vault-sync-manifest.json \u540C\u6B65\u6E05\u5355\uFF0C\u4EC5\u5B8C\u6210\u4E86 Skill \u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5\u7ED1\u5B9A\u3002");
+    report.selfCheck = runVaultSyncSelfCheck(targetVault, { mode: "pull", checkRemote, expectedRemoteHead });
     return report;
   }
   const agyBin = findAgyCliPath();
@@ -2519,6 +3255,23 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
   const validGlobalSkills = (manifest.globalSkills || []).filter((s) => availableSkillSet.has(s));
   writeGlobalSkillsConfig(validGlobalSkills, targetVault);
   report.globalSkillsRestored = validGlobalSkills.length;
+  const looseRes = restoreLooseGlobalSkillsFromVault(targetVault, dataDir, {
+    manifestLooseSkills: manifest.looseSkills || [],
+    globalSkillsSet: new Set(validGlobalSkills),
+    deletedSkills: manifest.deletedSkills || [],
+    updateExisting
+  });
+  report.deletedSkillsCleaned = looseRes.cleanedDeletedSkills;
+  report.looseSkillsRestored = looseRes.restoredLooseSkills;
+  report.looseSkillsUpdated = looseRes.updatedLooseSkills;
+  if (looseRes.skippedLooseSkills.length > 0) {
+    report.warnings.push(
+      `\u4EE5\u4E0B\u672C\u673A\u5DF2\u6709\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u56E0\u672A\u52FE\u9009\u300C\u8986\u76D6\u66F4\u65B0\u300D\u5DF2\u4FDD\u7559\u672A\u6539\uFF1A${looseRes.skippedLooseSkills.join("\u3001")}`
+    );
+  }
+  if (looseRes.warnings.length > 0) {
+    report.warnings.push(...looseRes.warnings);
+  }
   const rulesRes = restoreGlobalUserRulesFromVault(targetVault, dataDir, {
     updateExisting,
     manifestRules: manifest.globalRules
@@ -2542,6 +3295,11 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
       `\u68C0\u6D4B\u5230 ~/.gemini/config/skills/ \u5B58\u5728\u540C\u540D\u72EC\u7ACB\u526F\u672C\uFF08${preview}${suffix}${diffNote}\uFF09\uFF0C\u53EF\u80FD\u906E\u853D\u4ED3\u5E93\u6700\u65B0\u7248\uFF1B\u5EFA\u8BAE\u5148\u5907\u4EFD\u540E\u518D\u6E05\u7406\u3002`
     );
   }
+  report.selfCheck = runVaultSyncSelfCheck(targetVault, {
+    mode: "pull",
+    checkRemote,
+    expectedRemoteHead
+  });
   return report;
 }
 function resolveGitRemoteUrl(input) {
@@ -2628,6 +3386,13 @@ function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
     nonInteractive: true,
     network: true
   });
+  const localHead = getGitHeadCommit(targetVault);
+  const remoteHead = getGitRemoteBranchHead(targetVault, "main") || getGitRefCommit(targetVault, "refs/remotes/origin/main");
+  const selfCheck = runVaultSyncSelfCheck(targetVault, {
+    mode: "push",
+    checkRemote: false,
+    expectedRemoteHead: remoteHead
+  });
   return {
     pushed: true,
     snapshot,
@@ -2635,7 +3400,10 @@ function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
     remoteUrl: actualRemote,
     userName: verifiedIdentity.userName,
     userEmail: verifiedIdentity.userEmail,
-    pushedAt: (/* @__PURE__ */ new Date()).toISOString()
+    pushedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    localHead: localHead ? localHead.slice(0, 7) : "",
+    remoteHead: remoteHead ? remoteHead.slice(0, 7) : "",
+    selfCheck
   };
 }
 function gitPullVaultBackup({
@@ -2650,6 +3418,8 @@ function gitPullVaultBackup({
   const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
   let stashRef = "";
   let stashWarning = "";
+  let remoteHead = "";
+  let branch = "main";
   if (fs.existsSync(path.join(dest, ".git"))) {
     const beforeHead = getGitHeadCommit(dest);
     const dirty = detectDirtyWorkingTree(dest);
@@ -2658,7 +3428,7 @@ function gitPullVaultBackup({
         const preview = dirty.sample.join("\u3001");
         const more = dirty.count > dirty.sample.length ? " \u7B49" : "";
         throw new Error(
-          `\u672C\u5730\u4ED3\u5E93\u5B58\u5728 ${dirty.count} \u9879\u672A\u63D0\u4EA4\u53D8\u66F4\uFF0C\u65E0\u6CD5\u76F4\u63A5\u6267\u884C git pull --rebase\u3002
+          `\u672C\u5730\u4ED3\u5E93\u5B58\u5728 ${dirty.count} \u9879\u672A\u63D0\u4EA4\u53D8\u66F4\uFF0C\u65E0\u6CD5\u76F4\u63A5\u6267\u884C\u5168\u91CF\u62C9\u53D6\u3002
 \u793A\u4F8B\uFF1A${preview}${more}
 \u8BF7\u5148\u63D0\u4EA4\u6216\u6E05\u7406\u8FD9\u4E9B\u6539\u52A8\uFF0C\u6216\u52FE\u9009\u300C\u62C9\u53D6\u524D\u81EA\u52A8\u6682\u5B58\u672C\u5730\u672A\u63D0\u4EA4\u6539\u52A8\u300D\u540E\u91CD\u8BD5\u3002`
         );
@@ -2684,8 +3454,16 @@ function gitPullVaultBackup({
       }
     }
     try {
-      runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
-        actionLabel: "\u4ECE Git \u62C9\u53D6\u6700\u65B0\u5907\u4EFD",
+      runGit(["-C", dest, "fetch", "origin", "--prune"], {
+        actionLabel: "\u83B7\u53D6\u8FDC\u7AEF\u5168\u91CF\u5F15\u7528",
+        timeout: 12e4,
+        nonInteractive: true,
+        network: true
+      });
+      branch = detectGitRemoteDefaultBranch(dest);
+      remoteHead = getGitRefCommit(dest, `refs/remotes/origin/${branch}`);
+      runGit(["-C", dest, "pull", "--rebase", "origin", branch], {
+        actionLabel: "\u4ECE Git \u5168\u91CF\u62C9\u53D6\u6700\u65B0\u5907\u4EFD",
         timeout: 24e4,
         nonInteractive: true,
         network: true
@@ -2754,14 +3532,30 @@ function gitPullVaultBackup({
         network: true
       });
     }
+    if (!getGitHeadCommit(dest)) {
+      const fallbackBranch = getGitRefCommit(dest, "refs/remotes/origin/main") ? "main" : getGitRefCommit(dest, "refs/remotes/origin/master") ? "master" : "";
+      if (fallbackBranch) {
+        runGit(["-C", dest, "checkout", "-B", fallbackBranch, `origin/${fallbackBranch}`], {
+          actionLabel: `\u68C0\u51FA\u8FDC\u7AEF\u5206\u652F ${fallbackBranch}`,
+          timeout: 3e4
+        });
+      }
+    }
+    branch = detectGitRemoteDefaultBranch(dest);
+    remoteHead = getGitRefCommit(dest, `refs/remotes/origin/${branch}`) || getGitHeadCommit(dest);
   }
   saveSettings(dataDir, { vaultDir: dest });
-  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir, { updateExisting }) : null;
+  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir, {
+    updateExisting,
+    checkRemote: false,
+    expectedRemoteHead: remoteHead
+  }) : null;
+  const selfCheck = report?.selfCheck || runVaultSyncSelfCheck(dest, { mode: "pull", checkRemote: false, expectedRemoteHead: remoteHead });
   if (report) {
     report.gitStashRef = stashRef;
     if (stashWarning) report.warnings.unshift(stashWarning);
   }
-  return { vaultDir: dest, report, gitStashRef: stashRef, stashWarning };
+  return { vaultDir: dest, report, selfCheck, gitStashRef: stashRef, stashWarning };
 }
 function exportSkillPackageZip({ packIds, skillNames, targetPlatform, outputDir, vaultDir }) {
   const targetVault = normalizeFsPath(vaultDir);
@@ -3684,7 +4478,7 @@ var PRESERVED_EXT_TOP_ENTRIES = /* @__PURE__ */ new Set([
 ]);
 function isPreservedLocalFileName(name) {
   const lower = String(name || "").toLowerCase();
-  return lower === ".ds_store" || lower === "thumbs.db" || lower.endsWith(".pid") || lower.endsWith(".log") || lower.includes(".local.") || lower.startsWith(".staging-");
+  return lower === ".ds_store" || lower === "thumbs.db" || lower.endsWith(".pid") || lower.endsWith(".log") || lower.includes(".local.") || lower.startsWith(".staging-") || lower.startsWith(".rollback-");
 }
 function hashSingleFile(filePath) {
   try {
@@ -4022,7 +4816,7 @@ function splitMixedPack({ vaultDir, packId }) {
   return { originalPackId: safePackId, createdPacks };
 }
 
-// src/actions.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/actions.mjs
 import fs2 from "node:fs";
 function buildFullState(dataDir, requestedWorkspace) {
   const settings = loadSettings(dataDir);
@@ -4175,7 +4969,14 @@ async function dispatchAppAction(dataDir, action, args = {}) {
         updateExisting: args.updateExisting !== false,
         autoStash: Boolean(args.autoStash)
       });
-      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report };
+      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report, syncSelfCheck: res.selfCheck };
+    }
+    case "app_sync_self_check": {
+      const selfCheck = runVaultSyncSelfCheck(args.vaultDir || settings.vaultDir, {
+        mode: "manual",
+        checkRemote: args.checkRemote !== false
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), syncSelfCheck: selfCheck };
     }
     case "app_export_skill_zip": {
       return exportSkillPackageZip({
@@ -4310,7 +5111,7 @@ async function dispatchAppAction(dataDir, action, args = {}) {
   }
 }
 
-// src/web-server.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/web-server.mjs
 var __dirname = path2.dirname(fileURLToPath2(import.meta.url));
 var DATA_DIR = resolveDataDir();
 function parsePort() {

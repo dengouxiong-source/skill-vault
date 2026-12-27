@@ -76,8 +76,8 @@ const BUILTIN_PACK_META = {
     category: "官方套件",
   },
   "global-loose": {
-    title: "独立自定义技能",
-    description: "从全局散装目录导入或单独添加的独立 Skill。",
+    title: "本地自定义技能",
+    description: "本机自定义与学习沉淀的本地 Skill。",
     category: "独立技能",
   },
   manual: {
@@ -1211,6 +1211,49 @@ function deriveGithubPluginDirName(repoSlug, repoPluginMeta, registry) {
   return rawCandidate;
 }
 
+function hashBufferNormalizedForSync(buf) {
+  const probeLen = Math.min(buf.length, 8192);
+  let isBinary = false;
+  for (let i = 0; i < probeLen; i++) {
+    if (buf[i] === 0) {
+      isBinary = true;
+      break;
+    }
+  }
+  if (isBinary) return buf;
+  return Buffer.from(buf.toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+}
+
+function hashDirNormalizedForSync(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return { digest: "", fileCount: 0 };
+  const relFiles = [];
+  const walk = (cur, prefix) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(cur, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (SKIP_DIRS.has(e.name) || shouldSkipSyncEntry(e.name)) continue;
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      const full = path.join(cur, e.name);
+      if (e.isDirectory()) walk(full, rel);
+      else if (e.isFile()) relFiles.push({ rel, full });
+    }
+  };
+  walk(dirPath, "");
+  relFiles.sort((a, b) => a.rel.localeCompare(b.rel));
+  const h = crypto.createHash("sha256");
+  for (const f of relFiles) {
+    h.update(f.rel);
+    h.update("\0");
+    h.update(hashBufferNormalizedForSync(fs.readFileSync(f.full)));
+    h.update("\0");
+  }
+  return { digest: h.digest("hex"), fileCount: relFiles.length };
+}
+
 function hashDirFiltered(dirPath) {
   if (!dirPath || !fs.existsSync(dirPath)) return { digest: "", fileCount: 0 };
   const relFiles = [];
@@ -1644,6 +1687,7 @@ export function installSkillsFromGitHub({
     }
 
     saveVaultRegistry(targetVault, registry);
+    clearDeletedSkillsTombstone(targetVault, installed);
     ensureVaultLink(targetVault);
     return { installed, packId: groupId, packagedPlugin, commit: headCommit };
   } finally {
@@ -1691,6 +1735,7 @@ export function installSkillsFromLocal({ localPath, sourceLabel, packTitle, vaul
   }
 
   saveVaultRegistry(targetVault, registry);
+  clearDeletedSkillsTombstone(targetVault, installed);
   ensureVaultLink(targetVault);
   return { installed, packId: groupId };
 }
@@ -1706,7 +1751,8 @@ export function renamePack(vaultDir, packId, title, description) {
   saveVaultRegistry(targetVault, registry);
 }
 
-export function removeSkillFromVault(skillName, vaultDir, workspacePath) {
+export function removeSkillFromVault(skillName, vaultDir, workspacePath, options = {}) {
+  const { removeStandalone = true } = options || {};
   const safeName = String(skillName || "").trim();
   if (!safeName || safeName.includes("/") || safeName.includes("\\") || safeName.includes("..")) {
     throw new Error("非法的 Skill 名称");
@@ -1720,6 +1766,16 @@ export function removeSkillFromVault(skillName, vaultDir, workspacePath) {
   const registry = loadVaultRegistry(targetVault);
   delete registry.skills[safeName];
   saveVaultRegistry(targetVault, registry);
+
+  let removedStandalone = false;
+  if (removeStandalone) {
+    const looseRoot = path.join(getHomeGeminiDir(), "config", "skills");
+    const standaloneDir = path.join(looseRoot, safeName);
+    if (samePath(path.dirname(standaloneDir), looseRoot) && fs.existsSync(standaloneDir)) {
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
+      removedStandalone = true;
+    }
+  }
 
   if (workspacePath && fs.existsSync(normalizeFsPath(workspacePath))) {
     const wsCfg = readWorkspaceSkillsConfig(workspacePath, targetVault);
@@ -1739,7 +1795,9 @@ export function removeSkillFromVault(skillName, vaultDir, workspacePath) {
       targetVault
     );
   }
-  return { removed: safeName };
+
+  recordDeletedSkillsTombstone(targetVault, [safeName]);
+  return { removed: safeName, removedStandalone };
 }
 
 export function scanImportableSources(vaultDir) {
@@ -1793,6 +1851,48 @@ export function scanImportableSources(vaultDir) {
   return candidates.sort((a, b) => a.source.localeCompare(b.source) || a.dirName.localeCompare(b.dirName));
 }
 
+function recordDeletedSkillsTombstone(targetVault, skillNames) {
+  const cleanNames = Array.from(
+    new Set(
+      (skillNames || [])
+        .map((x) => String(x || "").trim())
+        .filter((x) => x && !x.includes("/") && !x.includes("\\") && !x.includes(".."))
+    )
+  );
+  if (cleanNames.length === 0) return;
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (!manifest) return;
+  const removeSet = new Set(cleanNames);
+  manifest.deletedSkills = Array.from(new Set([...(manifest.deletedSkills || []), ...cleanNames])).sort();
+  if (Array.isArray(manifest.looseSkills)) {
+    manifest.looseSkills = manifest.looseSkills.filter((x) => !removeSet.has(typeof x === "string" ? x : x?.dirName));
+  }
+  if (Array.isArray(manifest.vaultSkills)) {
+    manifest.vaultSkills = manifest.vaultSkills.filter((x) => !removeSet.has(typeof x === "string" ? x : x?.dirName));
+  }
+  if (Array.isArray(manifest.globalSkills)) {
+    manifest.globalSkills = manifest.globalSkills.filter((s) => !removeSet.has(s));
+  }
+  manifest.updatedAt = new Date().toISOString();
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+}
+
+function clearDeletedSkillsTombstone(targetVault, skillNames) {
+  const cleanNames = new Set(
+    (skillNames || []).map((x) => String(x || "").trim()).filter(Boolean)
+  );
+  if (cleanNames.size === 0) return;
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (!manifest || !Array.isArray(manifest.deletedSkills) || manifest.deletedSkills.length === 0) return;
+  const next = manifest.deletedSkills.filter((s) => !cleanNames.has(s));
+  if (next.length === manifest.deletedSkills.length) return;
+  manifest.deletedSkills = next;
+  manifest.updatedAt = new Date().toISOString();
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+}
+
 function removeBackupAndRecordTombstone(targetVault, idsToTombstone) {
   const cleanIds = Array.from(new Set((idsToTombstone || []).map((x) => String(x || "").trim()).filter(Boolean)));
   const backupRoot = path.join(targetVault, "_plugins_backup");
@@ -1826,11 +1926,16 @@ export function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, 
   const toRemove = allSkills.filter((s) => (s.source || "manual") === safeId).map((s) => s.dirName);
   const removeSet = new Set(toRemove);
 
-  // 1. 删除统一仓库里的全部 Skill 文件夹
+  // 1. 删除统一仓库里的全部 Skill 文件夹（及对应散装目录）
+  const looseRoot = path.join(getHomeGeminiDir(), "config", "skills");
   for (const dirName of toRemove) {
     const targetDir = path.join(targetVault, dirName);
     if (samePath(path.dirname(targetDir), targetVault) && fs.existsSync(targetDir)) {
       fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+    const standaloneDir = path.join(looseRoot, dirName);
+    if (samePath(path.dirname(standaloneDir), looseRoot) && fs.existsSync(standaloneDir)) {
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
     }
   }
 
@@ -1870,6 +1975,7 @@ export function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, 
 
   // 3. 同步删除换机备份镜像并写入墓碑清单，避免多设备同步时复活
   removeBackupAndRecordTombstone(targetVault, tombstoneIds);
+  if (toRemove.length > 0) recordDeletedSkillsTombstone(targetVault, toRemove);
 
   return { packId: safeId, removedSkillsCount: toRemove.length, uninstalledPlugin };
 }
@@ -2343,7 +2449,8 @@ export function getSyncInfo(vaultDir) {
   const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
   const manifest = readJsonSafe(manifestPath, null);
   let gitRemote = "";
-  let isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  let localHead = "";
+  const isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
   if (isGitRepo) {
     try {
       gitRemote = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], {
@@ -2354,20 +2461,43 @@ export function getSyncInfo(vaultDir) {
     } catch {
       gitRemote = "";
     }
+    localHead = getGitHeadCommit(targetVault);
   }
   const identity = getGlobalGitIdentity();
+  const managedSet = buildManagedPluginSkillSet(scanInstalledExtensions());
+  const standaloneList = scanStandaloneLooseGlobalSkills(getHomeGeminiDir(), managedSet);
+  const untrackedLooseSkills = [];
+  for (const item of standaloneList) {
+    if (item.isPluginManaged) continue;
+    const vaultSkillDir = path.join(targetVault, item.dirName);
+    if (!fs.existsSync(path.join(vaultSkillDir, "SKILL.md"))) {
+      untrackedLooseSkills.push(item.dirName);
+    } else {
+      const vHash = hashDirNormalizedForSync(vaultSkillDir);
+      if (vHash.digest !== item.digest) untrackedLooseSkills.push(item.dirName);
+    }
+  }
+
   return {
     hasSnapshot: Boolean(manifest),
+    manifestVersion: manifest?.version || 0,
     updatedAt: manifest?.updatedAt || "",
     sourceHost: manifest?.sourceHost || "",
+    vaultSkillsCount: Array.isArray(manifest?.vaultSkills)
+      ? manifest.vaultSkills.length
+      : scanVaultSkills(targetVault).length,
+    looseSkillsCount: Array.isArray(manifest?.looseSkills) ? manifest.looseSkills.length : 0,
+    untrackedLooseSkills,
     pluginsCount: Array.isArray(manifest?.plugins) ? manifest.plugins.length : 0,
     globalSkillsCount: Array.isArray(manifest?.globalSkills) ? manifest.globalSkills.length : 0,
     globalRulesCount: Array.isArray(manifest?.globalRules)
       ? manifest.globalRules.length
       : listBackedUpUserRuleFiles(path.join(targetVault, USER_RULES_BACKUP_DIR)).length,
     deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
+    deletedSkillsCount: Array.isArray(manifest?.deletedSkills) ? manifest.deletedSkills.length : 0,
     isGitRepo,
     gitRemote,
+    localHead: localHead ? localHead.slice(0, 7) : "",
     gitInstalled: identity.gitInstalled,
     gitUserName: identity.userName,
     gitUserEmail: identity.userEmail,
@@ -2555,6 +2685,217 @@ function copyPluginDirForBackup(src, dest) {
   }
 }
 
+function buildManagedPluginSkillSet(exts = []) {
+  const managed = new Set();
+  for (const e of exts || []) {
+    if (!e || e.dirName === "skill-vault") continue;
+    for (const s of e.skillNames || []) managed.add(s);
+  }
+  return managed;
+}
+
+function scanStandaloneLooseGlobalSkills(homeGeminiDir = getHomeGeminiDir(), managedPluginSkillSet = new Set()) {
+  const looseRoot = path.join(normalizeFsPath(homeGeminiDir), "config", "skills");
+  if (!fs.existsSync(looseRoot)) return [];
+  const items = [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(looseRoot, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name) || shouldSkipSyncEntry(entry.name)) continue;
+    const fullPath = path.join(looseRoot, entry.name);
+    if (!fs.existsSync(path.join(fullPath, "SKILL.md"))) continue;
+    const hash = hashDirNormalizedForSync(fullPath);
+    items.push({
+      dirName: entry.name,
+      fullPath,
+      digest: hash.digest,
+      fileCount: hash.fileCount,
+      isPluginManaged: managedPluginSkillSet.has(entry.name),
+    });
+  }
+  items.sort((a, b) => a.dirName.localeCompare(b.dirName));
+  return items;
+}
+
+function autoCollectLooseGlobalSkillsToVault(
+  targetVault,
+  homeGeminiDir = getHomeGeminiDir(),
+  { managedPluginSkillSet = new Set(), deletedSkillsSet = new Set() } = {}
+) {
+  const standaloneItems = scanStandaloneLooseGlobalSkills(homeGeminiDir, managedPluginSkillSet);
+  const registry = loadVaultRegistry(targetVault);
+  let registryDirty = false;
+  const collected = [];
+  const updated = [];
+  const skippedPluginShadow = [];
+  const nowIso = new Date().toISOString();
+
+  for (const item of standaloneItems) {
+    if (item.isPluginManaged) {
+      skippedPluginShadow.push(item.dirName);
+      continue;
+    }
+    const destDir = path.join(targetVault, item.dirName);
+    let realSrc = item.fullPath;
+    let realDest = destDir;
+    try {
+      realSrc = fs.realpathSync(item.fullPath);
+      if (fs.existsSync(destDir)) realDest = fs.realpathSync(destDir);
+    } catch {
+      // ignore
+    }
+    const isSameRealDir = fs.existsSync(destDir) && normalizeFsPath(realSrc) === normalizeFsPath(realDest);
+    const existedInVault = fs.existsSync(path.join(destDir, "SKILL.md"));
+    const prevHash = existedInVault ? hashDirNormalizedForSync(destDir) : { digest: "", fileCount: 0 };
+
+    if (!isSameRealDir && (!existedInVault || prevHash.digest !== item.digest)) {
+      replaceSkillDirAtomically(item.fullPath, destDir, targetVault);
+      if (existedInVault) updated.push(item.dirName);
+      else collected.push(item.dirName);
+    }
+
+    const prevReg = registry.skills[item.dirName];
+    if (!prevReg || collected.includes(item.dirName) || updated.includes(item.dirName)) {
+      registry.skills[item.dirName] = {
+        ...(prevReg || {}),
+        source: prevReg?.source || "global-loose",
+        originPath: item.fullPath,
+        installedAt: prevReg?.installedAt || nowIso,
+        updatedAt: nowIso,
+        installType: prevReg?.installType || "local",
+      };
+      if (!registry.packAliases["global-loose"]) {
+        registry.packAliases["global-loose"] = {
+          title: BUILTIN_PACK_META["global-loose"].title,
+          description: BUILTIN_PACK_META["global-loose"].description,
+        };
+      }
+      registryDirty = true;
+    }
+
+    if (deletedSkillsSet.has(item.dirName)) {
+      deletedSkillsSet.delete(item.dirName);
+    }
+  }
+
+  // 清理注册表中指向已不存在 Skill 目录的孤儿条目
+  const prunedRegistry = [];
+  for (const skillName of Object.keys(registry.skills || {})) {
+    const skillMd = path.join(targetVault, skillName, "SKILL.md");
+    if (!fs.existsSync(skillMd)) {
+      delete registry.skills[skillName];
+      prunedRegistry.push(skillName);
+      registryDirty = true;
+    }
+  }
+
+  if (registryDirty) {
+    saveVaultRegistry(targetVault, registry);
+  }
+
+  return {
+    collected,
+    updated,
+    skippedPluginShadow,
+    prunedRegistry,
+    standaloneItems,
+  };
+}
+
+function restoreLooseGlobalSkillsFromVault(
+  targetVault,
+  dataDir,
+  {
+    manifestLooseSkills = [],
+    globalSkillsSet = new Set(),
+    deletedSkills = [],
+    updateExisting = true,
+    homeGeminiDir = getHomeGeminiDir(),
+  } = {}
+) {
+  const baseHome = normalizeFsPath(homeGeminiDir);
+  const looseRoot = path.join(baseHome, "config", "skills");
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const removedBackupRoot = path.join(resolveDataDir(dataDir), "removed-skills-backup", stamp);
+  const updatedBackupRoot = path.join(resolveDataDir(dataDir), "loose-skills-backup", stamp);
+
+  const cleanedDeletedSkills = [];
+  const restoredLooseSkills = [];
+  const updatedLooseSkills = [];
+  const skippedLooseSkills = [];
+  const warnings = [];
+
+  // 1. 按已删 Skill 墓碑清理本机散装残留（先自动安全备份再删，防误删也防幽灵复活）
+  for (const rawName of deletedSkills || []) {
+    const safeName = String(rawName || "").trim();
+    if (!safeName || safeName.includes("/") || safeName.includes("\\") || safeName.includes("..")) continue;
+    const standaloneDir = path.join(looseRoot, safeName);
+    if (!samePath(path.dirname(standaloneDir), looseRoot) || !fs.existsSync(standaloneDir)) continue;
+    try {
+      const bakDir = path.join(removedBackupRoot, safeName);
+      copyDirFiltered(standaloneDir, bakDir);
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
+      cleanedDeletedSkills.push(safeName);
+      warnings.push(`已按删除墓碑清理本机散装技能 ${safeName}（原文件已安全备份到 ${bakDir}）`);
+    } catch (err) {
+      warnings.push(`清理已删散装技能 ${safeName} 失败: ${err.message}`);
+    }
+  }
+
+  // 2. 全量还原清单中的独立散装自定义技能（若已通过全局常驻 skills.json 挂载则不重复写入散装目录）
+  for (const entry of manifestLooseSkills || []) {
+    const dirName = String(typeof entry === "string" ? entry : entry?.dirName || "").trim();
+    if (!dirName || dirName.includes("/") || dirName.includes("\\") || dirName.includes("..")) continue;
+    if (globalSkillsSet.has(dirName)) continue;
+
+    const srcDir = path.join(targetVault, dirName);
+    if (!fs.existsSync(path.join(srcDir, "SKILL.md"))) {
+      warnings.push(`仓库中缺少散装技能 ${dirName}，无法还原到本机`);
+      continue;
+    }
+
+    const destDir = path.join(looseRoot, dirName);
+    if (!samePath(path.dirname(destDir), looseRoot)) continue;
+
+    try {
+      if (!fs.existsSync(destDir)) {
+        fs.mkdirSync(looseRoot, { recursive: true });
+        copyDirFiltered(srcDir, destDir);
+        restoredLooseSkills.push(dirName);
+      } else {
+        const srcHash = hashDirNormalizedForSync(srcDir);
+        const dstHash = hashDirNormalizedForSync(destDir);
+        if (srcHash.digest === dstHash.digest) continue;
+
+        if (!updateExisting) {
+          skippedLooseSkills.push(dirName);
+          continue;
+        }
+        const bakDir = path.join(updatedBackupRoot, dirName);
+        copyDirFiltered(destDir, bakDir);
+        mirrorDirInPlace(srcDir, destDir);
+        updatedLooseSkills.push(dirName);
+        warnings.push(`已覆盖更新本机散装技能 ${dirName}（本机旧版已备份到 ${bakDir}）`);
+      }
+    } catch (err) {
+      warnings.push(`还原散装技能 ${dirName} 失败: ${err.message}`);
+    }
+  }
+
+  return {
+    cleanedDeletedSkills,
+    restoredLooseSkills,
+    updatedLooseSkills,
+    skippedLooseSkills,
+    warnings,
+  };
+}
+
 export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   const targetVault = normalizeFsPath(vaultDir);
   fs.mkdirSync(targetVault, { recursive: true });
@@ -2563,11 +2904,22 @@ export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
 
   const prevManifest = readJsonSafe(path.join(targetVault, ".vault-sync-manifest.json"), {});
   const prevDeleted = new Set(Array.isArray(prevManifest?.deletedPlugins) ? prevManifest.deletedPlugins : []);
+  const prevDeletedSkills = new Set(Array.isArray(prevManifest?.deletedSkills) ? prevManifest.deletedSkills : []);
+
+  const preExts = scanInstalledExtensions().filter((e) => e.dirName !== "skill-vault");
+  const managedPluginSkillSet = buildManagedPluginSkillSet(preExts);
+
+  // 0. 自动扫描并收录 ~/.gemini/config/skills/ 中的本机散装/学习沉淀 Skill（含内容变更同步）
+  const looseSync = autoCollectLooseGlobalSkillsToVault(targetVault, getHomeGeminiDir(), {
+    managedPluginSkillSet,
+    deletedSkillsSet: prevDeletedSkills,
+  });
 
   const skills = scanVaultSkills(targetVault);
   const vaultSkillSet = new Set(skills.map((s) => s.dirName));
-  const exts = scanInstalledExtensions(vaultSkillSet).filter((e) => e.dirName !== "skill-vault");
+  const exts = scanInstalledExtensions(vaultSkillSet, targetVault).filter((e) => e.dirName !== "skill-vault");
   const glCfg = readGlobalSkillsConfig(targetVault);
+  const globalSkillsSet = new Set(glCfg.enabledSkills || []);
 
   const activeDirNames = new Set();
   const pluginEntries = [];
@@ -2608,14 +2960,42 @@ export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
 
   const backedUpRules = backupGlobalUserRulesToVault(targetVault);
 
+  // 为所有仓库 Skill 与散装自定义 Skill 生成 SHA-256 指纹清单，供拉取后全量校验自检
+  const standaloneNonPluginSet = new Set(
+    looseSync.standaloneItems.filter((x) => !x.isPluginManaged).map((x) => x.dirName)
+  );
+  const vaultSkillsManifest = [];
+  const looseSkillsManifest = [];
+  for (const s of skills) {
+    const h = hashDirNormalizedForSync(s.skillDir);
+    prevDeletedSkills.delete(s.dirName);
+    vaultSkillsManifest.push({
+      dirName: s.dirName,
+      source: s.source || "manual",
+      digest: h.digest,
+      fileCount: h.fileCount,
+    });
+    if (s.source === "global-loose" || standaloneNonPluginSet.has(s.dirName)) {
+      looseSkillsManifest.push({
+        dirName: s.dirName,
+        digest: h.digest,
+        fileCount: h.fileCount,
+        inGlobalSkills: globalSkillsSet.has(s.dirName),
+      });
+    }
+  }
+
   const manifest = {
-    version: 1,
+    version: 2,
     updatedAt: new Date().toISOString(),
     sourceHost: os.hostname(),
     globalSkills: glCfg.enabledSkills || [],
     globalRules: backedUpRules,
+    vaultSkills: vaultSkillsManifest,
+    looseSkills: looseSkillsManifest,
     plugins: pluginEntries,
     deletedPlugins: Array.from(prevDeleted).sort(),
+    deletedSkills: Array.from(prevDeletedSkills).sort(),
   };
 
   fs.writeFileSync(
@@ -2651,13 +3031,22 @@ export function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
     }
   }
 
+  const selfCheck = runVaultSyncSelfCheck(targetVault, { mode: "snapshot", checkRemote: false });
+
   return {
     savedDir,
+    vaultSkillsCount: vaultSkillsManifest.length,
+    looseSkillsCount: looseSkillsManifest.length,
+    autoCollectedLooseSkills: looseSync.collected,
+    autoUpdatedLooseSkills: looseSync.updated,
+    prunedRegistrySkills: looseSync.prunedRegistry,
     pluginsCount: pluginEntries.length,
     globalSkillsCount: manifest.globalSkills.length,
     globalRulesCount: backedUpRules.length,
     deletedPluginsCount: manifest.deletedPlugins.length,
+    deletedSkillsCount: manifest.deletedSkills.length,
     updatedAt: manifest.updatedAt,
+    selfCheck,
   };
 }
 
@@ -2669,6 +3058,7 @@ function shouldSkipSyncEntry(name) {
     RUNTIME_SKIP_NAMES.has(name) ||
     name === ".DS_Store" ||
     name.startsWith(".staging-") ||
+    name.startsWith(".rollback-") ||
     /\.(?:log|pid)$/i.test(name)
   );
 }
@@ -2838,8 +3228,435 @@ function detectShadowingStandaloneSkills(targetVault, manifest) {
   return found;
 }
 
+function getGitRefCommit(repoDir, refName) {
+  try {
+    return execFileSync("git", ["-C", repoDir, "rev-parse", "--verify", refName], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+function getGitRemoteBranchHead(repoDir, branch = "main") {
+  try {
+    const out = runGit(["-C", repoDir, "ls-remote", "--heads", "origin", branch], {
+      actionLabel: "校验远端最新提交",
+      timeout: 20000,
+      nonInteractive: true,
+      network: true,
+    });
+    const first = out
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find(Boolean);
+    return first ? first.split(/\s+/)[0] : "";
+  } catch {
+    return "";
+  }
+}
+
+function detectGitRemoteDefaultBranch(repoDir) {
+  try {
+    const sym = execFileSync("git", ["-C", repoDir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    }).trim();
+    if (sym && sym.startsWith("origin/")) return sym.slice("origin/".length);
+  } catch {
+    // fallback below
+  }
+  if (getGitRefCommit(repoDir, "refs/remotes/origin/main")) return "main";
+  if (getGitRefCommit(repoDir, "refs/remotes/origin/master")) return "master";
+  return "main";
+}
+
+export function runVaultSyncSelfCheck(vaultDir, options = {}) {
+  const {
+    mode = "manual",
+    checkRemote = false,
+    expectedRemoteHead = "",
+    homeGeminiDir = getHomeGeminiDir(),
+  } = options || {};
+  const targetVault = normalizeFsPath(vaultDir);
+  const baseHome = normalizeFsPath(homeGeminiDir);
+  const checks = [];
+  const addCheck = (id, label, status, summary, details = []) => {
+    checks.push({ id, label, status, summary, details });
+  };
+
+  // 1. 仓库目录与系统软链检查
+  const linkPath = path.join(baseHome, VAULT_LINK_DIR_NAME);
+  if (!fs.existsSync(targetVault)) {
+    addCheck("vault_link", "仓库目录与系统联接", "fail", `统一仓库目录不存在：${targetVault}`);
+  } else {
+    let linkOk = false;
+    let resolvedLink = "";
+    try {
+      if (fs.existsSync(linkPath)) {
+        resolvedLink = normalizeFsPath(fs.realpathSync(linkPath));
+        const resolvedVault = normalizeFsPath(fs.realpathSync(targetVault));
+        linkOk = resolvedLink === resolvedVault;
+      }
+    } catch {
+      linkOk = false;
+    }
+    if (linkOk) {
+      addCheck("vault_link", "仓库目录与系统联接", "pass", `已正确绑定至 ${targetVault}`);
+    } else {
+      addCheck(
+        "vault_link",
+        "仓库目录与系统联接",
+        "fail",
+        `~/.gemini/${VAULT_LINK_DIR_NAME} 未正确指向当前仓库`,
+        [resolvedLink ? `当前指向：${resolvedLink}，期望：${targetVault}` : `联接不存在：${linkPath}`]
+      );
+    }
+  }
+
+  // 2. 清单与注册表完整性自检
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const registryPath = path.join(targetVault, ".vault-registry.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  const registry = readJsonSafe(registryPath, null);
+  const orphanRegSkills = [];
+  if (registry?.skills && typeof registry.skills === "object") {
+    for (const name of Object.keys(registry.skills)) {
+      if (!fs.existsSync(path.join(targetVault, name, "SKILL.md"))) orphanRegSkills.push(name);
+    }
+  }
+  if (!manifest) {
+    addCheck("manifest_registry", "同步清单与注册表", "warn", "尚未生成 .vault-sync-manifest.json 快照");
+  } else if (!registry) {
+    addCheck("manifest_registry", "同步清单与注册表", "fail", "注册表 .vault-registry.json 缺失或损坏");
+  } else if (orphanRegSkills.length > 0) {
+    addCheck(
+      "manifest_registry",
+      "同步清单与注册表",
+      "warn",
+      `发现 ${orphanRegSkills.length} 个指向缺失目录的孤儿注册项`,
+      orphanRegSkills
+    );
+  } else {
+    addCheck(
+      "manifest_registry",
+      "同步清单与注册表",
+      "pass",
+      `清单 v${manifest.version || 1} 与注册表完整一致（${Object.keys(registry.skills || {}).length} 条登记）`
+    );
+  }
+
+  // 3. Git 同步状态与远端提交一致自检
+  let localHead = "";
+  let remoteHead = expectedRemoteHead || "";
+  const isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  if (!isGitRepo) {
+    addCheck("git_sync", "Git 仓库与远端对齐", "warn", "当前仓库尚未初始化或绑定 Git 远端");
+  } else {
+    localHead = getGitHeadCommit(targetVault);
+    const branch = detectGitRemoteDefaultBranch(targetVault);
+    let dirty = { dirty: false, count: 0, sample: [] };
+    try {
+      dirty = detectDirtyWorkingTree(targetVault);
+    } catch {
+      // ignore
+    }
+    if (!remoteHead && checkRemote) {
+      remoteHead = getGitRemoteBranchHead(targetVault, branch);
+    }
+    if (!remoteHead) {
+      remoteHead = getGitRefCommit(targetVault, `refs/remotes/origin/${branch}`);
+    }
+    const details = [];
+    if (localHead) details.push(`本地 HEAD：${localHead.slice(0, 7)}`);
+    if (remoteHead) details.push(`远端 ${branch}：${remoteHead.slice(0, 7)}`);
+    if (dirty.dirty) details.push(`未提交改动（${dirty.count} 项）：${dirty.sample.join("、")}`);
+
+    if (remoteHead && localHead && localHead !== remoteHead) {
+      addCheck(
+        "git_sync",
+        "Git 仓库与远端对齐",
+        mode === "push" || mode === "pull" ? "fail" : "warn",
+        `本地 HEAD (${localHead.slice(0, 7)}) 与远端 ${branch} (${remoteHead.slice(0, 7)}) 不一致`,
+        details
+      );
+    } else if (dirty.dirty) {
+      addCheck(
+        "git_sync",
+        "Git 仓库与远端对齐",
+        mode === "push" ? "warn" : "warn",
+        `本地仓库有 ${dirty.count} 项未提交变更（推送后可对齐）`,
+        details
+      );
+    } else if (localHead && remoteHead) {
+      addCheck(
+        "git_sync",
+        "Git 仓库与远端对齐",
+        "pass",
+        `本地与远端 ${branch} 完全一致（${localHead.slice(0, 7)}），工作区干净`,
+        details
+      );
+    } else {
+      addCheck("git_sync", "Git 仓库与远端对齐", "warn", "本地 Git 正常，但尚未获取到远端提交哈希", details);
+    }
+  }
+
+  // 4. Skill 仓库本体与 SHA-256 指纹完整性自检
+  const actualSkills = scanVaultSkills(targetVault);
+  const actualSkillMap = new Map(actualSkills.map((s) => [s.dirName, s]));
+  const manifestVaultSkills = Array.isArray(manifest?.vaultSkills) ? manifest.vaultSkills : [];
+  if (manifestVaultSkills.length > 0) {
+    const missing = [];
+    const mismatched = [];
+    for (const item of manifestVaultSkills) {
+      const name = typeof item === "string" ? item : item?.dirName;
+      if (!name) continue;
+      const actual = actualSkillMap.get(name);
+      if (!actual) {
+        missing.push(name);
+        continue;
+      }
+      if (item?.digest) {
+        const curHash = hashDirNormalizedForSync(actual.skillDir);
+        if (curHash.digest !== item.digest) mismatched.push(name);
+      }
+    }
+    const expectedSet = new Set(manifestVaultSkills.map((x) => (typeof x === "string" ? x : x?.dirName)));
+    const extraInVault = actualSkills.filter((s) => !expectedSet.has(s.dirName)).map((s) => s.dirName);
+    const details = [];
+    if (missing.length > 0) details.push(`缺失 Skill：${missing.join("、")}`);
+    if (mismatched.length > 0) details.push(`内容与快照哈希不一致：${mismatched.join("、")}`);
+    if (extraInVault.length > 0) details.push(`仓库多出未入快照 Skill：${extraInVault.join("、")}`);
+
+    if (missing.length > 0 || mismatched.length > 0) {
+      addCheck(
+        "skills_integrity",
+        "Skill 完整度与文件指纹",
+        "fail",
+        `缺失 ${missing.length} 项 / 指纹不一致 ${mismatched.length} 项（共应有 ${manifestVaultSkills.length} 项）`,
+        details
+      );
+    } else if (extraInVault.length > 0) {
+      addCheck(
+        "skills_integrity",
+        "Skill 完整度与文件指纹",
+        "warn",
+        `清单 ${manifestVaultSkills.length} 项全部通过校验，但仓库另有 ${extraInVault.length} 项未入快照`,
+        details
+      );
+    } else {
+      addCheck(
+        "skills_integrity",
+        "Skill 完整度与文件指纹",
+        "pass",
+        `全部 ${manifestVaultSkills.length} 个 Skill 目录存在且 SHA-256 指纹 100% 一致`
+      );
+    }
+  } else {
+    addCheck(
+      "skills_integrity",
+      "Skill 完整度与文件指纹",
+      actualSkills.length > 0 ? "pass" : "warn",
+      `当前仓库共有 ${actualSkills.length} 个有效 Skill（旧版快照不含指纹，下次备份将自动升级为 v2 指纹校验）`
+    );
+  }
+
+  // 5. 全局常驻 Skill 配置一致性自检
+  const glCfg = readGlobalSkillsConfig(targetVault);
+  const expectedGl = Array.isArray(manifest?.globalSkills) ? [...manifest.globalSkills].sort() : [];
+  const actualGl = [...(glCfg.enabledSkills || [])].sort();
+  const brokenGl = actualGl.filter((s) => !actualSkillMap.has(s));
+  const glDiffers = manifest && JSON.stringify(expectedGl) !== JSON.stringify(actualGl);
+  if (brokenGl.length > 0) {
+    addCheck(
+      "global_skills",
+      "全局常驻技能配置",
+      "fail",
+      `skills.json 引用了 ${brokenGl.length} 个仓库中不存在的 Skill`,
+      brokenGl
+    );
+  } else if (glDiffers) {
+    addCheck(
+      "global_skills",
+      "全局常驻技能配置",
+      "warn",
+      `本机全局常驻（${actualGl.length} 项）与快照清单（${expectedGl.length} 项）不一致`,
+      [`本机：${actualGl.join("、") || "无"}`, `快照：${expectedGl.join("、") || "无"}`]
+    );
+  } else {
+    addCheck(
+      "global_skills",
+      "全局常驻技能配置",
+      "pass",
+      actualGl.length > 0
+        ? `已与快照完全对齐（${actualGl.length} 项：${actualGl.join("、")}）`
+        : "已与快照完全对齐（当前无全局常驻 Skill）"
+    );
+  }
+
+  // 6. 全局规则（GEMINI.md 等）与学习沉淀逐字一致性自检
+  const rulesBackupRoot = path.join(targetVault, USER_RULES_BACKUP_DIR);
+  const expectedRules = Array.isArray(manifest?.globalRules)
+    ? manifest.globalRules
+    : listBackedUpUserRuleFiles(rulesBackupRoot);
+  const localRules = collectLocalGlobalRuleFiles(baseHome);
+  const localRuleMap = new Map(localRules.map((r) => [r.rel, r.fullPath]));
+  const missingRules = [];
+  const diffRules = [];
+  const unbackedLocalRules = [];
+  for (const rel of expectedRules) {
+    const src = path.join(rulesBackupRoot, ...rel.split("/"));
+    const dst = localRuleMap.get(rel);
+    if (!dst || !fs.existsSync(dst)) {
+      missingRules.push(rel);
+      continue;
+    }
+    if (fs.existsSync(src) && normalizeRuleTextForCompare(src) !== normalizeRuleTextForCompare(dst)) {
+      diffRules.push(rel);
+    }
+  }
+  const expectedRuleSet = new Set(expectedRules);
+  for (const item of localRules) {
+    if (!expectedRuleSet.has(item.rel)) unbackedLocalRules.push(item.rel);
+  }
+  if (missingRules.length > 0) {
+    addCheck("global_rules", "全局规则与学习沉淀", "fail", `本机缺少 ${missingRules.length} 份全局规则文件`, missingRules);
+  } else if (diffRules.length > 0 || unbackedLocalRules.length > 0) {
+    const details = [];
+    if (diffRules.length > 0) details.push(`本机与仓库内容不同：${diffRules.join("、")}`);
+    if (unbackedLocalRules.length > 0) details.push(`本机新增未备份规则：${unbackedLocalRules.join("、")}`);
+    addCheck("global_rules", "全局规则与学习沉淀", "warn", "本机全局规则与仓库备份存在差异", details);
+  } else {
+    addCheck(
+      "global_rules",
+      "全局规则与学习沉淀",
+      "pass",
+      expectedRules.length > 0
+        ? `全部 ${expectedRules.length} 份全局规则（${expectedRules.join("、")}）逐字一致`
+        : "当前无全局规则文件"
+    );
+  }
+
+  // 7. 扩展插件、备份镜像、启停状态与墓碑自检
+  const installedExts = scanInstalledExtensions(new Set(actualSkills.map((s) => s.dirName)), targetVault).filter(
+    (e) => e.dirName !== "skill-vault"
+  );
+  const extMap = new Map(installedExts.map((e) => [e.dirName, e]));
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  const missingPlugins = [];
+  const stateMismatchPlugins = [];
+  const missingBackupMirror = [];
+  const leftoverTombstonePlugins = [];
+  if (manifest) {
+    for (const p of manifest.plugins || []) {
+      if (p.dirName === "skill-vault") continue;
+      const cur = extMap.get(p.dirName);
+      if (!cur) {
+        missingPlugins.push(p.title || p.dirName);
+      } else if (Boolean(cur.enabled) !== Boolean(p.enabled)) {
+        stateMismatchPlugins.push(`${p.title || p.dirName}（本机${cur.enabled ? "已启用" : "已禁用"}/快照${p.enabled ? "应启用" : "应禁用"}）`);
+      }
+      if (p.backedUpLocally && !fs.existsSync(path.join(backupRoot, p.dirName))) {
+        missingBackupMirror.push(p.dirName);
+      }
+    }
+    const deletedPluginSet = new Set(manifest.deletedPlugins || []);
+    for (const e of installedExts) {
+      if (deletedPluginSet.has(e.dirName) || deletedPluginSet.has(e.cliName) || deletedPluginSet.has(e.name)) {
+        leftoverTombstonePlugins.push(e.title || e.dirName);
+      }
+    }
+  }
+  const pluginDetails = [];
+  if (missingPlugins.length > 0) pluginDetails.push(`本机缺失插件：${missingPlugins.join("、")}`);
+  if (stateMismatchPlugins.length > 0) pluginDetails.push(`启停状态不一致：${stateMismatchPlugins.join("、")}`);
+  if (missingBackupMirror.length > 0) pluginDetails.push(`缺少 _plugins_backup 镜像：${missingBackupMirror.join("、")}`);
+  if (leftoverTombstonePlugins.length > 0) pluginDetails.push(`墓碑已删插件仍有残留：${leftoverTombstonePlugins.join("、")}`);
+
+  if (missingPlugins.length > 0 || missingBackupMirror.length > 0) {
+    addCheck(
+      "plugins_state",
+      "扩展插件与镜像状态",
+      "fail",
+      `缺失插件 ${missingPlugins.length} 个 / 缺失镜像 ${missingBackupMirror.length} 个`,
+      pluginDetails
+    );
+  } else if (stateMismatchPlugins.length > 0 || leftoverTombstonePlugins.length > 0) {
+    addCheck("plugins_state", "扩展插件与镜像状态", "warn", "插件启停状态或墓碑清理存在偏差", pluginDetails);
+  } else {
+    addCheck(
+      "plugins_state",
+      "扩展插件与镜像状态",
+      "pass",
+      `全部 ${manifest?.plugins?.length ?? installedExts.length} 个插件已就位、镜像完整且启停状态一致`
+    );
+  }
+
+  // 8. 散装自定义技能与阴影冲突自检
+  const managedSet = buildManagedPluginSkillSet(installedExts);
+  const standaloneList = scanStandaloneLooseGlobalSkills(baseHome, managedSet);
+  const deletedSkillSet = new Set(manifest?.deletedSkills || []);
+  const untrackedLoose = [];
+  const driftedLoose = [];
+  const leftoverDeletedLoose = [];
+  for (const item of standaloneList) {
+    if (item.isPluginManaged) continue;
+    if (deletedSkillSet.has(item.dirName)) {
+      leftoverDeletedLoose.push(item.dirName);
+      continue;
+    }
+    const vSkill = actualSkillMap.get(item.dirName);
+    if (!vSkill) {
+      untrackedLoose.push(item.dirName);
+    } else if (hashDirNormalizedForSync(vSkill.skillDir).digest !== item.digest) {
+      driftedLoose.push(item.dirName);
+    }
+  }
+  const shadowSkills = manifest ? detectShadowingStandaloneSkills(targetVault, manifest) : [];
+  const looseDetails = [];
+  if (untrackedLoose.length > 0) looseDetails.push(`本机 ~/.gemini/config/skills/ 有未入库散装技能：${untrackedLoose.join("、")}（下次推送将自动收录）`);
+  if (driftedLoose.length > 0) looseDetails.push(`本机散装技能与仓库内容不一致：${driftedLoose.join("、")}`);
+  if (leftoverDeletedLoose.length > 0) looseDetails.push(`已删墓碑散装技能仍有本机残留：${leftoverDeletedLoose.join("、")}`);
+  if (shadowSkills.length > 0) looseDetails.push(`与插件同名遮蔽副本：${shadowSkills.map((s) => s.name).join("、")}`);
+
+  if (leftoverDeletedLoose.length > 0) {
+    addCheck("loose_and_shadow", "散装自定义技能与冲突", "fail", `发现 ${leftoverDeletedLoose.length} 项已删散装技能残留`, looseDetails);
+  } else if (untrackedLoose.length > 0 || driftedLoose.length > 0 || shadowSkills.length > 0) {
+    addCheck("loose_and_shadow", "散装自定义技能与冲突", "warn", `发现 ${looseDetails.length} 类散装技能待同步或冲突提示`, looseDetails);
+  } else {
+    const looseCount = Array.isArray(manifest?.looseSkills) ? manifest.looseSkills.length : 0;
+    addCheck(
+      "loose_and_shadow",
+      "散装自定义技能与冲突",
+      "pass",
+      looseCount > 0 ? `${looseCount} 项本地自定义技能已全部对齐，无阴影冲突` : "无多余散装技能残留，无阴影冲突"
+    );
+  }
+
+  const passCount = checks.filter((c) => c.status === "pass").length;
+  const warnCount = checks.filter((c) => c.status === "warn").length;
+  const failCount = checks.filter((c) => c.status === "fail").length;
+
+  return {
+    checkedAt: new Date().toISOString(),
+    mode,
+    ok: failCount === 0,
+    status: failCount > 0 ? "fail" : warnCount > 0 ? "warn" : "pass",
+    passCount,
+    warnCount,
+    failCount,
+    totalCount: checks.length,
+    localHead: localHead ? localHead.slice(0, 7) : "",
+    remoteHead: remoteHead ? remoteHead.slice(0, 7) : "",
+    checks,
+  };
+}
+
 export function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
-  const { updateExisting = true } = options || {};
+  const { updateExisting = true, checkRemote = false, expectedRemoteHead = "" } = options || {};
   const targetVault = normalizeFsPath(vaultDir);
   if (!fs.existsSync(targetVault)) {
     throw new Error(`仓库目录不存在: ${targetVault}`);
@@ -2856,14 +3673,19 @@ export function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
     installedOfficial: [],
     toggledStates: 0,
     deletedCleaned: [],
+    deletedSkillsCleaned: [],
     globalSkillsRestored: 0,
+    looseSkillsRestored: [],
+    looseSkillsUpdated: [],
     globalRulesRestored: [],
     gitStashRef: "",
     warnings: [],
+    selfCheck: null,
   };
 
   if (!manifest) {
     report.warnings.push("未发现 .vault-sync-manifest.json 同步清单，仅完成了 Skill 仓库目录与系统联接绑定。");
+    report.selfCheck = runVaultSyncSelfCheck(targetVault, { mode: "pull", checkRemote, expectedRemoteHead });
     return report;
   }
 
@@ -2964,6 +3786,25 @@ export function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
   writeGlobalSkillsConfig(validGlobalSkills, targetVault);
   report.globalSkillsRestored = validGlobalSkills.length;
 
+  // 3.2 全量同步散装自定义技能 & 按删除墓碑清理本机旧散装残留
+  const looseRes = restoreLooseGlobalSkillsFromVault(targetVault, dataDir, {
+    manifestLooseSkills: manifest.looseSkills || [],
+    globalSkillsSet: new Set(validGlobalSkills),
+    deletedSkills: manifest.deletedSkills || [],
+    updateExisting,
+  });
+  report.deletedSkillsCleaned = looseRes.cleanedDeletedSkills;
+  report.looseSkillsRestored = looseRes.restoredLooseSkills;
+  report.looseSkillsUpdated = looseRes.updatedLooseSkills;
+  if (looseRes.skippedLooseSkills.length > 0) {
+    report.warnings.push(
+      `以下本机已有散装自定义技能因未勾选「覆盖更新」已保留未改：${looseRes.skippedLooseSkills.join("、")}`
+    );
+  }
+  if (looseRes.warnings.length > 0) {
+    report.warnings.push(...looseRes.warnings);
+  }
+
   // 3.5 恢复用户全局规则（~/.gemini/GEMINI.md、AGENTS.md、config/rules/*.md）
   const rulesRes = restoreGlobalUserRulesFromVault(targetVault, dataDir, {
     updateExisting,
@@ -2993,6 +3834,13 @@ export function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
       `检测到 ~/.gemini/config/skills/ 存在同名独立副本（${preview}${suffix}${diffNote}），可能遮蔽仓库最新版；建议先备份后再清理。`
     );
   }
+
+  // 5. 全量恢复后自动执行同步自检
+  report.selfCheck = runVaultSyncSelfCheck(targetVault, {
+    mode: "pull",
+    checkRemote,
+    expectedRemoteHead,
+  });
 
   return report;
 }
@@ -3092,6 +3940,14 @@ export function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail })
     network: true,
   });
 
+  const localHead = getGitHeadCommit(targetVault);
+  const remoteHead = getGitRemoteBranchHead(targetVault, "main") || getGitRefCommit(targetVault, "refs/remotes/origin/main");
+  const selfCheck = runVaultSyncSelfCheck(targetVault, {
+    mode: "push",
+    checkRemote: false,
+    expectedRemoteHead: remoteHead,
+  });
+
   return {
     pushed: true,
     snapshot,
@@ -3100,6 +3956,9 @@ export function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail })
     userName: verifiedIdentity.userName,
     userEmail: verifiedIdentity.userEmail,
     pushedAt: new Date().toISOString(),
+    localHead: localHead ? localHead.slice(0, 7) : "",
+    remoteHead: remoteHead ? remoteHead.slice(0, 7) : "",
+    selfCheck,
   };
 }
 
@@ -3115,6 +3974,8 @@ export function gitPullVaultBackup({
   const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
   let stashRef = "";
   let stashWarning = "";
+  let remoteHead = "";
+  let branch = "main";
 
   if (fs.existsSync(path.join(dest, ".git"))) {
     const beforeHead = getGitHeadCommit(dest);
@@ -3124,7 +3985,7 @@ export function gitPullVaultBackup({
         const preview = dirty.sample.join("、");
         const more = dirty.count > dirty.sample.length ? " 等" : "";
         throw new Error(
-          `本地仓库存在 ${dirty.count} 项未提交变更，无法直接执行 git pull --rebase。\n示例：${preview}${more}\n请先提交或清理这些改动，或勾选「拉取前自动暂存本地未提交改动」后重试。`
+          `本地仓库存在 ${dirty.count} 项未提交变更，无法直接执行全量拉取。\n示例：${preview}${more}\n请先提交或清理这些改动，或勾选「拉取前自动暂存本地未提交改动」后重试。`
         );
       }
       const stashMsg = `skill-vault auto-stash before pull (${new Date().toISOString().slice(0, 19)})`;
@@ -3150,8 +4011,18 @@ export function gitPullVaultBackup({
     }
 
     try {
-      runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
-        actionLabel: "从 Git 拉取最新备份",
+      // 全量拉取前先执行 fetch --prune，刷新远端全部引用与最新提交
+      runGit(["-C", dest, "fetch", "origin", "--prune"], {
+        actionLabel: "获取远端全量引用",
+        timeout: 120000,
+        nonInteractive: true,
+        network: true,
+      });
+      branch = detectGitRemoteDefaultBranch(dest);
+      remoteHead = getGitRefCommit(dest, `refs/remotes/origin/${branch}`);
+
+      runGit(["-C", dest, "pull", "--rebase", "origin", branch], {
+        actionLabel: "从 Git 全量拉取最新备份",
         timeout: 240000,
         nonInteractive: true,
         network: true,
@@ -3222,15 +4093,39 @@ export function gitPullVaultBackup({
         network: true,
       });
     }
+    if (!getGitHeadCommit(dest)) {
+      const fallbackBranch = getGitRefCommit(dest, "refs/remotes/origin/main")
+        ? "main"
+        : getGitRefCommit(dest, "refs/remotes/origin/master")
+          ? "master"
+          : "";
+      if (fallbackBranch) {
+        runGit(["-C", dest, "checkout", "-B", fallbackBranch, `origin/${fallbackBranch}`], {
+          actionLabel: `检出远端分支 ${fallbackBranch}`,
+          timeout: 30000,
+        });
+      }
+    }
+    branch = detectGitRemoteDefaultBranch(dest);
+    remoteHead = getGitRefCommit(dest, `refs/remotes/origin/${branch}`) || getGitHeadCommit(dest);
   }
 
   saveSettings(dataDir, { vaultDir: dest });
-  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir, { updateExisting }) : null;
+  const report = autoRestore
+    ? restoreVaultSyncToMachine(dest, dataDir, {
+        updateExisting,
+        checkRemote: false,
+        expectedRemoteHead: remoteHead,
+      })
+    : null;
+  const selfCheck =
+    report?.selfCheck ||
+    runVaultSyncSelfCheck(dest, { mode: "pull", checkRemote: false, expectedRemoteHead: remoteHead });
   if (report) {
     report.gitStashRef = stashRef;
     if (stashWarning) report.warnings.unshift(stashWarning);
   }
-  return { vaultDir: dest, report, gitStashRef: stashRef, stashWarning };
+  return { vaultDir: dest, report, selfCheck, gitStashRef: stashRef, stashWarning };
 }
 
 // 标准 Skill 打包导出（输出完整可移植的 .zip 技能包，非提示词、非 .md 文档）
@@ -4307,7 +5202,8 @@ function isPreservedLocalFileName(name) {
     lower.endsWith(".pid") ||
     lower.endsWith(".log") ||
     lower.includes(".local.") ||
-    lower.startsWith(".staging-")
+    lower.startsWith(".staging-") ||
+    lower.startsWith(".rollback-")
   );
 }
 

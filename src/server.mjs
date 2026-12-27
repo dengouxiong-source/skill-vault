@@ -23,7 +23,7 @@ function parseCliDataDir() {
 }
 
 const DATA_DIR = resolveDataDir(parseCliDataDir());
-const server = new McpServer({ name: "skill-vault", version: "2.0.0" });
+const server = new McpServer({ name: "skill-vault", version: "2.16.0" });
 
 registerAppResource(
   server,
@@ -201,13 +201,22 @@ regAppOnly(
 );
 regAppOnly(
   "app_sync_git_pull",
-  "从私有 Git 备份库拉取完整 Skill 仓库并在新电脑一键同步恢复",
+  "从私有 Git 备份库全量拉取完整 Skill 仓库、自动恢复并执行全量自检",
   z.object({
     remoteUrl: z.string().optional(),
     targetDir: z.string().optional(),
     autoRestore: z.boolean().optional(),
     updateExisting: z.boolean().optional(),
     autoStash: z.boolean().optional(),
+    workspacePath: z.string().optional(),
+  })
+);
+regAppOnly(
+  "app_sync_self_check",
+  "运行同步全量自检（校验软链、Git 远端提交、Skill 文件指纹、全局常驻、全局规则、插件状态与散装技能冲突）",
+  z.object({
+    vaultDir: z.string().optional(),
+    checkRemote: z.boolean().optional(),
     workspacePath: z.string().optional(),
   })
 );

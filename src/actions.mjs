@@ -26,6 +26,7 @@ import {
   restoreVaultSyncToMachine,
   gitPushVaultBackup,
   gitPullVaultBackup,
+  runVaultSyncSelfCheck,
   exportSkillPackageZip,
   pickFolderDialog,
   revealPathInExplorer,
@@ -222,7 +223,15 @@ export async function dispatchAppAction(dataDir, action, args = {}) {
         updateExisting: args.updateExisting !== false,
         autoStash: Boolean(args.autoStash),
       });
-      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report };
+      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report, syncSelfCheck: res.selfCheck };
+    }
+
+    case "app_sync_self_check": {
+      const selfCheck = runVaultSyncSelfCheck(args.vaultDir || settings.vaultDir, {
+        mode: "manual",
+        checkRemote: args.checkRemote !== false,
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), syncSelfCheck: selfCheck };
     }
 
     case "app_export_skill_zip": {

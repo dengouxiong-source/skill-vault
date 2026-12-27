@@ -29,9 +29,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/ajv/dist/compile/codegen/code.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -183,9 +183,9 @@ var require_code = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/codegen/scope.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -328,9 +328,9 @@ var require_scope = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/codegen/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -1048,9 +1048,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/util.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/util.js
 var require_util = __commonJS({
-  "node_modules/ajv/dist/compile/util.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -1215,9 +1215,9 @@ var require_util = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/names.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "node_modules/ajv/dist/compile/names.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -1254,9 +1254,9 @@ var require_names = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/errors.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/errors.js
 var require_errors = __commonJS({
-  "node_modules/ajv/dist/compile/errors.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -1376,9 +1376,9 @@ var require_errors = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/boolSchema.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -1427,9 +1427,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/rules.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "node_modules/ajv/dist/compile/rules.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -1458,9 +1458,9 @@ var require_rules = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/applicability.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -1481,9 +1481,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/dataType.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -1665,9 +1665,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/defaults.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -1702,9 +1702,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/code.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -1835,9 +1835,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/keyword.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -1953,9 +1953,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/subschema.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -2036,9 +2036,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// node_modules/fast-deep-equal/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "node_modules/fast-deep-equal/index.js"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -2071,9 +2071,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// node_modules/json-schema-traverse/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "node_modules/json-schema-traverse/index.js"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema, opts, cb) {
       if (typeof opts == "function") {
@@ -2159,9 +2159,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/resolve.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -2315,9 +2315,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -2823,9 +2823,9 @@ var require_validate = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/validation_error.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -2839,9 +2839,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/ref_error.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -2856,9 +2856,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "node_modules/ajv/dist/compile/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -3080,9 +3080,9 @@ var require_compile = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/refs/data.json
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -3099,9 +3099,9 @@ var require_data = __commonJS({
   }
 });
 
-// node_modules/fast-uri/lib/utils.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-uri/lib/utils.js
 var require_utils = __commonJS({
-  "node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -3633,9 +3633,9 @@ var require_utils = __commonJS({
   }
 });
 
-// node_modules/fast-uri/lib/schemes.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils();
     var URN_REG = /^([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-./:;=@]|%[\da-f]{2})+)$/iu;
@@ -3844,9 +3844,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// node_modules/fast-uri/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "node_modules/fast-uri/index.js"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, removeDotSegmentsRelative, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, serializePathEncoding, normalizeQueryFragmentEncoding, encodeQuery, encodeFragment, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -4274,9 +4274,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/uri.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -4285,9 +4285,9 @@ var require_uri = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/core.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "node_modules/ajv/dist/core.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -4896,9 +4896,9 @@ var require_core = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/core/id.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -4911,9 +4911,9 @@ var require_id = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/core/ref.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -5033,9 +5033,9 @@ var require_ref = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/core/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -5054,9 +5054,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5086,9 +5086,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5114,9 +5114,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/ucs2length.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
@@ -5140,9 +5140,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5172,9 +5172,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/pattern.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5209,9 +5209,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5238,9 +5238,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/required.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5320,9 +5320,9 @@ var require_required = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5349,9 +5349,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/equal.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -5360,9 +5360,9 @@ var require_equal = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -5427,9 +5427,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/const.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5456,9 +5456,9 @@ var require_const = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/enum.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5505,9 +5505,9 @@ var require_enum = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -5543,9 +5543,9 @@ var require_validation = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -5596,9 +5596,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/items.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -5653,9 +5653,9 @@ var require_items = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -5670,9 +5670,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5705,9 +5705,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/contains.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5799,9 +5799,9 @@ var require_contains = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -5893,9 +5893,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5936,9 +5936,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -6042,9 +6042,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/properties.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -6100,9 +6100,9 @@ var require_properties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -6174,9 +6174,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/not.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6205,9 +6205,9 @@ var require_not = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -6222,9 +6222,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6280,9 +6280,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6307,9 +6307,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/if.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6376,9 +6376,9 @@ var require_if = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -6394,9 +6394,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -6442,9 +6442,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/format/format.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6532,9 +6532,9 @@ var require_format = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/format/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -6543,9 +6543,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/metadata.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -6566,9 +6566,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/draft7.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/draft7.js
 var require_draft7 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -6588,9 +6588,9 @@ var require_draft7 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/discriminator/types.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -6602,9 +6602,9 @@ var require_types = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/discriminator/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6707,9 +6707,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/refs/json-schema-draft-07.json
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/refs/json-schema-draft-07.json
 var require_json_schema_draft_07 = __commonJS({
-  "node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
     module.exports = {
       $schema: "http://json-schema.org/draft-07/schema#",
       $id: "http://json-schema.org/draft-07/schema#",
@@ -6864,9 +6864,9 @@ var require_json_schema_draft_07 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/ajv.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/ajv.js
 var require_ajv = __commonJS({
-  "node_modules/ajv/dist/ajv.js"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv/dist/ajv.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv = void 0;
@@ -6934,9 +6934,9 @@ var require_ajv = __commonJS({
   }
 });
 
-// node_modules/ajv-formats/dist/formats.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv-formats/dist/formats.js
 var require_formats = __commonJS({
-  "node_modules/ajv-formats/dist/formats.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv-formats/dist/formats.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatNames = exports.fastFormats = exports.fullFormats = void 0;
@@ -7137,9 +7137,9 @@ var require_formats = __commonJS({
   }
 });
 
-// node_modules/ajv-formats/dist/limit.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv-formats/dist/limit.js
 var require_limit = __commonJS({
-  "node_modules/ajv-formats/dist/limit.js"(exports) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv-formats/dist/limit.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatLimitDefinition = void 0;
@@ -7209,9 +7209,9 @@ var require_limit = __commonJS({
   }
 });
 
-// node_modules/ajv-formats/dist/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv-formats/dist/index.js
 var require_dist = __commonJS({
-  "node_modules/ajv-formats/dist/index.js"(exports, module) {
+  "C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/ajv-formats/dist/index.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var formats_1 = require_formats();
@@ -7251,12 +7251,12 @@ var require_dist = __commonJS({
   }
 });
 
-// src/server.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/server.mjs
 import fs3 from "node:fs";
 import path2 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
-// node_modules/zod/v4/classic/external.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/external.js
 var external_exports = {};
 __export(external_exports, {
   $brand: () => $brand,
@@ -7519,7 +7519,7 @@ __export(external_exports, {
   xor: () => xor
 });
 
-// node_modules/zod/v4/core/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/index.js
 var core_exports2 = {};
 __export(core_exports2, {
   $ZodAny: () => $ZodAny,
@@ -7836,7 +7836,7 @@ __export(core_exports2, {
   withParser: () => withParser
 });
 
-// node_modules/zod/v4/core/util.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -8692,7 +8692,7 @@ function constantCatch(value) {
   return fn;
 }
 
-// node_modules/zod/v4/core/core.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/core.js
 var _a;
 var NEVER = /* @__PURE__ */ Object.freeze({
   status: "aborted"
@@ -8814,7 +8814,7 @@ function config(newConfig) {
   return globalConfig;
 }
 
-// node_modules/zod/v4/core/errors.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/errors.js
 function _getMessage() {
   const internals = this._zod;
   internals.message ?? (internals.message = JSON.stringify(internals.def, jsonStringifyReplacer, 2));
@@ -9006,7 +9006,7 @@ function prettifyError(error62) {
   return lines.join("\n");
 }
 
-// node_modules/zod/v4/core/parse.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/parse.js
 function finalizeParams(callee, params) {
   return { callee: params?.callee ?? callee, Err: params?.Err };
 }
@@ -9166,7 +9166,7 @@ var _safeDecodeAsync = (_Err) => async (schema, value, _ctx) => {
 };
 var safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync($ZodRealError);
 
-// node_modules/zod/v4/core/regexes.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/regexes.js
 var regexes_exports = {};
 __export(regexes_exports, {
   anyString: () => anyString,
@@ -9338,7 +9338,7 @@ var sha512_hex = /^[0-9a-fA-F]{128}$/;
 var sha512_base64 = /* @__PURE__ */ fixedBase64(86, "==");
 var sha512_base64url = /* @__PURE__ */ fixedBase64url(86);
 
-// node_modules/zod/v4/core/checks.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a3;
   inst._zod ?? (inst._zod = {});
@@ -9814,7 +9814,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// node_modules/zod/v4/core/doc.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = [], closed = {}) {
     this.content = [];
@@ -9855,14 +9855,14 @@ ${content.join("\n")}
   }
 };
 
-// node_modules/zod/v4/core/versions.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
   minor: 6,
   patch: 7
 };
 
-// node_modules/zod/v4/core/schemas.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a3;
   inst ?? (inst = {});
@@ -12304,7 +12304,7 @@ function handleRefineResult(result, payload, input2, inst) {
   }
 }
 
-// node_modules/zod/v4/core/memoizer.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/memoizer.js
 var $ZodCyclicError = class extends Error {
   constructor() {
     super(`Cannot parse a reference cycle that closes through a transform`);
@@ -12581,7 +12581,7 @@ function isBackEdge(ctx, value) {
   return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
 
-// node_modules/zod/v4/locales/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/index.js
 var locales_exports = {};
 __export(locales_exports, {
   ar: () => ar_default,
@@ -12649,7 +12649,7 @@ __export(locales_exports, {
   zhTW: () => zh_TW_default
 });
 
-// node_modules/zod/v4/locales/ar.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ar.js
 var error = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0641", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" },
@@ -12761,7 +12761,7 @@ function ar_default() {
   };
 }
 
-// node_modules/zod/v4/locales/az.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/az.js
 var error2 = () => {
   const Sizable = {
     string: { unit: "simvol", verb: "olmal\u0131d\u0131r" },
@@ -12872,7 +12872,7 @@ function az_default() {
   };
 }
 
-// node_modules/zod/v4/locales/be.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/be.js
 function getBelarusianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -13041,7 +13041,7 @@ function be_default() {
   };
 }
 
-// node_modules/zod/v4/locales/bg.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/bg.js
 var error4 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0430", verb: "\u0434\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430" },
@@ -13167,7 +13167,7 @@ function bg_default() {
   };
 }
 
-// node_modules/zod/v4/locales/bn.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/bn.js
 var error5 = () => {
   const Sizable = {
     string: { unit: "\u0985\u0995\u09CD\u09B7\u09B0", verb: "\u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7" },
@@ -13281,7 +13281,7 @@ function bn_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ca.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ca.js
 var error6 = () => {
   const Sizable = {
     string: { unit: "car\xE0cters", verb: "contenir" },
@@ -13395,7 +13395,7 @@ function ca_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ckb.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ckb.js
 var error7 = () => {
   const Sizable = {
     string: { unit: "\u067E\u06CC\u062A", verb: "\u0628\u06CE\u062A" },
@@ -13528,7 +13528,7 @@ function ckb_default() {
   };
 }
 
-// node_modules/zod/v4/locales/cs.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/cs.js
 var error8 = () => {
   const Sizable = {
     string: { unit: "znak\u016F", verb: "m\xEDt" },
@@ -13645,7 +13645,7 @@ function cs_default() {
   };
 }
 
-// node_modules/zod/v4/locales/da.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/da.js
 var error9 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "havde" },
@@ -13766,7 +13766,7 @@ function da_default() {
   };
 }
 
-// node_modules/zod/v4/locales/de.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/de.js
 var error10 = () => {
   const Sizable = {
     string: { unit: "Zeichen", verb: "zu haben" },
@@ -13880,7 +13880,7 @@ function de_default() {
   };
 }
 
-// node_modules/zod/v4/locales/el.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/el.js
 var error11 = () => {
   const Sizable = {
     string: { unit: "\u03C7\u03B1\u03C1\u03B1\u03BA\u03C4\u03AE\u03C1\u03B5\u03C2", verb: "\u03BD\u03B1 \u03AD\u03C7\u03B5\u03B9" },
@@ -13993,7 +13993,7 @@ function el_default() {
   };
 }
 
-// node_modules/zod/v4/locales/en.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/en.js
 var error12 = () => {
   const Sizable = {
     string: { unit: "characters", verb: "to have" },
@@ -14118,7 +14118,7 @@ function en_default() {
   };
 }
 
-// node_modules/zod/v4/locales/eo.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/eo.js
 var error13 = () => {
   const Sizable = {
     string: { unit: "karaktrojn", verb: "havi" },
@@ -14233,7 +14233,7 @@ function eo_default() {
   };
 }
 
-// node_modules/zod/v4/locales/es.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/es.js
 var error14 = () => {
   const Sizable = {
     string: { unit: "caracteres", verb: "tener" },
@@ -14370,7 +14370,7 @@ function es_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fa.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/fa.js
 var error15 = () => {
   const Sizable = {
     string: { unit: "\u06A9\u0627\u0631\u0627\u06A9\u062A\u0631", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" },
@@ -14490,7 +14490,7 @@ function fa_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fi.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/fi.js
 var error16 = () => {
   const Sizable = {
     string: { unit: "merkki\xE4", subject: "merkkijonon" },
@@ -14608,7 +14608,7 @@ function fi_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fr.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/fr.js
 var error17 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -14738,7 +14738,7 @@ function fr_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fr-CA.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/fr-CA.js
 var error18 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -14851,7 +14851,7 @@ function fr_CA_default() {
   };
 }
 
-// node_modules/zod/v4/locales/gu.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/gu.js
 var error19 = () => {
   const Sizable = {
     string: { unit: "\u0A85\u0A95\u0ACD\u0AB7\u0AB0", verb: "\u0AB9\u0ACB\u0AB5\u0ABE \u0A9C\u0ACB\u0A88\u0A8F" },
@@ -14965,7 +14965,7 @@ function gu_default() {
   };
 }
 
-// node_modules/zod/v4/locales/he.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/he.js
 var error20 = () => {
   const TypeNames = {
     string: { label: "\u05DE\u05D7\u05E8\u05D5\u05D6\u05EA", gender: "f" },
@@ -15167,7 +15167,7 @@ function he_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hi.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/hi.js
 var error21 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F" },
@@ -15279,7 +15279,7 @@ function hi_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hr.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/hr.js
 var error22 = () => {
   const Sizable = {
     string: { unit: "znakova", verb: "imati" },
@@ -15406,7 +15406,7 @@ function hr_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hu.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/hu.js
 var error23 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "legyen" },
@@ -15520,7 +15520,7 @@ function hu_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hy.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/hy.js
 function getArmenianPlural(count, one, many) {
   return Math.abs(count) === 1 ? one : many;
 }
@@ -15679,7 +15679,7 @@ function hy_default() {
   };
 }
 
-// node_modules/zod/v4/locales/id.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/id.js
 var error25 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "memiliki" },
@@ -15791,7 +15791,7 @@ function id_default() {
   };
 }
 
-// node_modules/zod/v4/locales/is.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/is.js
 var error26 = () => {
   const Sizable = {
     string: { unit: "stafi", verb: "a\xF0 hafa" },
@@ -15906,7 +15906,7 @@ function is_default() {
   };
 }
 
-// node_modules/zod/v4/locales/it.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/it.js
 var error27 = () => {
   const Sizable = {
     string: { unit: "caratteri", verb: "avere" },
@@ -16020,7 +16020,7 @@ function it_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ja.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ja.js
 var error28 = () => {
   const Sizable = {
     string: { unit: "\u6587\u5B57", verb: "\u3067\u3042\u308B" },
@@ -16133,7 +16133,7 @@ function ja_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ka.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ka.js
 var error29 = () => {
   const Sizable = {
     string: { unit: "\u10E1\u10D8\u10DB\u10D1\u10DD\u10DA\u10DD", verb: "\u10E3\u10DC\u10D3\u10D0 \u10E8\u10D4\u10D8\u10EA\u10D0\u10D5\u10D3\u10D4\u10E1" },
@@ -16251,7 +16251,7 @@ function ka_default() {
   };
 }
 
-// node_modules/zod/v4/locales/km.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/km.js
 var error30 = () => {
   const Sizable = {
     string: { unit: "\u178F\u17BD\u17A2\u1780\u17D2\u179F\u179A", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" },
@@ -16367,12 +16367,12 @@ function km_default() {
   };
 }
 
-// node_modules/zod/v4/locales/kh.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/kh.js
 function kh_default() {
   return km_default();
 }
 
-// node_modules/zod/v4/locales/kn.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/kn.js
 var error31 = () => {
   const Sizable = {
     string: { unit: "\u0C85\u0C95\u0CCD\u0CB7\u0CB0\u0C97\u0CB3\u0CC1", verb: "\u0CB9\u0CCA\u0C82\u0CA6\u0CB2\u0CC1" },
@@ -16488,7 +16488,7 @@ function kn_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ko.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ko.js
 var error32 = () => {
   const Sizable = {
     string: { unit: "\uBB38\uC790", verb: "to have" },
@@ -16605,7 +16605,7 @@ function ko_default() {
   };
 }
 
-// node_modules/zod/v4/locales/lt.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/lt.js
 var capitalizeFirstCharacter = (text) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
@@ -16813,7 +16813,7 @@ function lt_default() {
   };
 }
 
-// node_modules/zod/v4/locales/mk.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/mk.js
 var error34 = () => {
   const Sizable = {
     string: { unit: "\u0437\u043D\u0430\u0446\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" },
@@ -16928,7 +16928,7 @@ function mk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ms.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ms.js
 var error35 = () => {
   const Sizable = {
     string: { unit: "aksara", verb: "mempunyai" },
@@ -17041,7 +17041,7 @@ function ms_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ne.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ne.js
 var error36 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0939\u0941\u0928\u0941\u092A\u0930\u094D\u091B" },
@@ -17153,7 +17153,7 @@ function ne_default() {
   };
 }
 
-// node_modules/zod/v4/locales/nl.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/nl.js
 var error37 = () => {
   const Sizable = {
     string: { unit: "tekens", verb: "heeft" },
@@ -17269,7 +17269,7 @@ function nl_default() {
   };
 }
 
-// node_modules/zod/v4/locales/nn.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/nn.js
 var error38 = () => {
   const Sizable = {
     string: { unit: "teikn", verb: "\xE5 ha" },
@@ -17383,7 +17383,7 @@ function nn_default() {
   };
 }
 
-// node_modules/zod/v4/locales/no.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/no.js
 var error39 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "\xE5 ha" },
@@ -17497,7 +17497,7 @@ function no_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ota.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ota.js
 var error40 = () => {
   const Sizable = {
     string: { unit: "harf", verb: "olmal\u0131d\u0131r" },
@@ -17612,7 +17612,7 @@ function ota_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ps.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ps.js
 var error41 = () => {
   const Sizable = {
     string: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" },
@@ -17732,7 +17732,7 @@ function ps_default() {
   };
 }
 
-// node_modules/zod/v4/locales/pl.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/pl.js
 var error42 = () => {
   const Sizable = {
     string: { unit: "znak\xF3w", verb: "mie\u0107" },
@@ -17847,7 +17847,7 @@ function pl_default() {
   };
 }
 
-// node_modules/zod/v4/locales/pt.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/pt.js
 var error43 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -17991,7 +17991,7 @@ function pt_default() {
   };
 }
 
-// node_modules/zod/v4/locales/pt-BR.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/pt-BR.js
 var error44 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -18136,7 +18136,7 @@ function pt_BR_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ro.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ro.js
 var error45 = () => {
   const Sizable = {
     string: { unit: "caractere", verb: "s\u0103 aib\u0103" },
@@ -18259,7 +18259,7 @@ function ro_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ru.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ru.js
 function getRussianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -18428,7 +18428,7 @@ function ru_default() {
   };
 }
 
-// node_modules/zod/v4/locales/sk.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/sk.js
 var error47 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "ma\u0165" },
@@ -18545,7 +18545,7 @@ function sk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/sl.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/sl.js
 var error48 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "imeti" },
@@ -18660,7 +18660,7 @@ function sl_default() {
   };
 }
 
-// node_modules/zod/v4/locales/sv.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/sv.js
 var error49 = () => {
   const Sizable = {
     string: { unit: "tecken", verb: "att ha" },
@@ -18776,7 +18776,7 @@ function sv_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ta.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ta.js
 var error50 = () => {
   const Sizable = {
     string: { unit: "\u0B8E\u0BB4\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1\u0B95\u0BCD\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" },
@@ -18892,7 +18892,7 @@ function ta_default() {
   };
 }
 
-// node_modules/zod/v4/locales/tg.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/tg.js
 var error51 = () => {
   const Sizable = {
     string: { unit: "\u0430\u043B\u043E\u043C\u0430\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
@@ -19009,7 +19009,7 @@ function tg_default() {
   };
 }
 
-// node_modules/zod/v4/locales/th.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/th.js
 var error52 = () => {
   const Sizable = {
     string: { unit: "\u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
@@ -19125,7 +19125,7 @@ function th_default() {
   };
 }
 
-// node_modules/zod/v4/locales/tk.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/tk.js
 var error53 = () => {
   const Sizable = {
     string: { unit: "simwol", verb: "bolmaly" },
@@ -19233,7 +19233,7 @@ function tk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/tr.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/tr.js
 var error54 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "olmal\u0131" },
@@ -19344,7 +19344,7 @@ function tr_default() {
   };
 }
 
-// node_modules/zod/v4/locales/uk.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/uk.js
 var error55 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
@@ -19458,12 +19458,12 @@ function uk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ua.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ua.js
 function ua_default() {
   return uk_default();
 }
 
-// node_modules/zod/v4/locales/ur.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/ur.js
 var error56 = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0648\u0641", verb: "\u06C1\u0648\u0646\u0627" },
@@ -19579,7 +19579,7 @@ function ur_default() {
   };
 }
 
-// node_modules/zod/v4/locales/uz.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/uz.js
 var error57 = () => {
   const Sizable = {
     string: { unit: "belgi", verb: "bo\u2018lishi kerak" },
@@ -19693,7 +19693,7 @@ function uz_default() {
   };
 }
 
-// node_modules/zod/v4/locales/vi.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/vi.js
 var error58 = () => {
   const Sizable = {
     string: { unit: "k\xFD t\u1EF1", verb: "c\xF3" },
@@ -19807,7 +19807,7 @@ function vi_default() {
   };
 }
 
-// node_modules/zod/v4/locales/zh-CN.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/zh-CN.js
 var error59 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u7B26", verb: "\u5305\u542B" },
@@ -19922,7 +19922,7 @@ function zh_CN_default() {
   };
 }
 
-// node_modules/zod/v4/locales/zh-TW.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/zh-TW.js
 var error60 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u5143", verb: "\u64C1\u6709" },
@@ -20035,7 +20035,7 @@ function zh_TW_default() {
   };
 }
 
-// node_modules/zod/v4/locales/yo.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/locales/yo.js
 var error61 = () => {
   const Sizable = {
     string: { unit: "\xE0mi", verb: "n\xED" },
@@ -20148,7 +20148,7 @@ function yo_default() {
   };
 }
 
-// node_modules/zod/v4/core/registries.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/registries.js
 var _a2;
 var $output = /* @__PURE__ */ Symbol("ZodOutput");
 var $input = /* @__PURE__ */ Symbol("ZodInput");
@@ -20198,7 +20198,7 @@ function registry() {
 (_a2 = globalThis).__zod_globalRegistry ?? (_a2.__zod_globalRegistry = registry());
 var globalRegistry = globalThis.__zod_globalRegistry;
 
-// node_modules/zod/v4/core/compile.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/compile.js
 var INVALID = Symbol.for("zod.compile.invalid");
 var FALLBACK_FLAG = Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
@@ -21808,7 +21808,7 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
   return accessor;
 }
 
-// node_modules/zod/v4/core/api.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/api.js
 function snapshotChecks(def) {
   if (def.checks)
     def.checks = [...def.checks];
@@ -22867,7 +22867,7 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
   return inst;
 }
 
-// node_modules/zod/v4/core/to-json-schema.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
   for (const source of sources) {
     for (const key of Reflect.ownKeys(source)) {
@@ -23397,7 +23397,7 @@ var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) =
   return finalize(ctx, schema);
 };
 
-// node_modules/zod/v4/core/json-schema-processors.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/json-schema-processors.js
 var narrowMin = (agg, key, value) => {
   if (agg[key] === void 0 || value > agg[key])
     agg[key] = value;
@@ -24145,7 +24145,7 @@ function toJSONSchema(input2, params) {
   return finalize(ctx, input2);
 }
 
-// node_modules/zod/v4/core/json-schema-generator.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/json-schema-generator.js
 var JSONSchemaGenerator = class {
   /** @deprecated Access via ctx instead */
   get metadataRegistry() {
@@ -24223,10 +24223,10 @@ var JSONSchemaGenerator = class {
   }
 };
 
-// node_modules/zod/v4/core/json-schema.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/json-schema.js
 var json_schema_exports = {};
 
-// node_modules/zod/v4/classic/schemas.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/schemas.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -24407,7 +24407,7 @@ __export(schemas_exports2, {
   xor: () => xor
 });
 
-// node_modules/zod/v4/classic/checks.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/checks.js
 var checks_exports2 = {};
 __export(checks_exports2, {
   endsWith: () => _endsWith,
@@ -24442,7 +24442,7 @@ __export(checks_exports2, {
   uppercase: () => _uppercase
 });
 
-// node_modules/zod/v4/classic/errors.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 function _lazyMethod(proto, key, make) {
   Object.defineProperty(proto, key, {
@@ -24488,7 +24488,7 @@ var ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0
   Parent: Error
 });
 
-// node_modules/zod/v4/classic/parse.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
@@ -24502,7 +24502,7 @@ var safeDecode2 = /* @__PURE__ */ _safeDecode(ZodRealError);
 var safeEncodeAsync2 = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
 var safeDecodeAsync2 = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 
-// node_modules/zod/v4/classic/schemas.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/schemas.js
 function _ensureDefaultLocale() {
   if (!globalConfig.localeError)
     config(en_default());
@@ -25967,7 +25967,7 @@ function preprocess(fn, schema) {
   });
 }
 
-// node_modules/zod/v4/classic/compat.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/compat.js
 var ZodIssueCode = {
   invalid_type: "invalid_type",
   too_big: "too_big",
@@ -25993,7 +25993,7 @@ var ZodFirstPartyTypeKind;
 /* @__PURE__ */ (function(ZodFirstPartyTypeKind3) {
 })(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
 
-// node_modules/zod/v4/classic/iso.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -26018,7 +26018,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// node_modules/zod/v4/classic/from-json-schema.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/from-json-schema.js
 var z = {
   ...schemas_exports2,
   ...checks_exports2,
@@ -26751,7 +26751,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/zod/v4/core/visit.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/core/visit.js
 var RESOLVING = Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
@@ -26906,7 +26906,7 @@ function visit(schema, fnOrHandlers) {
   return run(schema);
 }
 
-// node_modules/zod/v4/classic/deep-partial.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/deep-partial.js
 function deepPartial(schema) {
   return visit(schema, {
     object: (s) => s.partial(),
@@ -26918,7 +26918,7 @@ function deepPartial(schema) {
   });
 }
 
-// node_modules/zod/v4/classic/in-out.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/in-out.js
 function withChecks(side, checks) {
   if (!checks?.length)
     return side;
@@ -26948,7 +26948,7 @@ function output(schema) {
   });
 }
 
-// node_modules/zod/v4/classic/coerce.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/classic/coerce.js
 var coerce_exports = {};
 __export(coerce_exports, {
   bigint: () => bigint3,
@@ -26973,7 +26973,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// node_modules/zod/v3/helpers/util.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v3/helpers/util.js
 var util;
 (function(util2) {
   util2.assertEqual = (_) => {
@@ -27107,7 +27107,7 @@ var getParsedType2 = (data) => {
   }
 };
 
-// node_modules/zod/v3/ZodError.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v3/ZodError.js
 var ZodIssueCode2 = util.arrayToEnum([
   "invalid_type",
   "invalid_literal",
@@ -27236,7 +27236,7 @@ ZodError2.create = (issues) => {
   return error62;
 };
 
-// node_modules/zod/v3/locales/en.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v3/locales/en.js
 var errorMap = (issue2, _ctx) => {
   let message;
   switch (issue2.code) {
@@ -27339,13 +27339,13 @@ var errorMap = (issue2, _ctx) => {
 };
 var en_default2 = errorMap;
 
-// node_modules/zod/v3/errors.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v3/errors.js
 var overrideErrorMap = en_default2;
 function getErrorMap2() {
   return overrideErrorMap;
 }
 
-// node_modules/zod/v3/helpers/parseUtil.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
   const { data, path: path3, errorMaps, issueData } = params;
   const fullPath = [...path3, ...issueData.path || []];
@@ -27454,14 +27454,14 @@ var isDirty = (x) => x.status === "dirty";
 var isValid = (x) => x.status === "valid";
 var isAsync = (x) => typeof Promise !== "undefined" && x instanceof Promise;
 
-// node_modules/zod/v3/helpers/errorUtil.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v3/helpers/errorUtil.js
 var errorUtil;
 (function(errorUtil2) {
   errorUtil2.errToObj = (message) => typeof message === "string" ? { message } : message || {};
   errorUtil2.toString = (message) => typeof message === "string" ? message : message?.message;
 })(errorUtil || (errorUtil = {}));
 
-// node_modules/zod/v3/types.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
   constructor(parent, value, path3, key) {
     this._cachedPath = [];
@@ -30869,7 +30869,7 @@ var nullableType = ZodNullable2.create;
 var preprocessType = ZodEffects.createWithPreprocess;
 var pipelineType = ZodPipeline.create;
 
-// node_modules/zod/v4/mini/schemas.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod/v4/mini/schemas.js
 var ZodMiniType = /* @__PURE__ */ $constructor("ZodMiniType", (inst, def) => {
   if (!inst._zod)
     throw new Error("Uninitialized schema in ZodMiniType.");
@@ -30935,7 +30935,7 @@ function object2(shape, params) {
   return new ZodMiniObject(def);
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
 function isZ4Schema(s) {
   const schema = s;
   return !!schema._zod;
@@ -31095,7 +31095,7 @@ function getLiteralValue(schema) {
   return void 0;
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -32626,12 +32626,12 @@ var UrlElicitationRequiredError = class extends McpError {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
 
-// node_modules/zod-to-json-schema/dist/esm/Options.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/Options.js
 var ignoreOverride = Symbol("Let zodToJsonSchema decide on which parser to use");
 var defaultOptions = {
   name: void 0,
@@ -32665,7 +32665,7 @@ var getDefaultOptions = (options) => typeof options === "string" ? {
   ...options
 };
 
-// node_modules/zod-to-json-schema/dist/esm/Refs.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/Refs.js
 var getRefs = (options) => {
   const _options = getDefaultOptions(options);
   const currentPath = _options.name !== void 0 ? [..._options.basePath, _options.definitionPath, _options.name] : _options.basePath;
@@ -32686,7 +32686,7 @@ var getRefs = (options) => {
   };
 };
 
-// node_modules/zod-to-json-schema/dist/esm/errorMessages.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/errorMessages.js
 function addErrorMessage(res, key, errorMessage, refs) {
   if (!refs?.errorMessages)
     return;
@@ -32702,7 +32702,7 @@ function setResponseValueAndErrors(res, key, value, errorMessage, refs) {
   addErrorMessage(res, key, errorMessage, refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
 var getRelativePath = (pathA, pathB) => {
   let i = 0;
   for (; i < pathA.length && i < pathB.length; i++) {
@@ -32712,7 +32712,7 @@ var getRelativePath = (pathA, pathB) => {
   return [(pathA.length - i).toString(), ...pathB.slice(i)].join("/");
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/any.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/any.js
 function parseAnyDef(refs) {
   if (refs.target !== "openAi") {
     return {};
@@ -32728,7 +32728,7 @@ function parseAnyDef(refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/array.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/array.js
 function parseArrayDef(def, refs) {
   const res = {
     type: "array"
@@ -32752,7 +32752,7 @@ function parseArrayDef(def, refs) {
   return res;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js
 function parseBigintDef(def, refs) {
   const res = {
     type: "integer",
@@ -32798,24 +32798,24 @@ function parseBigintDef(def, refs) {
   return res;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js
 function parseBooleanDef() {
   return {
     type: "boolean"
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/branded.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/branded.js
 function parseBrandedDef(_def, refs) {
   return parseDef(_def.type._def, refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/catch.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/catch.js
 var parseCatchDef = (def, refs) => {
   return parseDef(def.innerType._def, refs);
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/date.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/date.js
 function parseDateDef(def, refs, overrideDateStrategy) {
   const strategy = overrideDateStrategy ?? refs.dateStrategy;
   if (Array.isArray(strategy)) {
@@ -32874,7 +32874,7 @@ var integerDateParser = (def, refs) => {
   return res;
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/default.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/default.js
 function parseDefaultDef(_def, refs) {
   return {
     ...parseDef(_def.innerType._def, refs),
@@ -32882,12 +32882,12 @@ function parseDefaultDef(_def, refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/effects.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/effects.js
 function parseEffectsDef(_def, refs) {
   return refs.effectStrategy === "input" ? parseDef(_def.schema._def, refs) : parseAnyDef(refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/enum.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/enum.js
 function parseEnumDef(def) {
   return {
     type: "string",
@@ -32895,7 +32895,7 @@ function parseEnumDef(def) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js
 var isJsonSchema7AllOfType = (type) => {
   if ("type" in type && type.type === "string")
     return false;
@@ -32937,7 +32937,7 @@ function parseIntersectionDef(def, refs) {
   } : void 0;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/literal.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/literal.js
 function parseLiteralDef(def, refs) {
   const parsedType2 = typeof def.value;
   if (parsedType2 !== "bigint" && parsedType2 !== "number" && parsedType2 !== "boolean" && parsedType2 !== "string") {
@@ -32957,7 +32957,7 @@ function parseLiteralDef(def, refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 var emojiRegex2 = void 0;
 var zodPatterns = {
   /**
@@ -33282,7 +33282,7 @@ function stringifyRegExpWithFlags(regex, refs) {
   return pattern;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/record.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/record.js
 function parseRecordDef(def, refs) {
   if (refs.target === "openAi") {
     console.warn("Warning: OpenAI may not support records in schemas! Try an array of key-value pairs instead.");
@@ -33334,7 +33334,7 @@ function parseRecordDef(def, refs) {
   return schema;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/map.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/map.js
 function parseMapDef(def, refs) {
   if (refs.mapStrategy === "record") {
     return parseRecordDef(def, refs);
@@ -33359,7 +33359,7 @@ function parseMapDef(def, refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js
 function parseNativeEnumDef(def) {
   const object3 = def.values;
   const actualKeys = Object.keys(def.values).filter((key) => {
@@ -33373,7 +33373,7 @@ function parseNativeEnumDef(def) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/never.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/never.js
 function parseNeverDef(refs) {
   return refs.target === "openAi" ? void 0 : {
     not: parseAnyDef({
@@ -33383,7 +33383,7 @@ function parseNeverDef(refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/null.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/null.js
 function parseNullDef(refs) {
   return refs.target === "openApi3" ? {
     enum: ["null"],
@@ -33393,7 +33393,7 @@ function parseNullDef(refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/union.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/union.js
 var primitiveMappings = {
   ZodString: "string",
   ZodNumber: "number",
@@ -33461,7 +33461,7 @@ var asAnyOf = (def, refs) => {
   return anyOf.length ? { anyOf } : void 0;
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js
 function parseNullableDef(def, refs) {
   if (["ZodString", "ZodNumber", "ZodBigInt", "ZodBoolean", "ZodNull"].includes(def.innerType._def.typeName) && (!def.innerType._def.checks || !def.innerType._def.checks.length)) {
     if (refs.target === "openApi3") {
@@ -33493,7 +33493,7 @@ function parseNullableDef(def, refs) {
   return base && { anyOf: [base, { type: "null" }] };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/number.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/number.js
 function parseNumberDef(def, refs) {
   const res = {
     type: "number"
@@ -33542,7 +33542,7 @@ function parseNumberDef(def, refs) {
   return res;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/object.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/object.js
 function parseObjectDef(def, refs) {
   const forceOptionalIntoNullable = refs.target === "openAi";
   const result = {
@@ -33612,7 +33612,7 @@ function safeIsOptional(schema) {
   }
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/optional.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/optional.js
 var parseOptionalDef = (def, refs) => {
   if (refs.currentPath.toString() === refs.propertyPath?.toString()) {
     return parseDef(def.innerType._def, refs);
@@ -33631,7 +33631,7 @@ var parseOptionalDef = (def, refs) => {
   } : parseAnyDef(refs);
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js
 var parsePipelineDef = (def, refs) => {
   if (refs.pipeStrategy === "input") {
     return parseDef(def.in._def, refs);
@@ -33651,12 +33651,12 @@ var parsePipelineDef = (def, refs) => {
   };
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/promise.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/promise.js
 function parsePromiseDef(def, refs) {
   return parseDef(def.type._def, refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/set.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/set.js
 function parseSetDef(def, refs) {
   const items = parseDef(def.valueType._def, {
     ...refs,
@@ -33676,7 +33676,7 @@ function parseSetDef(def, refs) {
   return schema;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js
 function parseTupleDef(def, refs) {
   if (def.rest) {
     return {
@@ -33704,24 +33704,24 @@ function parseTupleDef(def, refs) {
   }
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js
 function parseUndefinedDef(refs) {
   return {
     not: parseAnyDef(refs)
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js
 function parseUnknownDef(refs) {
   return parseAnyDef(refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js
 var parseReadonlyDef = (def, refs) => {
   return parseDef(def.innerType._def, refs);
 };
 
-// node_modules/zod-to-json-schema/dist/esm/selectParser.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/selectParser.js
 var selectParser = (def, typeName, refs) => {
   switch (typeName) {
     case ZodFirstPartyTypeKind2.ZodString:
@@ -33797,7 +33797,7 @@ var selectParser = (def, typeName, refs) => {
   }
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parseDef.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/parseDef.js
 function parseDef(def, refs, forceResolution = false) {
   const seenItem = refs.seen.get(def);
   if (refs.override) {
@@ -33853,7 +33853,7 @@ var addMeta = (def, refs, jsonSchema) => {
   return jsonSchema;
 };
 
-// node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
 var zodToJsonSchema = (schema, options) => {
   const refs = getRefs(options);
   let definitions = typeof options === "object" && options.definitions ? Object.entries(options.definitions).reduce((acc, [name2, schema2]) => ({
@@ -33915,7 +33915,7 @@ var zodToJsonSchema = (schema, options) => {
   return combined;
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
 function mapMiniTarget(t) {
   if (!t)
     return "draft-7";
@@ -33957,7 +33957,7 @@ function parseWithCompat(schema, data) {
   return result.data;
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
 var DEFAULT_REQUEST_TIMEOUT_MSEC = 6e4;
 var Protocol = class {
   constructor(_options) {
@@ -34934,7 +34934,7 @@ function mergeCapabilities(base, additional) {
   return result;
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
 function createDefaultAjvInstance() {
@@ -35002,7 +35002,7 @@ var AjvJsonSchemaValidator = class {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 var ExperimentalServerTasks = class {
   constructor(_server) {
     this._server = _server;
@@ -35215,7 +35215,7 @@ var ExperimentalServerTasks = class {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
 function assertToolsCallTaskCapability(requests, method, entityName) {
   if (!requests) {
     throw new Error(`${entityName} does not support task creation (required for ${method})`);
@@ -35250,7 +35250,7 @@ function assertClientRequestTaskCapability(requests, method, entityName) {
   }
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
 var Server = class extends Protocol {
   /**
    * Initializes this server with the given name and version information.
@@ -35621,7 +35621,7 @@ var Server = class extends Protocol {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/completable.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/server/completable.js
 var COMPLETABLE_SYMBOL = Symbol.for("mcp.completable");
 function isCompletable(schema) {
   return !!schema && typeof schema === "object" && COMPLETABLE_SYMBOL in schema;
@@ -35635,7 +35635,7 @@ var McpZodTypeKind;
   McpZodTypeKind2["Completable"] = "McpCompletable";
 })(McpZodTypeKind || (McpZodTypeKind = {}));
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/toolNameValidation.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/toolNameValidation.js
 var TOOL_NAME_REGEX = /^[A-Za-z0-9._-]{1,128}$/;
 function validateToolName(name) {
   const warnings = [];
@@ -35693,7 +35693,7 @@ function validateAndWarnToolName(name) {
   return result.isValid;
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/mcp-server.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/mcp-server.js
 var ExperimentalMcpServerTasks = class {
   constructor(_mcpServer) {
     this._mcpServer = _mcpServer;
@@ -35708,7 +35708,7 @@ var ExperimentalMcpServerTasks = class {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js
 function toolInputElementCount(value, max) {
   let count = 0;
   const stack = [value];
@@ -36549,10 +36549,10 @@ var EMPTY_COMPLETION_RESULT = {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process2 from "node:process";
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 var ReadBuffer = class {
   constructor(options) {
@@ -36589,7 +36589,7 @@ function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 var StdioServerTransport = class {
   constructor(_stdin = process2.stdin, _stdout = process2.stdout, options) {
     this._stdin = _stdin;
@@ -36656,7 +36656,7 @@ var StdioServerTransport = class {
   }
 };
 
-// node_modules/@modelcontextprotocol/ext-apps/dist/src/server/index.js
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/node_modules/@modelcontextprotocol/ext-apps/dist/src/server/index.js
 var D = "ui/resourceUri";
 var L = "text/html;profile=mcp-app";
 function j(B, Q, F, V) {
@@ -36669,7 +36669,7 @@ function G(B, Q, F, V, q) {
   return B.registerResource(Q, F, { mimeType: L, ...V }, q);
 }
 
-// src/vault-core.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/vault-core.mjs
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -36743,8 +36743,8 @@ var BUILTIN_PACK_META = {
     category: "\u5B98\u65B9\u5957\u4EF6"
   },
   "global-loose": {
-    title: "\u72EC\u7ACB\u81EA\u5B9A\u4E49\u6280\u80FD",
-    description: "\u4ECE\u5168\u5C40\u6563\u88C5\u76EE\u5F55\u5BFC\u5165\u6216\u5355\u72EC\u6DFB\u52A0\u7684\u72EC\u7ACB Skill\u3002",
+    title: "\u672C\u5730\u81EA\u5B9A\u4E49\u6280\u80FD",
+    description: "\u672C\u673A\u81EA\u5B9A\u4E49\u4E0E\u5B66\u4E60\u6C89\u6DC0\u7684\u672C\u5730 Skill\u3002",
     category: "\u72EC\u7ACB\u6280\u80FD"
   },
   manual: {
@@ -37691,6 +37691,47 @@ function deriveGithubPluginDirName(repoSlug, repoPluginMeta, registry2) {
   }
   return rawCandidate;
 }
+function hashBufferNormalizedForSync(buf) {
+  const probeLen = Math.min(buf.length, 8192);
+  let isBinary = false;
+  for (let i = 0; i < probeLen; i++) {
+    if (buf[i] === 0) {
+      isBinary = true;
+      break;
+    }
+  }
+  if (isBinary) return buf;
+  return Buffer.from(buf.toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+}
+function hashDirNormalizedForSync(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return { digest: "", fileCount: 0 };
+  const relFiles = [];
+  const walk = (cur, prefix) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(cur, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (SKIP_DIRS.has(e.name) || shouldSkipSyncEntry(e.name)) continue;
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      const full = path.join(cur, e.name);
+      if (e.isDirectory()) walk(full, rel);
+      else if (e.isFile()) relFiles.push({ rel, full });
+    }
+  };
+  walk(dirPath, "");
+  relFiles.sort((a, b) => a.rel.localeCompare(b.rel));
+  const h = crypto.createHash("sha256");
+  for (const f of relFiles) {
+    h.update(f.rel);
+    h.update("\0");
+    h.update(hashBufferNormalizedForSync(fs.readFileSync(f.full)));
+    h.update("\0");
+  }
+  return { digest: h.digest("hex"), fileCount: relFiles.length };
+}
 function hashDirFiltered(dirPath) {
   if (!dirPath || !fs.existsSync(dirPath)) return { digest: "", fileCount: 0 };
   const relFiles = [];
@@ -38056,6 +38097,7 @@ function installSkillsFromGitHub({
       installed.push(dirName);
     }
     saveVaultRegistry(targetVault, registry2);
+    clearDeletedSkillsTombstone(targetVault, installed);
     ensureVaultLink(targetVault);
     return { installed, packId: groupId, packagedPlugin, commit: headCommit };
   } finally {
@@ -38098,6 +38140,7 @@ function installSkillsFromLocal({ localPath, sourceLabel, packTitle, vaultDir })
     installed.push(dirName);
   }
   saveVaultRegistry(targetVault, registry2);
+  clearDeletedSkillsTombstone(targetVault, installed);
   ensureVaultLink(targetVault);
   return { installed, packId: groupId };
 }
@@ -38111,7 +38154,8 @@ function renamePack(vaultDir, packId, title, description) {
   };
   saveVaultRegistry(targetVault, registry2);
 }
-function removeSkillFromVault(skillName, vaultDir, workspacePath) {
+function removeSkillFromVault(skillName, vaultDir, workspacePath, options = {}) {
+  const { removeStandalone = true } = options || {};
   const safeName = String(skillName || "").trim();
   if (!safeName || safeName.includes("/") || safeName.includes("\\") || safeName.includes("..")) {
     throw new Error("\u975E\u6CD5\u7684 Skill \u540D\u79F0");
@@ -38125,6 +38169,15 @@ function removeSkillFromVault(skillName, vaultDir, workspacePath) {
   const registry2 = loadVaultRegistry(targetVault);
   delete registry2.skills[safeName];
   saveVaultRegistry(targetVault, registry2);
+  let removedStandalone = false;
+  if (removeStandalone) {
+    const looseRoot = path.join(getHomeGeminiDir(), "config", "skills");
+    const standaloneDir = path.join(looseRoot, safeName);
+    if (samePath(path.dirname(standaloneDir), looseRoot) && fs.existsSync(standaloneDir)) {
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
+      removedStandalone = true;
+    }
+  }
   if (workspacePath && fs.existsSync(normalizeFsPath(workspacePath))) {
     const wsCfg = readWorkspaceSkillsConfig(workspacePath, targetVault);
     if (wsCfg.enabledSkills.includes(safeName)) {
@@ -38142,7 +38195,8 @@ function removeSkillFromVault(skillName, vaultDir, workspacePath) {
       targetVault
     );
   }
-  return { removed: safeName };
+  recordDeletedSkillsTombstone(targetVault, [safeName]);
+  return { removed: safeName, removedStandalone };
 }
 function scanImportableSources(vaultDir) {
   const targetVault = normalizeFsPath(vaultDir);
@@ -38190,6 +38244,44 @@ function scanImportableSources(vaultDir) {
   }
   return candidates.sort((a, b) => a.source.localeCompare(b.source) || a.dirName.localeCompare(b.dirName));
 }
+function recordDeletedSkillsTombstone(targetVault, skillNames) {
+  const cleanNames = Array.from(
+    new Set(
+      (skillNames || []).map((x) => String(x || "").trim()).filter((x) => x && !x.includes("/") && !x.includes("\\") && !x.includes(".."))
+    )
+  );
+  if (cleanNames.length === 0) return;
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (!manifest) return;
+  const removeSet = new Set(cleanNames);
+  manifest.deletedSkills = Array.from(/* @__PURE__ */ new Set([...manifest.deletedSkills || [], ...cleanNames])).sort();
+  if (Array.isArray(manifest.looseSkills)) {
+    manifest.looseSkills = manifest.looseSkills.filter((x) => !removeSet.has(typeof x === "string" ? x : x?.dirName));
+  }
+  if (Array.isArray(manifest.vaultSkills)) {
+    manifest.vaultSkills = manifest.vaultSkills.filter((x) => !removeSet.has(typeof x === "string" ? x : x?.dirName));
+  }
+  if (Array.isArray(manifest.globalSkills)) {
+    manifest.globalSkills = manifest.globalSkills.filter((s) => !removeSet.has(s));
+  }
+  manifest.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+}
+function clearDeletedSkillsTombstone(targetVault, skillNames) {
+  const cleanNames = new Set(
+    (skillNames || []).map((x) => String(x || "").trim()).filter(Boolean)
+  );
+  if (cleanNames.size === 0) return;
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  if (!manifest || !Array.isArray(manifest.deletedSkills) || manifest.deletedSkills.length === 0) return;
+  const next = manifest.deletedSkills.filter((s) => !cleanNames.has(s));
+  if (next.length === manifest.deletedSkills.length) return;
+  manifest.deletedSkills = next;
+  manifest.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+}
 function removeBackupAndRecordTombstone(targetVault, idsToTombstone) {
   const cleanIds = Array.from(new Set((idsToTombstone || []).map((x) => String(x || "").trim()).filter(Boolean)));
   const backupRoot = path.join(targetVault, "_plugins_backup");
@@ -38220,10 +38312,15 @@ function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspa
   const allSkills = scanVaultSkills(targetVault);
   const toRemove = allSkills.filter((s) => (s.source || "manual") === safeId).map((s) => s.dirName);
   const removeSet = new Set(toRemove);
+  const looseRoot = path.join(getHomeGeminiDir(), "config", "skills");
   for (const dirName of toRemove) {
     const targetDir = path.join(targetVault, dirName);
     if (samePath(path.dirname(targetDir), targetVault) && fs.existsSync(targetDir)) {
       fs.rmSync(targetDir, { recursive: true, force: true });
+    }
+    const standaloneDir = path.join(looseRoot, dirName);
+    if (samePath(path.dirname(standaloneDir), looseRoot) && fs.existsSync(standaloneDir)) {
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
     }
   }
   const registry2 = loadVaultRegistry(targetVault);
@@ -38256,6 +38353,7 @@ function removePackFromVault(packId, { uninstallPlugin = true, vaultDir, workspa
     }
   }
   removeBackupAndRecordTombstone(targetVault, tombstoneIds);
+  if (toRemove.length > 0) recordDeletedSkillsTombstone(targetVault, toRemove);
   return { packId: safeId, removedSkillsCount: toRemove.length, uninstalledPlugin };
 }
 function uninstallInstalledExtension(pluginName, dirNameHint = "") {
@@ -38655,7 +38753,8 @@ function getSyncInfo(vaultDir) {
   const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
   const manifest = readJsonSafe(manifestPath, null);
   let gitRemote = "";
-  let isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  let localHead = "";
+  const isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
   if (isGitRepo) {
     try {
       gitRemote = execFileSync("git", ["-C", targetVault, "remote", "get-url", "origin"], {
@@ -38666,18 +38765,38 @@ function getSyncInfo(vaultDir) {
     } catch {
       gitRemote = "";
     }
+    localHead = getGitHeadCommit(targetVault);
   }
   const identity = getGlobalGitIdentity();
+  const managedSet = buildManagedPluginSkillSet(scanInstalledExtensions());
+  const standaloneList = scanStandaloneLooseGlobalSkills(getHomeGeminiDir(), managedSet);
+  const untrackedLooseSkills = [];
+  for (const item of standaloneList) {
+    if (item.isPluginManaged) continue;
+    const vaultSkillDir = path.join(targetVault, item.dirName);
+    if (!fs.existsSync(path.join(vaultSkillDir, "SKILL.md"))) {
+      untrackedLooseSkills.push(item.dirName);
+    } else {
+      const vHash = hashDirNormalizedForSync(vaultSkillDir);
+      if (vHash.digest !== item.digest) untrackedLooseSkills.push(item.dirName);
+    }
+  }
   return {
     hasSnapshot: Boolean(manifest),
+    manifestVersion: manifest?.version || 0,
     updatedAt: manifest?.updatedAt || "",
     sourceHost: manifest?.sourceHost || "",
+    vaultSkillsCount: Array.isArray(manifest?.vaultSkills) ? manifest.vaultSkills.length : scanVaultSkills(targetVault).length,
+    looseSkillsCount: Array.isArray(manifest?.looseSkills) ? manifest.looseSkills.length : 0,
+    untrackedLooseSkills,
     pluginsCount: Array.isArray(manifest?.plugins) ? manifest.plugins.length : 0,
     globalSkillsCount: Array.isArray(manifest?.globalSkills) ? manifest.globalSkills.length : 0,
     globalRulesCount: Array.isArray(manifest?.globalRules) ? manifest.globalRules.length : listBackedUpUserRuleFiles(path.join(targetVault, USER_RULES_BACKUP_DIR)).length,
     deletedPluginsCount: Array.isArray(manifest?.deletedPlugins) ? manifest.deletedPlugins.length : 0,
+    deletedSkillsCount: Array.isArray(manifest?.deletedSkills) ? manifest.deletedSkills.length : 0,
     isGitRepo,
     gitRemote,
+    localHead: localHead ? localHead.slice(0, 7) : "",
     gitInstalled: identity.gitInstalled,
     gitUserName: identity.userName,
     gitUserEmail: identity.userEmail,
@@ -38829,6 +38948,186 @@ function copyPluginDirForBackup(src, dest) {
     else if (entry.isFile()) fs.copyFileSync(s, d);
   }
 }
+function buildManagedPluginSkillSet(exts = []) {
+  const managed = /* @__PURE__ */ new Set();
+  for (const e of exts || []) {
+    if (!e || e.dirName === "skill-vault") continue;
+    for (const s of e.skillNames || []) managed.add(s);
+  }
+  return managed;
+}
+function scanStandaloneLooseGlobalSkills(homeGeminiDir = getHomeGeminiDir(), managedPluginSkillSet = /* @__PURE__ */ new Set()) {
+  const looseRoot = path.join(normalizeFsPath(homeGeminiDir), "config", "skills");
+  if (!fs.existsSync(looseRoot)) return [];
+  const items = [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(looseRoot, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name) || shouldSkipSyncEntry(entry.name)) continue;
+    const fullPath = path.join(looseRoot, entry.name);
+    if (!fs.existsSync(path.join(fullPath, "SKILL.md"))) continue;
+    const hash2 = hashDirNormalizedForSync(fullPath);
+    items.push({
+      dirName: entry.name,
+      fullPath,
+      digest: hash2.digest,
+      fileCount: hash2.fileCount,
+      isPluginManaged: managedPluginSkillSet.has(entry.name)
+    });
+  }
+  items.sort((a, b) => a.dirName.localeCompare(b.dirName));
+  return items;
+}
+function autoCollectLooseGlobalSkillsToVault(targetVault, homeGeminiDir = getHomeGeminiDir(), { managedPluginSkillSet = /* @__PURE__ */ new Set(), deletedSkillsSet = /* @__PURE__ */ new Set() } = {}) {
+  const standaloneItems = scanStandaloneLooseGlobalSkills(homeGeminiDir, managedPluginSkillSet);
+  const registry2 = loadVaultRegistry(targetVault);
+  let registryDirty = false;
+  const collected = [];
+  const updated = [];
+  const skippedPluginShadow = [];
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  for (const item of standaloneItems) {
+    if (item.isPluginManaged) {
+      skippedPluginShadow.push(item.dirName);
+      continue;
+    }
+    const destDir = path.join(targetVault, item.dirName);
+    let realSrc = item.fullPath;
+    let realDest = destDir;
+    try {
+      realSrc = fs.realpathSync(item.fullPath);
+      if (fs.existsSync(destDir)) realDest = fs.realpathSync(destDir);
+    } catch {
+    }
+    const isSameRealDir = fs.existsSync(destDir) && normalizeFsPath(realSrc) === normalizeFsPath(realDest);
+    const existedInVault = fs.existsSync(path.join(destDir, "SKILL.md"));
+    const prevHash = existedInVault ? hashDirNormalizedForSync(destDir) : { digest: "", fileCount: 0 };
+    if (!isSameRealDir && (!existedInVault || prevHash.digest !== item.digest)) {
+      replaceSkillDirAtomically(item.fullPath, destDir, targetVault);
+      if (existedInVault) updated.push(item.dirName);
+      else collected.push(item.dirName);
+    }
+    const prevReg = registry2.skills[item.dirName];
+    if (!prevReg || collected.includes(item.dirName) || updated.includes(item.dirName)) {
+      registry2.skills[item.dirName] = {
+        ...prevReg || {},
+        source: prevReg?.source || "global-loose",
+        originPath: item.fullPath,
+        installedAt: prevReg?.installedAt || nowIso,
+        updatedAt: nowIso,
+        installType: prevReg?.installType || "local"
+      };
+      if (!registry2.packAliases["global-loose"]) {
+        registry2.packAliases["global-loose"] = {
+          title: BUILTIN_PACK_META["global-loose"].title,
+          description: BUILTIN_PACK_META["global-loose"].description
+        };
+      }
+      registryDirty = true;
+    }
+    if (deletedSkillsSet.has(item.dirName)) {
+      deletedSkillsSet.delete(item.dirName);
+    }
+  }
+  const prunedRegistry = [];
+  for (const skillName of Object.keys(registry2.skills || {})) {
+    const skillMd = path.join(targetVault, skillName, "SKILL.md");
+    if (!fs.existsSync(skillMd)) {
+      delete registry2.skills[skillName];
+      prunedRegistry.push(skillName);
+      registryDirty = true;
+    }
+  }
+  if (registryDirty) {
+    saveVaultRegistry(targetVault, registry2);
+  }
+  return {
+    collected,
+    updated,
+    skippedPluginShadow,
+    prunedRegistry,
+    standaloneItems
+  };
+}
+function restoreLooseGlobalSkillsFromVault(targetVault, dataDir, {
+  manifestLooseSkills = [],
+  globalSkillsSet = /* @__PURE__ */ new Set(),
+  deletedSkills = [],
+  updateExisting = true,
+  homeGeminiDir = getHomeGeminiDir()
+} = {}) {
+  const baseHome = normalizeFsPath(homeGeminiDir);
+  const looseRoot = path.join(baseHome, "config", "skills");
+  const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const removedBackupRoot = path.join(resolveDataDir(dataDir), "removed-skills-backup", stamp);
+  const updatedBackupRoot = path.join(resolveDataDir(dataDir), "loose-skills-backup", stamp);
+  const cleanedDeletedSkills = [];
+  const restoredLooseSkills = [];
+  const updatedLooseSkills = [];
+  const skippedLooseSkills = [];
+  const warnings = [];
+  for (const rawName of deletedSkills || []) {
+    const safeName = String(rawName || "").trim();
+    if (!safeName || safeName.includes("/") || safeName.includes("\\") || safeName.includes("..")) continue;
+    const standaloneDir = path.join(looseRoot, safeName);
+    if (!samePath(path.dirname(standaloneDir), looseRoot) || !fs.existsSync(standaloneDir)) continue;
+    try {
+      const bakDir = path.join(removedBackupRoot, safeName);
+      copyDirFiltered(standaloneDir, bakDir);
+      fs.rmSync(standaloneDir, { recursive: true, force: true });
+      cleanedDeletedSkills.push(safeName);
+      warnings.push(`\u5DF2\u6309\u5220\u9664\u5893\u7891\u6E05\u7406\u672C\u673A\u6563\u88C5\u6280\u80FD ${safeName}\uFF08\u539F\u6587\u4EF6\u5DF2\u5B89\u5168\u5907\u4EFD\u5230 ${bakDir}\uFF09`);
+    } catch (err) {
+      warnings.push(`\u6E05\u7406\u5DF2\u5220\u6563\u88C5\u6280\u80FD ${safeName} \u5931\u8D25: ${err.message}`);
+    }
+  }
+  for (const entry of manifestLooseSkills || []) {
+    const dirName = String(typeof entry === "string" ? entry : entry?.dirName || "").trim();
+    if (!dirName || dirName.includes("/") || dirName.includes("\\") || dirName.includes("..")) continue;
+    if (globalSkillsSet.has(dirName)) continue;
+    const srcDir = path.join(targetVault, dirName);
+    if (!fs.existsSync(path.join(srcDir, "SKILL.md"))) {
+      warnings.push(`\u4ED3\u5E93\u4E2D\u7F3A\u5C11\u6563\u88C5\u6280\u80FD ${dirName}\uFF0C\u65E0\u6CD5\u8FD8\u539F\u5230\u672C\u673A`);
+      continue;
+    }
+    const destDir = path.join(looseRoot, dirName);
+    if (!samePath(path.dirname(destDir), looseRoot)) continue;
+    try {
+      if (!fs.existsSync(destDir)) {
+        fs.mkdirSync(looseRoot, { recursive: true });
+        copyDirFiltered(srcDir, destDir);
+        restoredLooseSkills.push(dirName);
+      } else {
+        const srcHash = hashDirNormalizedForSync(srcDir);
+        const dstHash = hashDirNormalizedForSync(destDir);
+        if (srcHash.digest === dstHash.digest) continue;
+        if (!updateExisting) {
+          skippedLooseSkills.push(dirName);
+          continue;
+        }
+        const bakDir = path.join(updatedBackupRoot, dirName);
+        copyDirFiltered(destDir, bakDir);
+        mirrorDirInPlace(srcDir, destDir);
+        updatedLooseSkills.push(dirName);
+        warnings.push(`\u5DF2\u8986\u76D6\u66F4\u65B0\u672C\u673A\u6563\u88C5\u6280\u80FD ${dirName}\uFF08\u672C\u673A\u65E7\u7248\u5DF2\u5907\u4EFD\u5230 ${bakDir}\uFF09`);
+      }
+    } catch (err) {
+      warnings.push(`\u8FD8\u539F\u6563\u88C5\u6280\u80FD ${dirName} \u5931\u8D25: ${err.message}`);
+    }
+  }
+  return {
+    cleanedDeletedSkills,
+    restoredLooseSkills,
+    updatedLooseSkills,
+    skippedLooseSkills,
+    warnings
+  };
+}
 function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   const targetVault = normalizeFsPath(vaultDir);
   fs.mkdirSync(targetVault, { recursive: true });
@@ -38836,10 +39135,18 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
   fs.mkdirSync(backupRoot, { recursive: true });
   const prevManifest = readJsonSafe(path.join(targetVault, ".vault-sync-manifest.json"), {});
   const prevDeleted = new Set(Array.isArray(prevManifest?.deletedPlugins) ? prevManifest.deletedPlugins : []);
+  const prevDeletedSkills = new Set(Array.isArray(prevManifest?.deletedSkills) ? prevManifest.deletedSkills : []);
+  const preExts = scanInstalledExtensions().filter((e) => e.dirName !== "skill-vault");
+  const managedPluginSkillSet = buildManagedPluginSkillSet(preExts);
+  const looseSync = autoCollectLooseGlobalSkillsToVault(targetVault, getHomeGeminiDir(), {
+    managedPluginSkillSet,
+    deletedSkillsSet: prevDeletedSkills
+  });
   const skills = scanVaultSkills(targetVault);
   const vaultSkillSet = new Set(skills.map((s) => s.dirName));
-  const exts = scanInstalledExtensions(vaultSkillSet).filter((e) => e.dirName !== "skill-vault");
+  const exts = scanInstalledExtensions(vaultSkillSet, targetVault).filter((e) => e.dirName !== "skill-vault");
   const glCfg = readGlobalSkillsConfig(targetVault);
+  const globalSkillsSet = new Set(glCfg.enabledSkills || []);
   const activeDirNames = /* @__PURE__ */ new Set();
   const pluginEntries = [];
   for (const ext of exts) {
@@ -38873,14 +39180,40 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
     }
   }
   const backedUpRules = backupGlobalUserRulesToVault(targetVault);
+  const standaloneNonPluginSet = new Set(
+    looseSync.standaloneItems.filter((x) => !x.isPluginManaged).map((x) => x.dirName)
+  );
+  const vaultSkillsManifest = [];
+  const looseSkillsManifest = [];
+  for (const s of skills) {
+    const h = hashDirNormalizedForSync(s.skillDir);
+    prevDeletedSkills.delete(s.dirName);
+    vaultSkillsManifest.push({
+      dirName: s.dirName,
+      source: s.source || "manual",
+      digest: h.digest,
+      fileCount: h.fileCount
+    });
+    if (s.source === "global-loose" || standaloneNonPluginSet.has(s.dirName)) {
+      looseSkillsManifest.push({
+        dirName: s.dirName,
+        digest: h.digest,
+        fileCount: h.fileCount,
+        inGlobalSkills: globalSkillsSet.has(s.dirName)
+      });
+    }
+  }
   const manifest = {
-    version: 1,
+    version: 2,
     updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
     sourceHost: os.hostname(),
     globalSkills: glCfg.enabledSkills || [],
     globalRules: backedUpRules,
+    vaultSkills: vaultSkillsManifest,
+    looseSkills: looseSkillsManifest,
     plugins: pluginEntries,
-    deletedPlugins: Array.from(prevDeleted).sort()
+    deletedPlugins: Array.from(prevDeleted).sort(),
+    deletedSkills: Array.from(prevDeletedSkills).sort()
   };
   fs.writeFileSync(
     path.join(targetVault, ".vault-sync-manifest.json"),
@@ -38911,18 +39244,26 @@ function createVaultSyncSnapshot(vaultDir, customOutputDir = "") {
       savedDir = dest;
     }
   }
+  const selfCheck = runVaultSyncSelfCheck(targetVault, { mode: "snapshot", checkRemote: false });
   return {
     savedDir,
+    vaultSkillsCount: vaultSkillsManifest.length,
+    looseSkillsCount: looseSkillsManifest.length,
+    autoCollectedLooseSkills: looseSync.collected,
+    autoUpdatedLooseSkills: looseSync.updated,
+    prunedRegistrySkills: looseSync.prunedRegistry,
     pluginsCount: pluginEntries.length,
     globalSkillsCount: manifest.globalSkills.length,
     globalRulesCount: backedUpRules.length,
     deletedPluginsCount: manifest.deletedPlugins.length,
-    updatedAt: manifest.updatedAt
+    deletedSkillsCount: manifest.deletedSkills.length,
+    updatedAt: manifest.updatedAt,
+    selfCheck
   };
 }
 var RUNTIME_SKIP_NAMES = /* @__PURE__ */ new Set(["daemon.log", ".daemon.pid", ".bundle-cache", "backups"]);
 function shouldSkipSyncEntry(name) {
-  return SKIP_DIRS.has(name) || RUNTIME_SKIP_NAMES.has(name) || name === ".DS_Store" || name.startsWith(".staging-") || /\.(?:log|pid)$/i.test(name);
+  return SKIP_DIRS.has(name) || RUNTIME_SKIP_NAMES.has(name) || name === ".DS_Store" || name.startsWith(".staging-") || name.startsWith(".rollback-") || /\.(?:log|pid)$/i.test(name);
 }
 function parseSemver(ver) {
   const m = String(ver || "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/);
@@ -39070,8 +39411,398 @@ function detectShadowingStandaloneSkills(targetVault, manifest) {
   }
   return found;
 }
+function getGitRefCommit(repoDir, refName) {
+  try {
+    return execFileSync("git", ["-C", repoDir, "rev-parse", "--verify", refName], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5e3
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+function getGitRemoteBranchHead(repoDir, branch = "main") {
+  try {
+    const out = runGit(["-C", repoDir, "ls-remote", "--heads", "origin", branch], {
+      actionLabel: "\u6821\u9A8C\u8FDC\u7AEF\u6700\u65B0\u63D0\u4EA4",
+      timeout: 2e4,
+      nonInteractive: true,
+      network: true
+    });
+    const first = out.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+    return first ? first.split(/\s+/)[0] : "";
+  } catch {
+    return "";
+  }
+}
+function detectGitRemoteDefaultBranch(repoDir) {
+  try {
+    const sym = execFileSync("git", ["-C", repoDir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5e3
+    }).trim();
+    if (sym && sym.startsWith("origin/")) return sym.slice("origin/".length);
+  } catch {
+  }
+  if (getGitRefCommit(repoDir, "refs/remotes/origin/main")) return "main";
+  if (getGitRefCommit(repoDir, "refs/remotes/origin/master")) return "master";
+  return "main";
+}
+function runVaultSyncSelfCheck(vaultDir, options = {}) {
+  const {
+    mode = "manual",
+    checkRemote = false,
+    expectedRemoteHead = "",
+    homeGeminiDir = getHomeGeminiDir()
+  } = options || {};
+  const targetVault = normalizeFsPath(vaultDir);
+  const baseHome = normalizeFsPath(homeGeminiDir);
+  const checks = [];
+  const addCheck = (id, label, status, summary, details = []) => {
+    checks.push({ id, label, status, summary, details });
+  };
+  const linkPath = path.join(baseHome, VAULT_LINK_DIR_NAME);
+  if (!fs.existsSync(targetVault)) {
+    addCheck("vault_link", "\u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5", "fail", `\u7EDF\u4E00\u4ED3\u5E93\u76EE\u5F55\u4E0D\u5B58\u5728\uFF1A${targetVault}`);
+  } else {
+    let linkOk = false;
+    let resolvedLink = "";
+    try {
+      if (fs.existsSync(linkPath)) {
+        resolvedLink = normalizeFsPath(fs.realpathSync(linkPath));
+        const resolvedVault = normalizeFsPath(fs.realpathSync(targetVault));
+        linkOk = resolvedLink === resolvedVault;
+      }
+    } catch {
+      linkOk = false;
+    }
+    if (linkOk) {
+      addCheck("vault_link", "\u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5", "pass", `\u5DF2\u6B63\u786E\u7ED1\u5B9A\u81F3 ${targetVault}`);
+    } else {
+      addCheck(
+        "vault_link",
+        "\u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5",
+        "fail",
+        `~/.gemini/${VAULT_LINK_DIR_NAME} \u672A\u6B63\u786E\u6307\u5411\u5F53\u524D\u4ED3\u5E93`,
+        [resolvedLink ? `\u5F53\u524D\u6307\u5411\uFF1A${resolvedLink}\uFF0C\u671F\u671B\uFF1A${targetVault}` : `\u8054\u63A5\u4E0D\u5B58\u5728\uFF1A${linkPath}`]
+      );
+    }
+  }
+  const manifestPath = path.join(targetVault, ".vault-sync-manifest.json");
+  const registryPath = path.join(targetVault, ".vault-registry.json");
+  const manifest = readJsonSafe(manifestPath, null);
+  const registry2 = readJsonSafe(registryPath, null);
+  const orphanRegSkills = [];
+  if (registry2?.skills && typeof registry2.skills === "object") {
+    for (const name of Object.keys(registry2.skills)) {
+      if (!fs.existsSync(path.join(targetVault, name, "SKILL.md"))) orphanRegSkills.push(name);
+    }
+  }
+  if (!manifest) {
+    addCheck("manifest_registry", "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868", "warn", "\u5C1A\u672A\u751F\u6210 .vault-sync-manifest.json \u5FEB\u7167");
+  } else if (!registry2) {
+    addCheck("manifest_registry", "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868", "fail", "\u6CE8\u518C\u8868 .vault-registry.json \u7F3A\u5931\u6216\u635F\u574F");
+  } else if (orphanRegSkills.length > 0) {
+    addCheck(
+      "manifest_registry",
+      "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868",
+      "warn",
+      `\u53D1\u73B0 ${orphanRegSkills.length} \u4E2A\u6307\u5411\u7F3A\u5931\u76EE\u5F55\u7684\u5B64\u513F\u6CE8\u518C\u9879`,
+      orphanRegSkills
+    );
+  } else {
+    addCheck(
+      "manifest_registry",
+      "\u540C\u6B65\u6E05\u5355\u4E0E\u6CE8\u518C\u8868",
+      "pass",
+      `\u6E05\u5355 v${manifest.version || 1} \u4E0E\u6CE8\u518C\u8868\u5B8C\u6574\u4E00\u81F4\uFF08${Object.keys(registry2.skills || {}).length} \u6761\u767B\u8BB0\uFF09`
+    );
+  }
+  let localHead = "";
+  let remoteHead = expectedRemoteHead || "";
+  const isGitRepo = fs.existsSync(path.join(targetVault, ".git"));
+  if (!isGitRepo) {
+    addCheck("git_sync", "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50", "warn", "\u5F53\u524D\u4ED3\u5E93\u5C1A\u672A\u521D\u59CB\u5316\u6216\u7ED1\u5B9A Git \u8FDC\u7AEF");
+  } else {
+    localHead = getGitHeadCommit(targetVault);
+    const branch = detectGitRemoteDefaultBranch(targetVault);
+    let dirty = { dirty: false, count: 0, sample: [] };
+    try {
+      dirty = detectDirtyWorkingTree(targetVault);
+    } catch {
+    }
+    if (!remoteHead && checkRemote) {
+      remoteHead = getGitRemoteBranchHead(targetVault, branch);
+    }
+    if (!remoteHead) {
+      remoteHead = getGitRefCommit(targetVault, `refs/remotes/origin/${branch}`);
+    }
+    const details = [];
+    if (localHead) details.push(`\u672C\u5730 HEAD\uFF1A${localHead.slice(0, 7)}`);
+    if (remoteHead) details.push(`\u8FDC\u7AEF ${branch}\uFF1A${remoteHead.slice(0, 7)}`);
+    if (dirty.dirty) details.push(`\u672A\u63D0\u4EA4\u6539\u52A8\uFF08${dirty.count} \u9879\uFF09\uFF1A${dirty.sample.join("\u3001")}`);
+    if (remoteHead && localHead && localHead !== remoteHead) {
+      addCheck(
+        "git_sync",
+        "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50",
+        mode === "push" || mode === "pull" ? "fail" : "warn",
+        `\u672C\u5730 HEAD (${localHead.slice(0, 7)}) \u4E0E\u8FDC\u7AEF ${branch} (${remoteHead.slice(0, 7)}) \u4E0D\u4E00\u81F4`,
+        details
+      );
+    } else if (dirty.dirty) {
+      addCheck(
+        "git_sync",
+        "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50",
+        mode === "push" ? "warn" : "warn",
+        `\u672C\u5730\u4ED3\u5E93\u6709 ${dirty.count} \u9879\u672A\u63D0\u4EA4\u53D8\u66F4\uFF08\u63A8\u9001\u540E\u53EF\u5BF9\u9F50\uFF09`,
+        details
+      );
+    } else if (localHead && remoteHead) {
+      addCheck(
+        "git_sync",
+        "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50",
+        "pass",
+        `\u672C\u5730\u4E0E\u8FDC\u7AEF ${branch} \u5B8C\u5168\u4E00\u81F4\uFF08${localHead.slice(0, 7)}\uFF09\uFF0C\u5DE5\u4F5C\u533A\u5E72\u51C0`,
+        details
+      );
+    } else {
+      addCheck("git_sync", "Git \u4ED3\u5E93\u4E0E\u8FDC\u7AEF\u5BF9\u9F50", "warn", "\u672C\u5730 Git \u6B63\u5E38\uFF0C\u4F46\u5C1A\u672A\u83B7\u53D6\u5230\u8FDC\u7AEF\u63D0\u4EA4\u54C8\u5E0C", details);
+    }
+  }
+  const actualSkills = scanVaultSkills(targetVault);
+  const actualSkillMap = new Map(actualSkills.map((s) => [s.dirName, s]));
+  const manifestVaultSkills = Array.isArray(manifest?.vaultSkills) ? manifest.vaultSkills : [];
+  if (manifestVaultSkills.length > 0) {
+    const missing = [];
+    const mismatched = [];
+    for (const item of manifestVaultSkills) {
+      const name = typeof item === "string" ? item : item?.dirName;
+      if (!name) continue;
+      const actual = actualSkillMap.get(name);
+      if (!actual) {
+        missing.push(name);
+        continue;
+      }
+      if (item?.digest) {
+        const curHash = hashDirNormalizedForSync(actual.skillDir);
+        if (curHash.digest !== item.digest) mismatched.push(name);
+      }
+    }
+    const expectedSet = new Set(manifestVaultSkills.map((x) => typeof x === "string" ? x : x?.dirName));
+    const extraInVault = actualSkills.filter((s) => !expectedSet.has(s.dirName)).map((s) => s.dirName);
+    const details = [];
+    if (missing.length > 0) details.push(`\u7F3A\u5931 Skill\uFF1A${missing.join("\u3001")}`);
+    if (mismatched.length > 0) details.push(`\u5185\u5BB9\u4E0E\u5FEB\u7167\u54C8\u5E0C\u4E0D\u4E00\u81F4\uFF1A${mismatched.join("\u3001")}`);
+    if (extraInVault.length > 0) details.push(`\u4ED3\u5E93\u591A\u51FA\u672A\u5165\u5FEB\u7167 Skill\uFF1A${extraInVault.join("\u3001")}`);
+    if (missing.length > 0 || mismatched.length > 0) {
+      addCheck(
+        "skills_integrity",
+        "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+        "fail",
+        `\u7F3A\u5931 ${missing.length} \u9879 / \u6307\u7EB9\u4E0D\u4E00\u81F4 ${mismatched.length} \u9879\uFF08\u5171\u5E94\u6709 ${manifestVaultSkills.length} \u9879\uFF09`,
+        details
+      );
+    } else if (extraInVault.length > 0) {
+      addCheck(
+        "skills_integrity",
+        "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+        "warn",
+        `\u6E05\u5355 ${manifestVaultSkills.length} \u9879\u5168\u90E8\u901A\u8FC7\u6821\u9A8C\uFF0C\u4F46\u4ED3\u5E93\u53E6\u6709 ${extraInVault.length} \u9879\u672A\u5165\u5FEB\u7167`,
+        details
+      );
+    } else {
+      addCheck(
+        "skills_integrity",
+        "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+        "pass",
+        `\u5168\u90E8 ${manifestVaultSkills.length} \u4E2A Skill \u76EE\u5F55\u5B58\u5728\u4E14 SHA-256 \u6307\u7EB9 100% \u4E00\u81F4`
+      );
+    }
+  } else {
+    addCheck(
+      "skills_integrity",
+      "Skill \u5B8C\u6574\u5EA6\u4E0E\u6587\u4EF6\u6307\u7EB9",
+      actualSkills.length > 0 ? "pass" : "warn",
+      `\u5F53\u524D\u4ED3\u5E93\u5171\u6709 ${actualSkills.length} \u4E2A\u6709\u6548 Skill\uFF08\u65E7\u7248\u5FEB\u7167\u4E0D\u542B\u6307\u7EB9\uFF0C\u4E0B\u6B21\u5907\u4EFD\u5C06\u81EA\u52A8\u5347\u7EA7\u4E3A v2 \u6307\u7EB9\u6821\u9A8C\uFF09`
+    );
+  }
+  const glCfg = readGlobalSkillsConfig(targetVault);
+  const expectedGl = Array.isArray(manifest?.globalSkills) ? [...manifest.globalSkills].sort() : [];
+  const actualGl = [...glCfg.enabledSkills || []].sort();
+  const brokenGl = actualGl.filter((s) => !actualSkillMap.has(s));
+  const glDiffers = manifest && JSON.stringify(expectedGl) !== JSON.stringify(actualGl);
+  if (brokenGl.length > 0) {
+    addCheck(
+      "global_skills",
+      "\u5168\u5C40\u5E38\u9A7B\u6280\u80FD\u914D\u7F6E",
+      "fail",
+      `skills.json \u5F15\u7528\u4E86 ${brokenGl.length} \u4E2A\u4ED3\u5E93\u4E2D\u4E0D\u5B58\u5728\u7684 Skill`,
+      brokenGl
+    );
+  } else if (glDiffers) {
+    addCheck(
+      "global_skills",
+      "\u5168\u5C40\u5E38\u9A7B\u6280\u80FD\u914D\u7F6E",
+      "warn",
+      `\u672C\u673A\u5168\u5C40\u5E38\u9A7B\uFF08${actualGl.length} \u9879\uFF09\u4E0E\u5FEB\u7167\u6E05\u5355\uFF08${expectedGl.length} \u9879\uFF09\u4E0D\u4E00\u81F4`,
+      [`\u672C\u673A\uFF1A${actualGl.join("\u3001") || "\u65E0"}`, `\u5FEB\u7167\uFF1A${expectedGl.join("\u3001") || "\u65E0"}`]
+    );
+  } else {
+    addCheck(
+      "global_skills",
+      "\u5168\u5C40\u5E38\u9A7B\u6280\u80FD\u914D\u7F6E",
+      "pass",
+      actualGl.length > 0 ? `\u5DF2\u4E0E\u5FEB\u7167\u5B8C\u5168\u5BF9\u9F50\uFF08${actualGl.length} \u9879\uFF1A${actualGl.join("\u3001")}\uFF09` : "\u5DF2\u4E0E\u5FEB\u7167\u5B8C\u5168\u5BF9\u9F50\uFF08\u5F53\u524D\u65E0\u5168\u5C40\u5E38\u9A7B Skill\uFF09"
+    );
+  }
+  const rulesBackupRoot = path.join(targetVault, USER_RULES_BACKUP_DIR);
+  const expectedRules = Array.isArray(manifest?.globalRules) ? manifest.globalRules : listBackedUpUserRuleFiles(rulesBackupRoot);
+  const localRules = collectLocalGlobalRuleFiles(baseHome);
+  const localRuleMap = new Map(localRules.map((r) => [r.rel, r.fullPath]));
+  const missingRules = [];
+  const diffRules = [];
+  const unbackedLocalRules = [];
+  for (const rel of expectedRules) {
+    const src = path.join(rulesBackupRoot, ...rel.split("/"));
+    const dst = localRuleMap.get(rel);
+    if (!dst || !fs.existsSync(dst)) {
+      missingRules.push(rel);
+      continue;
+    }
+    if (fs.existsSync(src) && normalizeRuleTextForCompare(src) !== normalizeRuleTextForCompare(dst)) {
+      diffRules.push(rel);
+    }
+  }
+  const expectedRuleSet = new Set(expectedRules);
+  for (const item of localRules) {
+    if (!expectedRuleSet.has(item.rel)) unbackedLocalRules.push(item.rel);
+  }
+  if (missingRules.length > 0) {
+    addCheck("global_rules", "\u5168\u5C40\u89C4\u5219\u4E0E\u5B66\u4E60\u6C89\u6DC0", "fail", `\u672C\u673A\u7F3A\u5C11 ${missingRules.length} \u4EFD\u5168\u5C40\u89C4\u5219\u6587\u4EF6`, missingRules);
+  } else if (diffRules.length > 0 || unbackedLocalRules.length > 0) {
+    const details = [];
+    if (diffRules.length > 0) details.push(`\u672C\u673A\u4E0E\u4ED3\u5E93\u5185\u5BB9\u4E0D\u540C\uFF1A${diffRules.join("\u3001")}`);
+    if (unbackedLocalRules.length > 0) details.push(`\u672C\u673A\u65B0\u589E\u672A\u5907\u4EFD\u89C4\u5219\uFF1A${unbackedLocalRules.join("\u3001")}`);
+    addCheck("global_rules", "\u5168\u5C40\u89C4\u5219\u4E0E\u5B66\u4E60\u6C89\u6DC0", "warn", "\u672C\u673A\u5168\u5C40\u89C4\u5219\u4E0E\u4ED3\u5E93\u5907\u4EFD\u5B58\u5728\u5DEE\u5F02", details);
+  } else {
+    addCheck(
+      "global_rules",
+      "\u5168\u5C40\u89C4\u5219\u4E0E\u5B66\u4E60\u6C89\u6DC0",
+      "pass",
+      expectedRules.length > 0 ? `\u5168\u90E8 ${expectedRules.length} \u4EFD\u5168\u5C40\u89C4\u5219\uFF08${expectedRules.join("\u3001")}\uFF09\u9010\u5B57\u4E00\u81F4` : "\u5F53\u524D\u65E0\u5168\u5C40\u89C4\u5219\u6587\u4EF6"
+    );
+  }
+  const installedExts = scanInstalledExtensions(new Set(actualSkills.map((s) => s.dirName)), targetVault).filter(
+    (e) => e.dirName !== "skill-vault"
+  );
+  const extMap = new Map(installedExts.map((e) => [e.dirName, e]));
+  const backupRoot = path.join(targetVault, "_plugins_backup");
+  const missingPlugins = [];
+  const stateMismatchPlugins = [];
+  const missingBackupMirror = [];
+  const leftoverTombstonePlugins = [];
+  if (manifest) {
+    for (const p of manifest.plugins || []) {
+      if (p.dirName === "skill-vault") continue;
+      const cur = extMap.get(p.dirName);
+      if (!cur) {
+        missingPlugins.push(p.title || p.dirName);
+      } else if (Boolean(cur.enabled) !== Boolean(p.enabled)) {
+        stateMismatchPlugins.push(`${p.title || p.dirName}\uFF08\u672C\u673A${cur.enabled ? "\u5DF2\u542F\u7528" : "\u5DF2\u7981\u7528"}/\u5FEB\u7167${p.enabled ? "\u5E94\u542F\u7528" : "\u5E94\u7981\u7528"}\uFF09`);
+      }
+      if (p.backedUpLocally && !fs.existsSync(path.join(backupRoot, p.dirName))) {
+        missingBackupMirror.push(p.dirName);
+      }
+    }
+    const deletedPluginSet = new Set(manifest.deletedPlugins || []);
+    for (const e of installedExts) {
+      if (deletedPluginSet.has(e.dirName) || deletedPluginSet.has(e.cliName) || deletedPluginSet.has(e.name)) {
+        leftoverTombstonePlugins.push(e.title || e.dirName);
+      }
+    }
+  }
+  const pluginDetails = [];
+  if (missingPlugins.length > 0) pluginDetails.push(`\u672C\u673A\u7F3A\u5931\u63D2\u4EF6\uFF1A${missingPlugins.join("\u3001")}`);
+  if (stateMismatchPlugins.length > 0) pluginDetails.push(`\u542F\u505C\u72B6\u6001\u4E0D\u4E00\u81F4\uFF1A${stateMismatchPlugins.join("\u3001")}`);
+  if (missingBackupMirror.length > 0) pluginDetails.push(`\u7F3A\u5C11 _plugins_backup \u955C\u50CF\uFF1A${missingBackupMirror.join("\u3001")}`);
+  if (leftoverTombstonePlugins.length > 0) pluginDetails.push(`\u5893\u7891\u5DF2\u5220\u63D2\u4EF6\u4ECD\u6709\u6B8B\u7559\uFF1A${leftoverTombstonePlugins.join("\u3001")}`);
+  if (missingPlugins.length > 0 || missingBackupMirror.length > 0) {
+    addCheck(
+      "plugins_state",
+      "\u6269\u5C55\u63D2\u4EF6\u4E0E\u955C\u50CF\u72B6\u6001",
+      "fail",
+      `\u7F3A\u5931\u63D2\u4EF6 ${missingPlugins.length} \u4E2A / \u7F3A\u5931\u955C\u50CF ${missingBackupMirror.length} \u4E2A`,
+      pluginDetails
+    );
+  } else if (stateMismatchPlugins.length > 0 || leftoverTombstonePlugins.length > 0) {
+    addCheck("plugins_state", "\u6269\u5C55\u63D2\u4EF6\u4E0E\u955C\u50CF\u72B6\u6001", "warn", "\u63D2\u4EF6\u542F\u505C\u72B6\u6001\u6216\u5893\u7891\u6E05\u7406\u5B58\u5728\u504F\u5DEE", pluginDetails);
+  } else {
+    addCheck(
+      "plugins_state",
+      "\u6269\u5C55\u63D2\u4EF6\u4E0E\u955C\u50CF\u72B6\u6001",
+      "pass",
+      `\u5168\u90E8 ${manifest?.plugins?.length ?? installedExts.length} \u4E2A\u63D2\u4EF6\u5DF2\u5C31\u4F4D\u3001\u955C\u50CF\u5B8C\u6574\u4E14\u542F\u505C\u72B6\u6001\u4E00\u81F4`
+    );
+  }
+  const managedSet = buildManagedPluginSkillSet(installedExts);
+  const standaloneList = scanStandaloneLooseGlobalSkills(baseHome, managedSet);
+  const deletedSkillSet = new Set(manifest?.deletedSkills || []);
+  const untrackedLoose = [];
+  const driftedLoose = [];
+  const leftoverDeletedLoose = [];
+  for (const item of standaloneList) {
+    if (item.isPluginManaged) continue;
+    if (deletedSkillSet.has(item.dirName)) {
+      leftoverDeletedLoose.push(item.dirName);
+      continue;
+    }
+    const vSkill = actualSkillMap.get(item.dirName);
+    if (!vSkill) {
+      untrackedLoose.push(item.dirName);
+    } else if (hashDirNormalizedForSync(vSkill.skillDir).digest !== item.digest) {
+      driftedLoose.push(item.dirName);
+    }
+  }
+  const shadowSkills = manifest ? detectShadowingStandaloneSkills(targetVault, manifest) : [];
+  const looseDetails = [];
+  if (untrackedLoose.length > 0) looseDetails.push(`\u672C\u673A ~/.gemini/config/skills/ \u6709\u672A\u5165\u5E93\u6563\u88C5\u6280\u80FD\uFF1A${untrackedLoose.join("\u3001")}\uFF08\u4E0B\u6B21\u63A8\u9001\u5C06\u81EA\u52A8\u6536\u5F55\uFF09`);
+  if (driftedLoose.length > 0) looseDetails.push(`\u672C\u673A\u6563\u88C5\u6280\u80FD\u4E0E\u4ED3\u5E93\u5185\u5BB9\u4E0D\u4E00\u81F4\uFF1A${driftedLoose.join("\u3001")}`);
+  if (leftoverDeletedLoose.length > 0) looseDetails.push(`\u5DF2\u5220\u5893\u7891\u6563\u88C5\u6280\u80FD\u4ECD\u6709\u672C\u673A\u6B8B\u7559\uFF1A${leftoverDeletedLoose.join("\u3001")}`);
+  if (shadowSkills.length > 0) looseDetails.push(`\u4E0E\u63D2\u4EF6\u540C\u540D\u906E\u853D\u526F\u672C\uFF1A${shadowSkills.map((s) => s.name).join("\u3001")}`);
+  if (leftoverDeletedLoose.length > 0) {
+    addCheck("loose_and_shadow", "\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u4E0E\u51B2\u7A81", "fail", `\u53D1\u73B0 ${leftoverDeletedLoose.length} \u9879\u5DF2\u5220\u6563\u88C5\u6280\u80FD\u6B8B\u7559`, looseDetails);
+  } else if (untrackedLoose.length > 0 || driftedLoose.length > 0 || shadowSkills.length > 0) {
+    addCheck("loose_and_shadow", "\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u4E0E\u51B2\u7A81", "warn", `\u53D1\u73B0 ${looseDetails.length} \u7C7B\u6563\u88C5\u6280\u80FD\u5F85\u540C\u6B65\u6216\u51B2\u7A81\u63D0\u793A`, looseDetails);
+  } else {
+    const looseCount = Array.isArray(manifest?.looseSkills) ? manifest.looseSkills.length : 0;
+    addCheck(
+      "loose_and_shadow",
+      "\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u4E0E\u51B2\u7A81",
+      "pass",
+      looseCount > 0 ? `${looseCount} \u9879\u672C\u5730\u81EA\u5B9A\u4E49\u6280\u80FD\u5DF2\u5168\u90E8\u5BF9\u9F50\uFF0C\u65E0\u9634\u5F71\u51B2\u7A81` : "\u65E0\u591A\u4F59\u6563\u88C5\u6280\u80FD\u6B8B\u7559\uFF0C\u65E0\u9634\u5F71\u51B2\u7A81"
+    );
+  }
+  const passCount = checks.filter((c) => c.status === "pass").length;
+  const warnCount = checks.filter((c) => c.status === "warn").length;
+  const failCount = checks.filter((c) => c.status === "fail").length;
+  return {
+    checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    mode,
+    ok: failCount === 0,
+    status: failCount > 0 ? "fail" : warnCount > 0 ? "warn" : "pass",
+    passCount,
+    warnCount,
+    failCount,
+    totalCount: checks.length,
+    localHead: localHead ? localHead.slice(0, 7) : "",
+    remoteHead: remoteHead ? remoteHead.slice(0, 7) : "",
+    checks
+  };
+}
 function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
-  const { updateExisting = true } = options || {};
+  const { updateExisting = true, checkRemote = false, expectedRemoteHead = "" } = options || {};
   const targetVault = normalizeFsPath(vaultDir);
   if (!fs.existsSync(targetVault)) {
     throw new Error(`\u4ED3\u5E93\u76EE\u5F55\u4E0D\u5B58\u5728: ${targetVault}`);
@@ -39087,13 +39818,18 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
     installedOfficial: [],
     toggledStates: 0,
     deletedCleaned: [],
+    deletedSkillsCleaned: [],
     globalSkillsRestored: 0,
+    looseSkillsRestored: [],
+    looseSkillsUpdated: [],
     globalRulesRestored: [],
     gitStashRef: "",
-    warnings: []
+    warnings: [],
+    selfCheck: null
   };
   if (!manifest) {
     report.warnings.push("\u672A\u53D1\u73B0 .vault-sync-manifest.json \u540C\u6B65\u6E05\u5355\uFF0C\u4EC5\u5B8C\u6210\u4E86 Skill \u4ED3\u5E93\u76EE\u5F55\u4E0E\u7CFB\u7EDF\u8054\u63A5\u7ED1\u5B9A\u3002");
+    report.selfCheck = runVaultSyncSelfCheck(targetVault, { mode: "pull", checkRemote, expectedRemoteHead });
     return report;
   }
   const agyBin = findAgyCliPath();
@@ -39181,6 +39917,23 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
   const validGlobalSkills = (manifest.globalSkills || []).filter((s) => availableSkillSet.has(s));
   writeGlobalSkillsConfig(validGlobalSkills, targetVault);
   report.globalSkillsRestored = validGlobalSkills.length;
+  const looseRes = restoreLooseGlobalSkillsFromVault(targetVault, dataDir, {
+    manifestLooseSkills: manifest.looseSkills || [],
+    globalSkillsSet: new Set(validGlobalSkills),
+    deletedSkills: manifest.deletedSkills || [],
+    updateExisting
+  });
+  report.deletedSkillsCleaned = looseRes.cleanedDeletedSkills;
+  report.looseSkillsRestored = looseRes.restoredLooseSkills;
+  report.looseSkillsUpdated = looseRes.updatedLooseSkills;
+  if (looseRes.skippedLooseSkills.length > 0) {
+    report.warnings.push(
+      `\u4EE5\u4E0B\u672C\u673A\u5DF2\u6709\u6563\u88C5\u81EA\u5B9A\u4E49\u6280\u80FD\u56E0\u672A\u52FE\u9009\u300C\u8986\u76D6\u66F4\u65B0\u300D\u5DF2\u4FDD\u7559\u672A\u6539\uFF1A${looseRes.skippedLooseSkills.join("\u3001")}`
+    );
+  }
+  if (looseRes.warnings.length > 0) {
+    report.warnings.push(...looseRes.warnings);
+  }
   const rulesRes = restoreGlobalUserRulesFromVault(targetVault, dataDir, {
     updateExisting,
     manifestRules: manifest.globalRules
@@ -39204,6 +39957,11 @@ function restoreVaultSyncToMachine(vaultDir, dataDir, options = {}) {
       `\u68C0\u6D4B\u5230 ~/.gemini/config/skills/ \u5B58\u5728\u540C\u540D\u72EC\u7ACB\u526F\u672C\uFF08${preview}${suffix}${diffNote}\uFF09\uFF0C\u53EF\u80FD\u906E\u853D\u4ED3\u5E93\u6700\u65B0\u7248\uFF1B\u5EFA\u8BAE\u5148\u5907\u4EFD\u540E\u518D\u6E05\u7406\u3002`
     );
   }
+  report.selfCheck = runVaultSyncSelfCheck(targetVault, {
+    mode: "pull",
+    checkRemote,
+    expectedRemoteHead
+  });
   return report;
 }
 function resolveGitRemoteUrl(input2) {
@@ -39290,6 +40048,13 @@ function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
     nonInteractive: true,
     network: true
   });
+  const localHead = getGitHeadCommit(targetVault);
+  const remoteHead = getGitRemoteBranchHead(targetVault, "main") || getGitRefCommit(targetVault, "refs/remotes/origin/main");
+  const selfCheck = runVaultSyncSelfCheck(targetVault, {
+    mode: "push",
+    checkRemote: false,
+    expectedRemoteHead: remoteHead
+  });
   return {
     pushed: true,
     snapshot,
@@ -39297,7 +40062,10 @@ function gitPushVaultBackup({ vaultDir, remoteUrl, userName, userEmail }) {
     remoteUrl: actualRemote,
     userName: verifiedIdentity.userName,
     userEmail: verifiedIdentity.userEmail,
-    pushedAt: (/* @__PURE__ */ new Date()).toISOString()
+    pushedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    localHead: localHead ? localHead.slice(0, 7) : "",
+    remoteHead: remoteHead ? remoteHead.slice(0, 7) : "",
+    selfCheck
   };
 }
 function gitPullVaultBackup({
@@ -39312,6 +40080,8 @@ function gitPullVaultBackup({
   const resolvedUrl = resolveGitRemoteUrl(remoteUrl);
   let stashRef = "";
   let stashWarning = "";
+  let remoteHead = "";
+  let branch = "main";
   if (fs.existsSync(path.join(dest, ".git"))) {
     const beforeHead = getGitHeadCommit(dest);
     const dirty = detectDirtyWorkingTree(dest);
@@ -39320,7 +40090,7 @@ function gitPullVaultBackup({
         const preview = dirty.sample.join("\u3001");
         const more = dirty.count > dirty.sample.length ? " \u7B49" : "";
         throw new Error(
-          `\u672C\u5730\u4ED3\u5E93\u5B58\u5728 ${dirty.count} \u9879\u672A\u63D0\u4EA4\u53D8\u66F4\uFF0C\u65E0\u6CD5\u76F4\u63A5\u6267\u884C git pull --rebase\u3002
+          `\u672C\u5730\u4ED3\u5E93\u5B58\u5728 ${dirty.count} \u9879\u672A\u63D0\u4EA4\u53D8\u66F4\uFF0C\u65E0\u6CD5\u76F4\u63A5\u6267\u884C\u5168\u91CF\u62C9\u53D6\u3002
 \u793A\u4F8B\uFF1A${preview}${more}
 \u8BF7\u5148\u63D0\u4EA4\u6216\u6E05\u7406\u8FD9\u4E9B\u6539\u52A8\uFF0C\u6216\u52FE\u9009\u300C\u62C9\u53D6\u524D\u81EA\u52A8\u6682\u5B58\u672C\u5730\u672A\u63D0\u4EA4\u6539\u52A8\u300D\u540E\u91CD\u8BD5\u3002`
         );
@@ -39346,8 +40116,16 @@ function gitPullVaultBackup({
       }
     }
     try {
-      runGit(["-C", dest, "pull", "--rebase", "origin", "main"], {
-        actionLabel: "\u4ECE Git \u62C9\u53D6\u6700\u65B0\u5907\u4EFD",
+      runGit(["-C", dest, "fetch", "origin", "--prune"], {
+        actionLabel: "\u83B7\u53D6\u8FDC\u7AEF\u5168\u91CF\u5F15\u7528",
+        timeout: 12e4,
+        nonInteractive: true,
+        network: true
+      });
+      branch = detectGitRemoteDefaultBranch(dest);
+      remoteHead = getGitRefCommit(dest, `refs/remotes/origin/${branch}`);
+      runGit(["-C", dest, "pull", "--rebase", "origin", branch], {
+        actionLabel: "\u4ECE Git \u5168\u91CF\u62C9\u53D6\u6700\u65B0\u5907\u4EFD",
         timeout: 24e4,
         nonInteractive: true,
         network: true
@@ -39416,14 +40194,30 @@ function gitPullVaultBackup({
         network: true
       });
     }
+    if (!getGitHeadCommit(dest)) {
+      const fallbackBranch = getGitRefCommit(dest, "refs/remotes/origin/main") ? "main" : getGitRefCommit(dest, "refs/remotes/origin/master") ? "master" : "";
+      if (fallbackBranch) {
+        runGit(["-C", dest, "checkout", "-B", fallbackBranch, `origin/${fallbackBranch}`], {
+          actionLabel: `\u68C0\u51FA\u8FDC\u7AEF\u5206\u652F ${fallbackBranch}`,
+          timeout: 3e4
+        });
+      }
+    }
+    branch = detectGitRemoteDefaultBranch(dest);
+    remoteHead = getGitRefCommit(dest, `refs/remotes/origin/${branch}`) || getGitHeadCommit(dest);
   }
   saveSettings(dataDir, { vaultDir: dest });
-  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir, { updateExisting }) : null;
+  const report = autoRestore ? restoreVaultSyncToMachine(dest, dataDir, {
+    updateExisting,
+    checkRemote: false,
+    expectedRemoteHead: remoteHead
+  }) : null;
+  const selfCheck = report?.selfCheck || runVaultSyncSelfCheck(dest, { mode: "pull", checkRemote: false, expectedRemoteHead: remoteHead });
   if (report) {
     report.gitStashRef = stashRef;
     if (stashWarning) report.warnings.unshift(stashWarning);
   }
-  return { vaultDir: dest, report, gitStashRef: stashRef, stashWarning };
+  return { vaultDir: dest, report, selfCheck, gitStashRef: stashRef, stashWarning };
 }
 function exportSkillPackageZip({ packIds, skillNames, targetPlatform, outputDir, vaultDir }) {
   const targetVault = normalizeFsPath(vaultDir);
@@ -40346,7 +41140,7 @@ var PRESERVED_EXT_TOP_ENTRIES = /* @__PURE__ */ new Set([
 ]);
 function isPreservedLocalFileName(name) {
   const lower = String(name || "").toLowerCase();
-  return lower === ".ds_store" || lower === "thumbs.db" || lower.endsWith(".pid") || lower.endsWith(".log") || lower.includes(".local.") || lower.startsWith(".staging-");
+  return lower === ".ds_store" || lower === "thumbs.db" || lower.endsWith(".pid") || lower.endsWith(".log") || lower.includes(".local.") || lower.startsWith(".staging-") || lower.startsWith(".rollback-");
 }
 function hashSingleFile(filePath) {
   try {
@@ -40684,7 +41478,7 @@ function splitMixedPack({ vaultDir, packId }) {
   return { originalPackId: safePackId, createdPacks };
 }
 
-// src/actions.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/actions.mjs
 import fs2 from "node:fs";
 function buildFullState(dataDir, requestedWorkspace) {
   const settings = loadSettings(dataDir);
@@ -40837,7 +41631,14 @@ async function dispatchAppAction(dataDir, action, args = {}) {
         updateExisting: args.updateExisting !== false,
         autoStash: Boolean(args.autoStash)
       });
-      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report };
+      return { ...buildFullState(dataDir, args.workspacePath), syncReport: res.report, syncSelfCheck: res.selfCheck };
+    }
+    case "app_sync_self_check": {
+      const selfCheck = runVaultSyncSelfCheck(args.vaultDir || settings.vaultDir, {
+        mode: "manual",
+        checkRemote: args.checkRemote !== false
+      });
+      return { ...buildFullState(dataDir, args.workspacePath), syncSelfCheck: selfCheck };
     }
     case "app_export_skill_zip": {
       return exportSkillPackageZip({
@@ -40972,7 +41773,7 @@ async function dispatchAppAction(dataDir, action, args = {}) {
   }
 }
 
-// src/server.mjs
+// C:/Users/ADMIN/.gemini/config/plugins/skill-vault/src/server.mjs
 var __dirname = path2.dirname(fileURLToPath2(import.meta.url));
 var APP_URI = "ui://skill-vault/app.html";
 function parseCliDataDir() {
@@ -40982,7 +41783,7 @@ function parseCliDataDir() {
   return "";
 }
 var DATA_DIR = resolveDataDir(parseCliDataDir());
-var server = new McpServer({ name: "skill-vault", version: "2.0.0" });
+var server = new McpServer({ name: "skill-vault", version: "2.16.0" });
 G(
   server,
   "Skill \u4ED3\u5E93\u914D\u7F6E\u9762\u677F",
@@ -41152,13 +41953,22 @@ regAppOnly(
 );
 regAppOnly(
   "app_sync_git_pull",
-  "\u4ECE\u79C1\u6709 Git \u5907\u4EFD\u5E93\u62C9\u53D6\u5B8C\u6574 Skill \u4ED3\u5E93\u5E76\u5728\u65B0\u7535\u8111\u4E00\u952E\u540C\u6B65\u6062\u590D",
+  "\u4ECE\u79C1\u6709 Git \u5907\u4EFD\u5E93\u5168\u91CF\u62C9\u53D6\u5B8C\u6574 Skill \u4ED3\u5E93\u3001\u81EA\u52A8\u6062\u590D\u5E76\u6267\u884C\u5168\u91CF\u81EA\u68C0",
   external_exports.object({
     remoteUrl: external_exports.string().optional(),
     targetDir: external_exports.string().optional(),
     autoRestore: external_exports.boolean().optional(),
     updateExisting: external_exports.boolean().optional(),
     autoStash: external_exports.boolean().optional(),
+    workspacePath: external_exports.string().optional()
+  })
+);
+regAppOnly(
+  "app_sync_self_check",
+  "\u8FD0\u884C\u540C\u6B65\u5168\u91CF\u81EA\u68C0\uFF08\u6821\u9A8C\u8F6F\u94FE\u3001Git \u8FDC\u7AEF\u63D0\u4EA4\u3001Skill \u6587\u4EF6\u6307\u7EB9\u3001\u5168\u5C40\u5E38\u9A7B\u3001\u5168\u5C40\u89C4\u5219\u3001\u63D2\u4EF6\u72B6\u6001\u4E0E\u6563\u88C5\u6280\u80FD\u51B2\u7A81\uFF09",
+  external_exports.object({
+    vaultDir: external_exports.string().optional(),
+    checkRemote: external_exports.boolean().optional(),
     workspacePath: external_exports.string().optional()
   })
 );
